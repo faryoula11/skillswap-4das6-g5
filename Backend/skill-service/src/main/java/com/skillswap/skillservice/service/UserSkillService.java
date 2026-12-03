@@ -8,6 +8,7 @@ import com.skillswap.skillservice.exception.ResourceNotFoundException;
 import com.skillswap.skillservice.model.Skill;
 import com.skillswap.skillservice.model.SkillType;
 import com.skillswap.skillservice.model.UserSkill;
+import com.skillswap.skillservice.producer.UserSkillProducer;
 import com.skillswap.skillservice.repository.UserSkillRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,10 +25,14 @@ public class UserSkillService {
 
     private final UserSkillRepository userSkillRepository;
     private final SkillService skillService;
+    private final UserSkillProducer userSkillProducer;
 
-    public UserSkillService(UserSkillRepository userSkillRepository, SkillService skillService) {
+    public UserSkillService(UserSkillRepository userSkillRepository,
+                            SkillService skillService,
+                            UserSkillProducer userSkillProducer) {
         this.userSkillRepository = userSkillRepository;
         this.skillService = skillService;
+        this.userSkillProducer = userSkillProducer;
     }
 
     public UserSkillResponse declareUserSkill(String userId, UserSkillRequest request) {
@@ -48,6 +53,7 @@ public class UserSkillService {
             userSkill.setLevel(request.getLevel());
             userSkill.setDescription(request.getDescription());
             UserSkill saved = userSkillRepository.save(userSkill);
+            userSkillProducer.publishUserSkillCreated(saved);
             return mapToResponse(saved);
         }
 
@@ -59,6 +65,7 @@ public class UserSkillService {
             request.getDescription()
         );
         UserSkill saved = userSkillRepository.save(newUserSkill);
+        userSkillProducer.publishUserSkillCreated(saved);
         return mapToResponse(saved);
     }
 
@@ -99,7 +106,8 @@ public class UserSkillService {
     public void deactivateUserSkill(Long id) {
         UserSkill userSkill = findUserSkillOrThrow(id);
         userSkill.deactivate();
-        userSkillRepository.save(userSkill);
+        UserSkill saved = userSkillRepository.save(userSkill);
+        userSkillProducer.publishUserSkillDeleted(saved);
     }
 
     public UserSkill findUserSkillOrThrow(Long id) {

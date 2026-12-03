@@ -19,6 +19,13 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
 
+  # Communication AMQP avec RabbitMQ (Dossier Technique section 6.2 & Workshop S7)
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+
 server:
   port: 8082
 

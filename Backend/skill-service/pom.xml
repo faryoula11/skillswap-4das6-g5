@@ -55,6 +55,12 @@
             <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
         </dependency>
 
+        <!-- Spring AMQP : communication asynchrone avec RabbitMQ -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+
         <!-- Santé du service et documentation Swagger -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
