@@ -13,7 +13,14 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 import tn.esprit.exchangeservice.dto.CreateSecureExchangeRequest;
+import tn.esprit.exchangeservice.dto.ExchangeStatisticsResponse;
 
+
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
+
+import org.springframework.data.domain.Page;
+import tn.esprit.exchangeservice.Entities.ExchangeStatus;
 import java.util.List;
 
 @RestController
@@ -135,4 +142,48 @@ public class ExchangeController {
 
         return toResponse(exchangeService.completeExchange(id, userId));
     }
+
+
+    @GetMapping("/statistics/my")
+    public ExchangeStatisticsResponse getMyStatistics(
+            @AuthenticationPrincipal Jwt jwt) {
+
+        return exchangeService.getMyStatistics(
+                jwt.getSubject()
+        );
+    }
+
+
+
+    @GetMapping("/history")
+    public Page<ExchangeResponse> getMyHistory(
+            @AuthenticationPrincipal Jwt jwt,
+
+            @RequestParam(required = false)
+            ExchangeStatus status,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate startDate,
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate endDate,
+
+            @RequestParam(defaultValue = "0")
+            int page,
+
+            @RequestParam(defaultValue = "10")
+            int size) {
+
+        return exchangeService.getMyExchangeHistory(
+                jwt.getSubject(),
+                status,
+                startDate,
+                endDate,
+                page,
+                size
+        ).map(this::toResponse);
+    }
+
 }

@@ -71,12 +71,12 @@ public class TrainingSession {
         return meetingLink;
     }
 
-    public boolean isRequesterConfirmed() {
-        return requesterConfirmed;
-    }
-
     public SessionStatus getStatus() {
         return status;
+    }
+
+    public boolean isRequesterConfirmed() {
+        return requesterConfirmed;
     }
 
     public boolean isReceiverConfirmed() {
@@ -89,6 +89,7 @@ public class TrainingSession {
 
 
     public void assignMeetingLink(String meetingLink) {
+
         if (meetingLink == null || meetingLink.isBlank()) {
             throw new IllegalArgumentException(
                     "Le lien de visioconférence est obligatoire"
@@ -146,7 +147,8 @@ public class TrainingSession {
             );
         }
 
-        if (newDurationMinutes == null || newDurationMinutes <= 0) {
+        if (newDurationMinutes == null ||
+                newDurationMinutes <= 0) {
             throw new IllegalArgumentException(
                     "La durée doit être supérieure à zéro"
             );
@@ -155,7 +157,6 @@ public class TrainingSession {
         this.scheduledAt = newScheduledAt;
         this.durationMinutes = newDurationMinutes;
     }
-
 
     public void finishSession() {
 
@@ -168,10 +169,10 @@ public class TrainingSession {
         status = SessionStatus.AWAITING_CONFIRMATION;
     }
 
-
-    public void confirmParticipation(Long userId,
-                                     Long requesterId,
-                                     Long receiverId) {
+    public void confirmParticipationKeycloak(
+            String connectedUserId,
+            String requesterKeycloakId,
+            String receiverKeycloakId) {
 
         if (status != SessionStatus.AWAITING_CONFIRMATION) {
             throw new IllegalStateException(
@@ -179,37 +180,107 @@ public class TrainingSession {
             );
         }
 
-        if (userId == null) {
-            throw new IllegalArgumentException(
-                    "L'identifiant utilisateur est obligatoire"
+        if (connectedUserId == null || connectedUserId.isBlank()
+                || requesterKeycloakId == null
+                || receiverKeycloakId == null) {
+            throw new SecurityException(
+                    "Identité Keycloak manquante"
             );
         }
 
-        if (userId.equals(requesterId)) {
+        if (requesterKeycloakId.equals(receiverKeycloakId)) {
+            throw new IllegalStateException(
+                    "Les deux participants doivent être distincts"
+            );
+        }
+
+        if (connectedUserId.equals(requesterKeycloakId)) {
+
             if (requesterConfirmed) {
                 throw new IllegalStateException(
-                        "L'apprenant a déjà confirmé"
+                        "Le demandeur a déjà confirmé"
                 );
             }
+
             requesterConfirmed = true;
 
-        } else if (userId.equals(receiverId)) {
+        } else if (connectedUserId.equals(receiverKeycloakId)) {
+
             if (receiverConfirmed) {
                 throw new IllegalStateException(
-                        "Le formateur a déjà confirmé"
+                        "Le destinataire a déjà confirmé"
                 );
             }
+
             receiverConfirmed = true;
 
         } else {
             throw new SecurityException(
-                    "Cet utilisateur ne participe pas à la formation"
+                    "Vous ne participez pas à cette formation"
             );
         }
+
         if (requesterConfirmed && receiverConfirmed) {
             status = SessionStatus.COMPLETED;
             completedAt = LocalDateTime.now();
         }
     }
 
+
+    public void confirmParticipation(
+            Long userId,
+            Long requesterId,
+            Long receiverId) {
+
+        if (status != SessionStatus.AWAITING_CONFIRMATION) {
+            throw new IllegalStateException(
+                    "La séance n'attend pas de confirmation"
+            );
+        }
+
+        if (userId == null
+                || requesterId == null
+                || receiverId == null) {
+            throw new IllegalArgumentException(
+                    "Identifiants utilisateurs manquants"
+            );
+        }
+
+        if (requesterId.equals(receiverId)) {
+            throw new IllegalStateException(
+                    "Les deux participants doivent être distincts"
+            );
+        }
+
+        if (userId.equals(requesterId)) {
+
+            if (requesterConfirmed) {
+                throw new IllegalStateException(
+                        "Le demandeur a déjà confirmé"
+                );
+            }
+
+            requesterConfirmed = true;
+
+        } else if (userId.equals(receiverId)) {
+
+            if (receiverConfirmed) {
+                throw new IllegalStateException(
+                        "Le destinataire a déjà confirmé"
+                );
+            }
+
+            receiverConfirmed = true;
+
+        } else {
+            throw new SecurityException(
+                    "Vous ne participez pas à cette formation"
+            );
+        }
+
+        if (requesterConfirmed && receiverConfirmed) {
+            status = SessionStatus.COMPLETED;
+            completedAt = LocalDateTime.now();
+        }
+    }
 }

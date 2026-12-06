@@ -4,6 +4,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 import tn.esprit.exchangeservice.Entities.Exchange;
 import tn.esprit.exchangeservice.Repositories.ExchangeRepository;
+import tn.esprit.exchangeservice.dto.ExchangeStatisticsResponse;
+import tn.esprit.exchangeservice.Entities.ExchangeStatus;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+
+
+import org.springframework.data.jpa.domain.Specification;
+import jakarta.persistence.criteria.Predicate;
+import java.time.LocalDate;
+import java.util.ArrayList;
 
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -275,6 +288,162 @@ public class ExchangeService {
 
         return exchange;
     }
+
+    @Transactional(readOnly = true)
+    public ExchangeStatisticsResponse getMyStatistics(
+            String connectedUserId) {
+
+        if (connectedUserId == null || connectedUserId.isBlank()) {
+            throw new SecurityException(
+                    "Utilisateur Keycloak non authentifié"
+            );
+        }
+
+        List<Exchange> exchanges =
+                exchangeRepository.findByRequesterKeycloakIdOrReceiverKeycloakId(
+                        connectedUserId,
+                        connectedUserId
+                );
+
+        long total = exchanges.size();
+
+        long pending = exchanges.stream()
+                .filter(e -> e.getStatus() == ExchangeStatus.PENDING)
+                .count();
+
+        long accepted = exchanges.stream()
+                .filter(e -> e.getStatus() == ExchangeStatus.ACCEPTED)
+                .count();
+
+        long rejected = exchanges.stream()
+                .filter(e -> e.getStatus() == ExchangeStatus.REJECTED)
+                .count();
+
+        long cancelled = exchanges.stream()
+                .filter(e -> e.getStatus() == ExchangeStatus.CANCELLED)
+                .count();
+
+        long completed = exchanges.stream()
+                .filter(e -> e.getStatus() == ExchangeStatus.COMPLETED)
+                .count();
+
+        double completionRate = total == 0
+                ? 0.0
+                : Math.round((completed * 10000.0) / total) / 100.0;
+
+        return new ExchangeStatisticsResponse(
+                total,
+                pending,
+                accepted,
+                rejected,
+                cancelled,
+                completed,
+                completionRate
+        );
+    }
+
+
+
+    @Transactional(readOnly = true)
+    public Page<Exchange> getMyExchangeHistory(
+            String connectedUserId,
+            ExchangeStatus status,
+            LocalDate startDate,
+            LocalDate endDate,
+            int page,
+            int size) {
+
+        if (connectedUserId == null || connectedUserId.isBlank()) {
+            throw new SecurityException(
+                    "Utilisateur Keycloak non authentifié"
+            );
+        }
+
+        if (page < 0) {
+            throw new IllegalArgumentException(
+                    "Le numéro de page ne peut pas être négatif"
+            );
+        }
+
+        if (size < 1 || size > 100) {
+            throw new IllegalArgumentException(
+                    "La taille de page doit être entre 1 et 100"
+            );
+        }
+
+        if (startDate != null && endDate != null
+                && startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException(
+                    "La date de début doit précéder la date de fin"
+            );
+        }
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "createdAt")
+                        .and(Sort.by(Sort.Direction.DESC, "id"))
+        );
+
+        Specification<Exchange> specification =
+                (root, query, cb) -> {
+
+                    List<Predicate> conditions = new ArrayList<>();
+
+                    conditions.add(
+                            cb.or(
+                                    cb.equal(
+                                            root.get("requesterKeycloakId"),
+                                            connectedUserId
+                                    ),
+                                    cb.equal(
+                                            root.get("receiverKeycloakId"),
+                                            connectedUserId
+                                    )
+                            )
+                    );
+
+                    if (status != null) {
+                        conditions.add(
+                                cb.equal(root.get("status"), status)
+                        );
+                    }
+
+                    if (startDate != null) {
+                        conditions.add(
+                                cb.greaterThanOrEqualTo(
+                                        root.get("createdAt"),
+                                        startDate.atStartOfDay()
+                                )
+                        );
+                    }
+
+                    if (endDate != null) {
+                        if (endDate.equals(LocalDate.MAX)) {
+                            throw new IllegalArgumentException(
+                                    "Date de fin trop grande"
+                            );
+                        }
+
+                        conditions.add(
+                                cb.lessThan(
+                                        root.get("createdAt"),
+                                        endDate.plusDays(1).atStartOfDay()
+                                )
+                        );
+                    }
+
+                    return cb.and(conditions.toArray(new Predicate[0]));
+                };
+
+        return exchangeRepository.findAll(
+                specification,
+                pageable
+        );
+    }
+
+
+
 
 
 }
