@@ -22,6 +22,29 @@ mvn spring-boot:run   # http://localhost:8081
 - Swagger : http://localhost:8081/swagger-ui.html
 - Console H2 : http://localhost:8081/h2-console (JDBC URL `jdbc:h2:mem:learningdb`, utilisateur `sa`, mot de passe vide)
 
+## Eureka et API Gateway
+
+| Module | Port | Rôle |
+|---|---|---|
+| `learning-eureka-server` | 8761 | Serveur de découverte (`@EnableEurekaServer`) |
+| `learning-service` | 8081 (+ 8091) | Client Eureka, nom `LEARNING-SERVICE` |
+| `learning-api-gateway` | 8090 | Point d'entrée unique : `/api/**` vers `lb://LEARNING-SERVICE` |
+
+Ordre de lancement : `learning-eureka-server`, puis `learning-service` (une ou deux instances), puis `learning-api-gateway`.
+
+```bash
+# 2e instance de learning-service
+mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=8091
+# appel via la Gateway (répartition de charge entre 8081 et 8091)
+curl http://localhost:8090/api/badges
+```
+
+Dashboard Eureka (http://localhost:8761) : `LEARNING-SERVICE` en 2 instances (8081 et 8091) et `LEARNING-API-GATEWAY` (8090).
+
+![Instances enregistrées dans Eureka](docs/images/eureka-dashboard-instances.png)
+
+![Statut du serveur Eureka](docs/images/eureka-dashboard-status.png)
+
 ## Identité de l'appelant
 
 Derrière la Gateway, le JWT Keycloak est validé par la Gateway qui transmet deux en-têtes :
