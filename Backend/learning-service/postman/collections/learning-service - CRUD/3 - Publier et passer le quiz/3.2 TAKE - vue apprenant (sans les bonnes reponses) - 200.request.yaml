@@ -1,0 +1,11 @@
+$kind: http-request
+name: "3.2 TAKE : vue apprenant (sans les bonnes reponses) -> 200"
+url: "{{baseUrl}}/api/quizzes/{{quizId}}/take"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+      pm.test("pas de champ correct", function () { pm.expect(JSON.stringify(pm.response.json())).to.not.include("correct"); });
+    language: text/javascript
+order: 2000

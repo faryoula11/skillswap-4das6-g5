@@ -1,0 +1,15 @@
+$kind: collection
+description: Collection de test pour learning-service (port 8081). Lancer le service, importer, puis executer les dossiers dans l'ordre (Runner).
+variables:
+  baseUrl: http://localhost:8081
+  owner: formateur1
+  learner: apprenant1
+  quizId: ""
+  questionId: ""
+  correctOptionId: ""
+  wrongOptionId: ""
+  tempQuestionId: ""
+  attemptId: ""
+  badgeId: ""
+  tempQuizId: ""
+  errQuizId: ""

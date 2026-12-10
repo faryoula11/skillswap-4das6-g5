@@ -1,0 +1,25 @@
+$kind: http-request
+description: Le quiz est archive a ce stade, donc non passable.
+url: "{{baseUrl}}/api/quizzes/{{quizId}}/attempts"
+method: POST
+headers:
+  X-User-Id: "{{learner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "answers": [
+        {
+          "questionId": {{questionId}},
+          "selectedOptionIds": [
+            {{correctOptionId}}
+          ]
+        }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 409", function () { pm.response.to.have.status(409); });
+    language: text/javascript
+order: 11000

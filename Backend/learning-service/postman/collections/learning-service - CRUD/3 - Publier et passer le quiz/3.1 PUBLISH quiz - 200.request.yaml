@@ -1,0 +1,13 @@
+$kind: http-request
+name: 3.1 PUBLISH quiz -> 200
+url: "{{baseUrl}}/api/quizzes/{{quizId}}/publish"
+method: PATCH
+headers:
+  X-User-Id: "{{owner}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+      pm.test("PUBLISHED", function () { pm.expect(pm.response.json().status).to.eql("PUBLISHED"); });
+    language: text/javascript
+order: 1000

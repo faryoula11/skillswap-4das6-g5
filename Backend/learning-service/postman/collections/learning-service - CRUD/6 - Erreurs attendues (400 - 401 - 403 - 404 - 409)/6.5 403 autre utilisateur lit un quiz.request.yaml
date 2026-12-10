@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/api/quizzes/{{quizId}}"
+method: GET
+headers:
+  X-User-Id: intrus
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 403", function () { pm.response.to.have.status(403); });
+    language: text/javascript
+order: 7000

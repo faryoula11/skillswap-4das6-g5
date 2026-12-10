@@ -1,0 +1,12 @@
+$kind: http-request
+name: 5.4 DELETE quiz qui a des tentatives -> 409
+description: "Le quiz du dossier 1 a des tentatives : on ne peut que l'archiver."
+url: "{{baseUrl}}/api/quizzes/{{quizId}}"
+method: DELETE
+headers:
+  X-User-Id: "{{owner}}"
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 409", function () { pm.response.to.have.status(409); });
+    language: text/javascript
+order: 4000

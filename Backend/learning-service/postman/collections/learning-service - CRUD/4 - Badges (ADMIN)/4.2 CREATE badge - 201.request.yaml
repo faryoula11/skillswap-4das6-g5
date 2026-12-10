@@ -1,0 +1,24 @@
+$kind: http-request
+name: 4.2 CREATE badge -> 201
+url: "{{baseUrl}}/api/badges"
+method: POST
+headers:
+  X-User-Id: admin1
+  X-User-Roles: ADMIN
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "code": "PLATINUM",
+      "name": "Badge Platine",
+      "description": "Score parfait",
+      "minScore": 99
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 201", function () { pm.response.to.have.status(201); });
+      pm.collectionVariables.set("badgeId", pm.response.json().id);
+    language: text/javascript
+order: 2000

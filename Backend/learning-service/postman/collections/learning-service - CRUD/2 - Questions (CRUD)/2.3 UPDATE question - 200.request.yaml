@@ -1,0 +1,34 @@
+$kind: http-request
+name: 2.3 UPDATE question -> 200
+description: "Les options sont remplacees : leurs ids changent, la collection les remet a jour."
+url: "{{baseUrl}}/api/questions/{{questionId}}"
+method: PUT
+headers:
+  X-User-Id: "{{owner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "content": "Quel mot-cle declare une constante en Java ? (modifiee)",
+      "points": 3,
+      "options": [
+        {
+          "label": "final",
+          "correct": true
+        },
+        {
+          "label": "const",
+          "correct": false
+        }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+      const q = pm.response.json();
+      pm.collectionVariables.set("correctOptionId", q.options.find(o => o.correct).id);
+      pm.collectionVariables.set("wrongOptionId", q.options.find(o => !o.correct).id);
+    language: text/javascript
+order: 3000

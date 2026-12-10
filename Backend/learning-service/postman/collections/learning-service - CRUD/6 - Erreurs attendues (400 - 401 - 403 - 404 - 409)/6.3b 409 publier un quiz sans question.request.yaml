@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/api/quizzes/{{errQuizId}}/publish"
+method: PATCH
+headers:
+  X-User-Id: "{{owner}}"
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 409", function () { pm.response.to.have.status(409); });
+    language: text/javascript
+order: 5000

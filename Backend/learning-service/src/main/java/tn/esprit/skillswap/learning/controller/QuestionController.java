@@ -1,0 +1,48 @@
+package tn.esprit.skillswap.learning.controller;
+
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import tn.esprit.skillswap.learning.dto.QuestionRequest;
+import tn.esprit.skillswap.learning.dto.QuizResponse;
+import tn.esprit.skillswap.learning.service.QuizService;
+import tn.esprit.skillswap.learning.util.Auth;
+
+@RestController
+@RequestMapping("/api/questions")
+@Tag(name = "Question", description = "Questions a choix multiples d'un quiz en brouillon")
+public class QuestionController {
+
+    private final QuizService service;
+
+    public QuestionController(QuizService service) {
+        this.service = service;
+    }
+
+    /** 200, 400, 401, 403, 404, 409 - Modifier une question (options remplacees). */
+    @PutMapping("/{id}")
+    public QuizResponse.QuestionResponse update(
+            @RequestHeader(Auth.USER_ID) String userId,
+            @RequestHeader(value = Auth.USER_ROLES, required = false) String roles,
+            @PathVariable Long id,
+            @Valid @RequestBody QuestionRequest request) {
+        return service.updateQuestion(id, request, userId, Auth.isAdmin(roles));
+    }
+
+    /** 204, 401, 403, 404, 409 - Supprimer une question. */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(
+            @RequestHeader(Auth.USER_ID) String userId,
+            @RequestHeader(value = Auth.USER_ROLES, required = false) String roles,
+            @PathVariable Long id) {
+        service.deleteQuestion(id, userId, Auth.isAdmin(roles));
+        return ResponseEntity.noContent().build();
+    }
+}
