@@ -26,6 +26,15 @@ spring:
     username: guest
     password: guest
 
+  # Sécurité OAuth2 Resource Server — Keycloak JWT (Dossier Technique section 5 & Workshop S8)
+  # jwk-set-uri évite de bloquer le démarrage si Keycloak est temporairement arrêté
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/skillswap}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/skillswap/protocol/openid-connect/certs}
+
 server:
   port: 8082
 

@@ -3,6 +3,11 @@ package com.skillswap.skillservice.security;
 import com.skillswap.skillservice.exception.BadRequestException;
 import com.skillswap.skillservice.exception.ForbiddenException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 
 import java.util.Arrays;
@@ -13,12 +18,8 @@ import java.util.stream.Collectors;
 /**
  * Gestionnaire d'identité utilisateur pour le skill-service.
  *
- * En phase de développement et de tests Swagger :
- * Lit l'identifiant du membre dans l'en-tête "X-User-Id"
- * et les rôles dans l'en-tête "X-User-Roles" (ex: "USER,ADMIN").
- *
- * Lors de l'intégration avec Keycloak (séance 8), cette classe
- * sera adaptée pour extraire les claims directement du jeton JWT.
+ * Lit directement l'identifiant (claim "sub") et les rôles (ROLE_USER, ROLE_ADMIN)
+ * depuis le jeton JWT Keycloak validé par Spring Security.
  */
 @Component
 public class SecurityContextHelper {
@@ -27,18 +28,41 @@ public class SecurityContextHelper {
     public static final String HEADER_USER_ROLES = "X-User-Roles";
 
     public String getUserId(HttpServletRequest request) {
-        String userId = request.getHeader(HEADER_USER_ID);
-        if (userId == null || userId.trim().isEmpty()) {
-            throw new BadRequestException("L'en-tête obligatoire '" + HEADER_USER_ID + "' est manquant. " +
-                "Veuillez renseigner votre identifiant utilisateur (ex: user-123).");
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication instanceof JwtAuthenticationToken jwtAuth) {
+            Jwt jwt = jwtAuth.getToken();
+            String sub = jwt.getSubject();
+            if (sub != null && !sub.trim().isEmpty()) {
+                return sub.trim();
+            }
+        } else if (authentication != null && authentication.isAuthenticated()
+                && !"anonymousUser".equals(authentication.getName())) {
+            return authentication.getName();
         }
-        return userId.trim();
+
+        String headerUserId = request.getHeader(HEADER_USER_ID);
+        if (headerUserId != null && !headerUserId.trim().isEmpty()) {
+            return headerUserId.trim();
+        }
+
+        throw new BadRequestException("Identifiant utilisateur introuvable dans le jeton JWT Keycloak (claim 'sub').");
     }
 
     public Set<String> getRoles(HttpServletRequest request) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.isAuthenticated()
+                && authentication.getAuthorities() != null
+                && !authentication.getAuthorities().isEmpty()) {
+            return authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .map(String::toUpperCase)
+                .map(a -> a.startsWith("ROLE_") ? a.substring(5) : a)
+                .collect(Collectors.toSet());
+        }
+
         String rolesHeader = request.getHeader(HEADER_USER_ROLES);
         if (rolesHeader == null || rolesHeader.trim().isEmpty()) {
-            return Collections.singleton("USER"); // rôle par défaut
+            return Collections.singleton("USER");
         }
         return Arrays.stream(rolesHeader.split(","))
             .map(String::trim)

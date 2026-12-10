@@ -12,8 +12,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
-    public static final String SECURITY_USER_ID = "X-User-Id";
-    public static final String SECURITY_USER_ROLES = "X-User-Roles";
+    public static final String SECURITY_SCHEME_NAME = "bearerAuth";
 
     @Bean
     public OpenAPI customOpenAPI() {
@@ -22,25 +21,18 @@ public class OpenApiConfig {
                 .title("SkillSwap - Skill Service API")
                 .version("1.0.0")
                 .description("Microservice souverain de gestion du catalogue et des compétences des membres.\n\n" +
-                             "**Authentification de développement :**\n" +
-                             "Cliquez sur le bouton **Authorize** pour renseigner `X-User-Id` (ex: `user-123`) " +
-                             "et `X-User-Roles` (ex: `USER` ou `USER,ADMIN`).")
+                             "**Authentification OAuth2 / JWT Keycloak :**\n" +
+                             "Cliquez sur **Authorize** et collez le jeton d'accès JWT obtenu auprès de Keycloak " +
+                             "(realm `skillswap`). Le catalogue (`GET /api/categories`, `GET /api/skills`) reste public.")
                 .contact(new Contact()
                     .name("Amal Jemli")
                     .email("Amal.Jemli@esprit.tn")))
             .components(new Components()
-                .addSecuritySchemes(SECURITY_USER_ID, new SecurityScheme()
-                    .type(SecurityScheme.Type.APIKEY)
-                    .in(SecurityScheme.In.HEADER)
-                    .name("X-User-Id")
-                    .description("Identifiant de l'utilisateur (ex: user-123, sub Keycloak)"))
-                .addSecuritySchemes(SECURITY_USER_ROLES, new SecurityScheme()
-                    .type(SecurityScheme.Type.APIKEY)
-                    .in(SecurityScheme.In.HEADER)
-                    .name("X-User-Roles")
-                    .description("Rôles utilisateur séparés par des virgules (ex: USER ou USER,ADMIN)")))
-            .addSecurityItem(new SecurityRequirement()
-                .addList(SECURITY_USER_ID)
-                .addList(SECURITY_USER_ROLES));
+                .addSecuritySchemes(SECURITY_SCHEME_NAME, new SecurityScheme()
+                    .type(SecurityScheme.Type.HTTP)
+                    .scheme("bearer")
+                    .bearerFormat("JWT")
+                    .description("Access Token JWT émis par Keycloak (realm skillswap)")))
+            .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME_NAME));
     }
 }

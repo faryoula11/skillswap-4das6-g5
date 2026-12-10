@@ -24,6 +24,14 @@ spring:
     username: guest
     password: guest
 
+  # Sécurité OAuth2 / JWT Keycloak (realm skillswap)
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/skillswap
+          jwk-set-uri: http://localhost:8180/realms/skillswap/protocol/openid-connect/certs
+
 eureka:
   client:
     healthcheck:

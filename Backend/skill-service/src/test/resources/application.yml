@@ -19,6 +19,12 @@ spring:
     listener:
       simple:
         auto-startup: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/skillswap
+          jwk-set-uri: http://localhost:8180/realms/skillswap/protocol/openid-connect/certs
 
 management:
   health:
