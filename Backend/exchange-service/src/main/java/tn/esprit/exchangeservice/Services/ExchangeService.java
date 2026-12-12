@@ -1,0 +1,449 @@
+package tn.esprit.exchangeservice.Services;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import tn.esprit.exchangeservice.Entities.Exchange;
+import tn.esprit.exchangeservice.Repositories.ExchangeRepository;
+import tn.esprit.exchangeservice.dto.ExchangeStatisticsResponse;
+import tn.esprit.exchangeservice.Entities.ExchangeStatus;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+
+
+import org.springframework.data.jpa.domain.Specification;
+import jakarta.persistence.criteria.Predicate;
+import java.time.LocalDate;
+import java.util.ArrayList;
+
+import java.util.List;
+import java.util.NoSuchElementException;
+
+@Service
+public class ExchangeService {
+
+    private final ExchangeRepository exchangeRepository;
+
+    public ExchangeService(ExchangeRepository exchangeRepository) {
+        this.exchangeRepository = exchangeRepository;
+    }
+
+    @Transactional
+    public Exchange createExchange(
+            Long requesterId,
+            Long receiverId,
+            Long skillId) {
+
+        if (requesterId == null ||
+                receiverId == null ||
+                skillId == null) {
+            throw new IllegalArgumentException(
+                    "Les identifiants sont obligatoires"
+            );
+        }
+
+        if (requesterId.equals(receiverId)) {
+            throw new IllegalArgumentException(
+                    "Un utilisateur ne peut pas échanger avec lui-même"
+            );
+        }
+
+        Exchange exchange = new Exchange();
+        exchange.setRequesterId(requesterId);
+        exchange.setReceiverId(receiverId);
+        exchange.setSkillId(skillId);
+
+        return exchangeRepository.save(exchange);
+    }
+
+    @Transactional(readOnly = true)
+    public Exchange getExchangeById(Long id) {
+        return exchangeRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Échange introuvable : " + id
+                ));
+    }
+
+    @Transactional(readOnly = true)
+    public List<Exchange> getUserExchanges(Long userId) {
+        return exchangeRepository
+                .findByRequesterIdOrReceiverId(userId, userId);
+    }
+
+    @Transactional
+    public Exchange acceptExchange(Long id, Long userId) {
+        Exchange exchange = getExchangeById(id);
+
+        if (!exchange.getReceiverId().equals(userId)) {
+            throw new SecurityException(
+                    "Seul le destinataire peut accepter"
+            );
+        }
+
+        exchange.accept();
+        return exchangeRepository.save(exchange);
+    }
+
+    @Transactional
+    public Exchange rejectExchange(Long id, Long userId) {
+        Exchange exchange = getExchangeById(id);
+
+        if (!exchange.getReceiverId().equals(userId)) {
+            throw new SecurityException(
+                    "Seul le destinataire peut refuser"
+            );
+        }
+
+        exchange.reject();
+        return exchangeRepository.save(exchange);
+    }
+
+    @Transactional
+    public Exchange cancelExchange(Long id, Long userId) {
+        Exchange exchange = getExchangeById(id);
+
+        if (!exchange.getRequesterId().equals(userId)) {
+            throw new SecurityException(
+                    "Seul le demandeur peut annuler"
+            );
+        }
+
+        exchange.cancel();
+        return exchangeRepository.save(exchange);
+    }
+
+    @Transactional
+    public Exchange completeExchange(Long id, Long userId) {
+        Exchange exchange = getExchangeById(id);
+
+        if (!exchange.getRequesterId().equals(userId)) {
+            throw new SecurityException(
+                    "Seul le demandeur peut confirmer la fin"
+            );
+        }
+
+        exchange.complete();
+        return exchangeRepository.save(exchange);
+    }
+
+
+    @Transactional(readOnly = true)
+    public List<Exchange> getMySecureExchanges(String keycloakId) {
+
+        if (keycloakId == null || keycloakId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Identifiant Keycloak obligatoire"
+            );
+        }
+
+        return exchangeRepository
+                .findByRequesterKeycloakIdOrReceiverKeycloakId(
+                        keycloakId,
+                        keycloakId
+                );
+    }
+
+
+    @Transactional
+    public Exchange createSecureExchange(
+            String requesterKeycloakId,
+            String receiverKeycloakId,
+            Long skillId) {
+
+        if (requesterKeycloakId == null ||
+                requesterKeycloakId.isBlank() ||
+                receiverKeycloakId == null ||
+                receiverKeycloakId.isBlank() ||
+                skillId == null) {
+
+            throw new IllegalArgumentException(
+                    "Les identifiants des participants et la compétence sont obligatoires"
+            );
+        }
+
+        if (requesterKeycloakId.equals(receiverKeycloakId)) {
+            throw new IllegalArgumentException(
+                    "Un utilisateur ne peut pas créer un échange avec lui-même"
+            );
+        }
+        Exchange exchange = new Exchange();
+
+        exchange.setSkillId(skillId);
+
+        exchange.assignKeycloakParticipants(
+                requesterKeycloakId,
+                receiverKeycloakId
+        );
+
+        return exchangeRepository.save(exchange);
+    }
+
+
+    @Transactional
+    public Exchange acceptSecureExchange(
+            Long exchangeId,
+            String connectedUserId) {
+
+        Exchange exchange = getExchangeById(exchangeId);
+
+        if (exchange.getReceiverKeycloakId() == null) {
+            throw new IllegalStateException(
+                    "Cet échange utilise l'ancien système d'identification"
+            );
+        }
+
+        if (!exchange.getReceiverKeycloakId()
+                .equals(connectedUserId)) {
+
+            throw new SecurityException(
+                    "Seul le formateur peut accepter cet échange"
+            );
+        }
+
+        exchange.accept();
+
+        return exchangeRepository.save(exchange);
+    }
+
+
+    @Transactional
+    public Exchange rejectSecureExchange(
+            Long exchangeId,
+            String connectedUserId) {
+
+        Exchange exchange = getExchangeById(exchangeId);
+
+        if (exchange.getReceiverKeycloakId() == null) {
+            throw new IllegalStateException(
+                    "Cet échange utilise l'ancien système d'identification"
+            );
+        }
+
+        if (!exchange.getReceiverKeycloakId().equals(connectedUserId)) {
+            throw new SecurityException(
+                    "Seul le formateur peut refuser cet échange"
+            );
+        }
+
+        exchange.reject();
+
+        return exchangeRepository.save(exchange);
+    }
+
+
+    @Transactional
+    public Exchange cancelSecureExchange(
+            Long exchangeId,
+            String connectedUserId) {
+
+        Exchange exchange = getExchangeById(exchangeId);
+
+        if (exchange.getRequesterKeycloakId() == null) {
+            throw new IllegalStateException(
+                    "Cet échange utilise l'ancien système d'identification"
+            );
+        }
+
+        if (!exchange.getRequesterKeycloakId().equals(connectedUserId)) {
+            throw new SecurityException(
+                    "Seul le demandeur peut annuler cet échange"
+            );
+        }
+
+        exchange.cancel();
+
+        return exchangeRepository.save(exchange);
+    }
+
+
+    @Transactional(readOnly = true)
+    public Exchange getSecureExchangeById(
+            Long exchangeId,
+            String connectedUserId) {
+
+        Exchange exchange = getExchangeById(exchangeId);
+
+        if (exchange.getRequesterKeycloakId() == null ||
+                exchange.getReceiverKeycloakId() == null) {
+            throw new IllegalStateException(
+                    "Cet échange utilise l'ancien système d'identification"
+            );
+        }
+
+        boolean isRequester = connectedUserId.equals(
+                exchange.getRequesterKeycloakId()
+        );
+
+        boolean isReceiver = connectedUserId.equals(
+                exchange.getReceiverKeycloakId()
+        );
+
+        if (!isRequester && !isReceiver) {
+            throw new SecurityException(
+                    "Vous n'êtes pas autorisé à consulter cet échange"
+            );
+        }
+
+        return exchange;
+    }
+
+    @Transactional(readOnly = true)
+    public ExchangeStatisticsResponse getMyStatistics(
+            String connectedUserId) {
+
+        if (connectedUserId == null || connectedUserId.isBlank()) {
+            throw new SecurityException(
+                    "Utilisateur Keycloak non authentifié"
+            );
+        }
+
+        List<Exchange> exchanges =
+                exchangeRepository.findByRequesterKeycloakIdOrReceiverKeycloakId(
+                        connectedUserId,
+                        connectedUserId
+                );
+
+        long total = exchanges.size();
+
+        long pending = exchanges.stream()
+                .filter(e -> e.getStatus() == ExchangeStatus.PENDING)
+                .count();
+
+        long accepted = exchanges.stream()
+                .filter(e -> e.getStatus() == ExchangeStatus.ACCEPTED)
+                .count();
+
+        long rejected = exchanges.stream()
+                .filter(e -> e.getStatus() == ExchangeStatus.REJECTED)
+                .count();
+
+        long cancelled = exchanges.stream()
+                .filter(e -> e.getStatus() == ExchangeStatus.CANCELLED)
+                .count();
+
+        long completed = exchanges.stream()
+                .filter(e -> e.getStatus() == ExchangeStatus.COMPLETED)
+                .count();
+
+        double completionRate = total == 0
+                ? 0.0
+                : Math.round((completed * 10000.0) / total) / 100.0;
+
+        return new ExchangeStatisticsResponse(
+                total,
+                pending,
+                accepted,
+                rejected,
+                cancelled,
+                completed,
+                completionRate
+        );
+    }
+
+
+
+    @Transactional(readOnly = true)
+    public Page<Exchange> getMyExchangeHistory(
+            String connectedUserId,
+            ExchangeStatus status,
+            LocalDate startDate,
+            LocalDate endDate,
+            int page,
+            int size) {
+
+        if (connectedUserId == null || connectedUserId.isBlank()) {
+            throw new SecurityException(
+                    "Utilisateur Keycloak non authentifié"
+            );
+        }
+
+        if (page < 0) {
+            throw new IllegalArgumentException(
+                    "Le numéro de page ne peut pas être négatif"
+            );
+        }
+
+        if (size < 1 || size > 100) {
+            throw new IllegalArgumentException(
+                    "La taille de page doit être entre 1 et 100"
+            );
+        }
+
+        if (startDate != null && endDate != null
+                && startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException(
+                    "La date de début doit précéder la date de fin"
+            );
+        }
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "createdAt")
+                        .and(Sort.by(Sort.Direction.DESC, "id"))
+        );
+
+        Specification<Exchange> specification =
+                (root, query, cb) -> {
+
+                    List<Predicate> conditions = new ArrayList<>();
+
+                    conditions.add(
+                            cb.or(
+                                    cb.equal(
+                                            root.get("requesterKeycloakId"),
+                                            connectedUserId
+                                    ),
+                                    cb.equal(
+                                            root.get("receiverKeycloakId"),
+                                            connectedUserId
+                                    )
+                            )
+                    );
+
+                    if (status != null) {
+                        conditions.add(
+                                cb.equal(root.get("status"), status)
+                        );
+                    }
+
+                    if (startDate != null) {
+                        conditions.add(
+                                cb.greaterThanOrEqualTo(
+                                        root.get("createdAt"),
+                                        startDate.atStartOfDay()
+                                )
+                        );
+                    }
+
+                    if (endDate != null) {
+                        if (endDate.equals(LocalDate.MAX)) {
+                            throw new IllegalArgumentException(
+                                    "Date de fin trop grande"
+                            );
+                        }
+
+                        conditions.add(
+                                cb.lessThan(
+                                        root.get("createdAt"),
+                                        endDate.plusDays(1).atStartOfDay()
+                                )
+                        );
+                    }
+
+                    return cb.and(conditions.toArray(new Predicate[0]));
+                };
+
+        return exchangeRepository.findAll(
+                specification,
+                pageable
+        );
+    }
+
+
+
+
+
+}

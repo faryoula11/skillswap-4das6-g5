@@ -1,0 +1,48 @@
+package tn.esprit.exchangeservice.Repositories;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import tn.esprit.exchangeservice.Entities.Exchange;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import tn.esprit.exchangeservice.Entities.ExchangeStatus;
+
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+
+
+import java.util.List;
+
+
+public interface ExchangeRepository extends
+        JpaRepository<Exchange, Long>,
+        JpaSpecificationExecutor<Exchange> {
+
+    List<Exchange> findByRequesterIdOrReceiverId(
+            Long requesterId,
+            Long receiverId
+    );
+
+
+    List<Exchange> findByRequesterKeycloakIdOrReceiverKeycloakId(
+            String requesterKeycloakId,
+            String receiverKeycloakId
+    );
+
+
+    @Query("""
+    SELECT e FROM Exchange e
+    WHERE (
+        e.requesterKeycloakId = :userId
+        OR e.receiverKeycloakId = :userId
+    )
+    AND (:status IS NULL OR e.status = :status)
+    """)
+    Page<Exchange> findMyExchangeHistory(
+            @Param("userId") String userId,
+            @Param("status") ExchangeStatus status,
+            Pageable pageable
+    );
+
+
+}
