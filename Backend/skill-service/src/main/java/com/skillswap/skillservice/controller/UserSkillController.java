@@ -39,12 +39,13 @@ public class UserSkillController {
     @PostMapping
     @Operation(
         summary = "Déclarer une compétence",
-        description = "Associe une compétence du catalogue au profil de l'utilisateur connecté (X-User-Id). " +
+        description = "Associe une compétence du catalogue au profil de l'utilisateur connecté (claim sub du JWT Keycloak). " +
                       "Si la compétence a été précédemment désactivée (soft delete), elle est réactivée proprement."
     )
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Compétence déclarée ou réactivée avec succès"),
-        @ApiResponse(responseCode = "400", description = "Données invalides ou en-tête X-User-Id manquant"),
+        @ApiResponse(responseCode = "400", description = "Données invalides"),
+        @ApiResponse(responseCode = "401", description = "Jeton JWT Keycloak manquant ou invalide"),
         @ApiResponse(responseCode = "404", description = "Compétence introuvable dans le catalogue"),
         @ApiResponse(responseCode = "409", description = "Compétence déjà active pour ce type")
     })
@@ -59,7 +60,7 @@ public class UserSkillController {
     @Operation(summary = "Consulter mes compétences déclarées", description = "Renvoie la liste des compétences actives de l'utilisateur connecté.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Liste des compétences du membre"),
-        @ApiResponse(responseCode = "400", description = "En-tête X-User-Id manquant")
+        @ApiResponse(responseCode = "401", description = "Jeton JWT Keycloak manquant ou invalide")
     })
     public ResponseEntity<List<UserSkillResponse>> getMySkills(HttpServletRequest httpRequest) {
         String userId = securityHelper.getUserId(httpRequest);

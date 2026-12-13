@@ -47,7 +47,7 @@ public class CategoryController {
     }
 
     @PostMapping
-    @Operation(summary = "Créer une nouvelle catégorie", description = "Réservé à l'ADMIN (X-User-Roles: ADMIN).")
+    @Operation(summary = "Créer une nouvelle catégorie", description = "Réservé à l'ADMIN (JWT Keycloak avec rôle ADMIN).")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Catégorie créée avec succès"),
         @ApiResponse(responseCode = "400", description = "Données invalides"),
@@ -62,7 +62,7 @@ public class CategoryController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Modifier une catégorie", description = "Réservé à l'ADMIN (X-User-Roles: ADMIN).")
+    @Operation(summary = "Modifier une catégorie", description = "Réservé à l'ADMIN (JWT Keycloak avec rôle ADMIN).")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Catégorie mise à jour"),
         @ApiResponse(responseCode = "400", description = "Données invalides"),
