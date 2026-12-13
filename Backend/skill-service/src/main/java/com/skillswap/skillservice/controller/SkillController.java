@@ -62,7 +62,7 @@ public class SkillController {
     }
 
     @PostMapping
-    @Operation(summary = "Ajouter une compétence au catalogue", description = "Réservé à l'ADMIN (X-User-Roles: ADMIN).")
+    @Operation(summary = "Ajouter une compétence au catalogue", description = "Réservé à l'ADMIN (JWT Keycloak avec rôle ADMIN).")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Compétence créée avec succès"),
         @ApiResponse(responseCode = "400", description = "Données invalides"),
