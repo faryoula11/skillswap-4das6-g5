@@ -20,8 +20,9 @@ public class SecurityConfig {
 
         CorsConfiguration cors = new CorsConfiguration();
 
-        // Swagger Exchange et Swagger Credit
+        // Swagger Exchange, Credit et Skill
         cors.setAllowedOrigins(List.of(
+                "http://localhost:8082",
                 "http://localhost:8083",
                 "http://localhost:8084",
                 "http://localhost:8090"
@@ -66,7 +67,16 @@ public class SecurityConfig {
                                 "/v3/api-docs",
                                 "/v3/api-docs/**",
                                 "/exchange/v3/api-docs",
-                                "/credit/v3/api-docs"
+                                "/credit/v3/api-docs",
+                                "/skill/v3/api-docs"
+                        )
+                        .permitAll()
+
+                        // Lecture publique du catalogue de competences (Skill Service)
+                        .pathMatchers(HttpMethod.GET,
+                                "/api/categories",
+                                "/api/categories/**",
+                                "/api/skills"
                         )
                         .permitAll()
 
