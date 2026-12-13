@@ -5,8 +5,8 @@ server:
 spring:
   datasource:
     url: jdbc:mysql://localhost:3306/skill_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-    username: root
-    password: ""
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
@@ -24,7 +24,7 @@ spring:
     username: guest
     password: guest
 
-  # Sécurité OAuth2 / JWT Keycloak (realm skillswap)
+  # Sécurité OAuth2 / JWT Keycloak commun (port 8180, realm skillswap)
   security:
     oauth2:
       resourceserver:
@@ -59,3 +59,7 @@ info:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+    oauth:
+      client-id: skillswap-swagger
+      use-pkce-with-authorization-code-grant: true
+      scopes: openid

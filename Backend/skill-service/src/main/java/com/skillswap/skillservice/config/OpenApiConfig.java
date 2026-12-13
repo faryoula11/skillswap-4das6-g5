@@ -1,38 +1,58 @@
 package com.skillswap.skillservice.config;
 
-import io.swagger.v3.oas.models.Components;
+import io.swagger.v3.oas.annotations.OpenAPIDefinition;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
+import io.swagger.v3.oas.annotations.info.Contact;
+import io.swagger.v3.oas.annotations.info.Info;
+import io.swagger.v3.oas.annotations.security.OAuthFlow;
+import io.swagger.v3.oas.annotations.security.OAuthFlows;
+import io.swagger.v3.oas.annotations.security.OAuthScope;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.models.OpenAPI;
-import io.swagger.v3.oas.models.info.Contact;
-import io.swagger.v3.oas.models.info.Info;
-import io.swagger.v3.oas.models.security.SecurityRequirement;
-import io.swagger.v3.oas.models.security.SecurityScheme;
+import io.swagger.v3.oas.models.servers.Server;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
+@OpenAPIDefinition(
+    info = @Info(
+        title = "SkillSwap - Skill Service API",
+        version = "1.0.0",
+        description = "Microservice souverain de gestion du catalogue et des compétences des membres.",
+        contact = @Contact(
+            name = "Amal Jemli",
+            email = "Amal.Jemli@esprit.tn"
+        )
+    ),
+    security = @SecurityRequirement(name = "keycloak")
+)
+@SecurityScheme(
+    name = "keycloak",
+    type = SecuritySchemeType.OAUTH2,
+    flows = @OAuthFlows(
+        authorizationCode = @OAuthFlow(
+            authorizationUrl = "http://localhost:8180/realms/skillswap/protocol/openid-connect/auth",
+            tokenUrl = "http://localhost:8180/realms/skillswap/protocol/openid-connect/token",
+            scopes = {
+                @OAuthScope(
+                    name = "openid",
+                    description = "Authentification OpenID Connect"
+                )
+            }
+        )
+    )
+)
 public class OpenApiConfig {
 
-    public static final String SECURITY_SCHEME_NAME = "bearerAuth";
-
     @Bean
-    public OpenAPI customOpenAPI() {
+    public OpenAPI skillOpenAPI() {
         return new OpenAPI()
-            .info(new Info()
-                .title("SkillSwap - Skill Service API")
-                .version("1.0.0")
-                .description("Microservice souverain de gestion du catalogue et des compétences des membres.\n\n" +
-                             "**Authentification OAuth2 / JWT Keycloak :**\n" +
-                             "Cliquez sur **Authorize** et collez le jeton d'accès JWT obtenu auprès de Keycloak " +
-                             "(realm `skillswap`). Le catalogue (`GET /api/categories`, `GET /api/skills`) reste public.")
-                .contact(new Contact()
-                    .name("Amal Jemli")
-                    .email("Amal.Jemli@esprit.tn")))
-            .components(new Components()
-                .addSecuritySchemes(SECURITY_SCHEME_NAME, new SecurityScheme()
-                    .type(SecurityScheme.Type.HTTP)
-                    .scheme("bearer")
-                    .bearerFormat("JWT")
-                    .description("Access Token JWT émis par Keycloak (realm skillswap)")))
-            .addSecurityItem(new SecurityRequirement().addList(SECURITY_SCHEME_NAME));
+            .addServersItem(new Server()
+                .url("http://localhost:8090")
+                .description("API Gateway SkillSwap"))
+            .addServersItem(new Server()
+                .url("http://localhost:8082")
+                .description("Skill Service direct"));
     }
 }

@@ -27,3 +27,10 @@ management:
   endpoint:
     health:
       show-details: always
+
+springdoc:
+  swagger-ui:
+    oauth:
+      client-id: skillswap-swagger
+      use-pkce-with-authorization-code-grant: true
+      scopes: openid
