@@ -1,0 +1,36 @@
+# Configuration globale partagée par tous les microservices SkillSwap
+spring:
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/skillswap
+          jwk-set-uri: http://localhost:8180/realms/skillswap/protocol/openid-connect/certs
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+  instance:
+    prefer-ip-address: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  swagger-ui:
+    oauth:
+      client-id: skillswap-swagger
+      use-pkce-with-authorization-code-grant: true
+      scopes: openid
