@@ -47,4 +47,13 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.CONFLICT)
                 .body(Map.of("error", ex.getMessage()));
     }
+
+    @ExceptionHandler(SkillServiceUnavailableException.class)
+    public ResponseEntity<String> handleSkillServiceUnavailable(
+            SkillServiceUnavailableException exception) {
+
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(exception.getMessage());
+    }
 }

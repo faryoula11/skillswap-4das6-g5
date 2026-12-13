@@ -20,14 +20,18 @@ import java.util.ArrayList;
 
 import java.util.List;
 import java.util.NoSuchElementException;
+import tn.esprit.exchangeservice.client.SkillClient;
+import tn.esprit.exchangeservice.Exceptions.SkillServiceUnavailableException;
 
 @Service
 public class ExchangeService {
 
     private final ExchangeRepository exchangeRepository;
+    private final SkillClient skillClient;
 
-    public ExchangeService(ExchangeRepository exchangeRepository) {
+    public ExchangeService(ExchangeRepository exchangeRepository, SkillClient skillClient) {
         this.exchangeRepository = exchangeRepository;
+        this.skillClient = skillClient;
     }
 
     @Transactional
@@ -146,6 +150,7 @@ public class ExchangeService {
     }
 
 
+
     @Transactional
     public Exchange createSecureExchange(
             String requesterKeycloakId,
@@ -168,6 +173,31 @@ public class ExchangeService {
                     "Un utilisateur ne peut pas créer un échange avec lui-même"
             );
         }
+
+
+
+        try {
+            skillClient.verifySkillExists(skillId);
+
+        } catch (feign.FeignException.NotFound e) {
+            throw new IllegalArgumentException(
+                    "La compétence avec l'identifiant " + skillId +
+                            " n'existe pas dans Skill Service"
+            );
+
+        } catch (feign.RetryableException e) {
+            throw new SkillServiceUnavailableException(
+                    "Skill Service est temporairement indisponible",
+                    e
+            );
+
+        } catch (feign.FeignException e) {
+            throw new SkillServiceUnavailableException(
+                    "Impossible de vérifier la compétence auprès de Skill Service",
+                    e
+            );
+        }
+
         Exchange exchange = new Exchange();
 
         exchange.setSkillId(skillId);
@@ -179,6 +209,7 @@ public class ExchangeService {
 
         return exchangeRepository.save(exchange);
     }
+
 
 
     @Transactional
@@ -441,7 +472,6 @@ public class ExchangeService {
                 pageable
         );
     }
-
 
 
 
