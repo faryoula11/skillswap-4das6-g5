@@ -38,6 +38,9 @@ eureka:
       enabled: true
 
 management:
+  health:
+    rabbit:
+      enabled: ${RABBIT_HEALTH_ENABLED:false}
   endpoints:
     web:
       exposure:
