@@ -1,0 +1,23 @@
+$kind: http-request
+name: 1.5 UPDATE quiz -> 200
+url: "{{baseUrl}}/api/quizzes/{{quizId}}"
+method: PUT
+headers:
+  X-User-Id: "{{owner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "skillId": 1,
+      "title": "Java - les bases (v2)",
+      "description": "Titre modifie",
+      "passingScore": 60
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+      pm.test("titre modifie", function () { pm.expect(pm.response.json().title).to.include("v2"); });
+    language: text/javascript
+order: 5000

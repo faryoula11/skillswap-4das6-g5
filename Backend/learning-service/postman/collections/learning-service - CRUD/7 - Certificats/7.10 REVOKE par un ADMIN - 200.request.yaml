@@ -1,0 +1,21 @@
+$kind: http-request
+name: "7.10 REVOKE par un ADMIN -> 200"
+url: "{{baseUrl}}/api/certificates/{{certificateId}}/revoke"
+method: PATCH
+headers:
+  X-User-Id: admin1
+  X-User-Roles: ADMIN
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "reason": "Fraude constatee"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+      pm.test("REVOKED", function () { pm.expect(pm.response.json().status).to.eql("REVOKED"); });
+    language: text/javascript
+order: 10000

@@ -1,0 +1,24 @@
+$kind: http-request
+name: "7.4 ATTEMPT liee a l'echange 7 -> 201"
+url: "{{baseUrl}}/api/quizzes/{{certQuizId}}/attempts"
+method: POST
+headers:
+  X-User-Id: "{{learner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "exchangeId": 7,
+      "answers": [
+        { "questionId": {{certQuestionId}}, "selectedOptionIds": [ {{certCorrectOptionId}} ] }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 201", function () { pm.response.to.have.status(201); });
+      pm.test("reussie", function () { pm.expect(pm.response.json().passed).to.eql(true); });
+      pm.collectionVariables.set("certAttemptId", pm.response.json().attemptId);
+    language: text/javascript
+order: 4000

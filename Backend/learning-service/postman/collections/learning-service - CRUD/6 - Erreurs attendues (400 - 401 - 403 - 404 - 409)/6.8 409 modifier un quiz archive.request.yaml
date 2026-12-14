@@ -1,0 +1,18 @@
+$kind: http-request
+url: "{{baseUrl}}/api/quizzes/{{quizId}}"
+method: PUT
+headers:
+  X-User-Id: "{{owner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "skillId": 1,
+      "title": "Modification interdite"
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 409", function () { pm.response.to.have.status(409); });
+    language: text/javascript
+order: 10000

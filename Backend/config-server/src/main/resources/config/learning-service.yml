@@ -1,0 +1,63 @@
+
+# Configuration Learning Service - SkillSwap
+
+server:
+  forward-headers-strategy: framework
+
+# Eureka
+eureka:
+  client:
+    healthcheck:
+      enabled: true
+
+# Informations du service
+info:
+  app:
+    name: learning-service
+    version: 0.0.1
+    description: Suivi des acquis et evaluation
+    team: 4DAS6 groupe 5
+
+# Regles metier
+learning:
+  attempts:
+    max-per-quiz: 3
+
+  # Activation de la communication Learning -> Exchange
+  exchange:
+    verify: true
+
+  # Autres integrations laissees en mode autonome
+  skill:
+    verify: false
+
+  review:
+    verify: false
+
+  rabbitmq:
+    enabled: false
+
+# Configuration OpenFeign
+spring:
+  cloud:
+    openfeign:
+      client:
+        config:
+          exchange-service:
+            connect-timeout: 2000
+            read-timeout: 3000
+
+# Resilience4j
+resilience4j:
+  timelimiter:
+    instances:
+      exchange-service:
+        timeout-duration: 4s
+
+  circuitbreaker:
+    instances:
+      exchange-service:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s

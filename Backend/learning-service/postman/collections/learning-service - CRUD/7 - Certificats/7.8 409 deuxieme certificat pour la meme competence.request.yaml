@@ -1,0 +1,19 @@
+$kind: http-request
+name: "7.8 409 deuxieme certificat pour la meme competence"
+url: "{{baseUrl}}/api/certificates"
+method: POST
+headers:
+  X-User-Id: "{{learner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "attemptId": {{certAttemptId}}
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 409", function () { pm.response.to.have.status(409); });
+    language: text/javascript
+order: 8000

@@ -1,0 +1,27 @@
+$kind: http-request
+name: 3.4 ATTEMPT reponse fausse -> 201 (score 0)
+url: "{{baseUrl}}/api/quizzes/{{quizId}}/attempts"
+method: POST
+headers:
+  X-User-Id: "{{learner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "answers": [
+        {
+          "questionId": {{questionId}},
+          "selectedOptionIds": [
+            {{wrongOptionId}}
+          ]
+        }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 201", function () { pm.response.to.have.status(201); });
+      pm.test("echec", function () { pm.expect(pm.response.json().passed).to.eql(false); });
+    language: text/javascript
+order: 4000

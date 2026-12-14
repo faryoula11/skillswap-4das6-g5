@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/quizzes"
+method: POST
+headers:
+  X-User-Id: "{{owner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "title": "Sans competence"
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 400", function () { pm.response.to.have.status(400); });
+    language: text/javascript
+order: 2000

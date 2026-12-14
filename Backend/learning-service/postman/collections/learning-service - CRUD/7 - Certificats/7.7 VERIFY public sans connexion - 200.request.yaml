@@ -1,0 +1,12 @@
+$kind: http-request
+name: "7.7 VERIFY public (sans X-User-Id) -> 200"
+url: "{{baseUrl}}/api/certificates/verify/{{certificateCode}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+      pm.test("valide", function () { pm.expect(pm.response.json().valid).to.eql(true); });
+      pm.test("pas d'identifiant apprenant", function () { pm.expect(pm.response.json()).to.not.have.property("learnerId"); });
+    language: text/javascript
+order: 7000

@@ -1,0 +1,11 @@
+$kind: http-request
+name: "4.2a READ le badge cree par son id -> 200"
+url: "{{baseUrl}}/api/badges/{{badgeId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+      pm.test("PLATINUM", function () { pm.expect(pm.response.json().code).to.eql("PLATINUM"); });
+    language: text/javascript
+order: 2500
