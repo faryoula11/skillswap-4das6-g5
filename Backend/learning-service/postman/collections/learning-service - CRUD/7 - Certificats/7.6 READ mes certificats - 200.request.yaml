@@ -1,0 +1,13 @@
+$kind: http-request
+name: "7.6 READ mes certificats -> 200"
+url: "{{baseUrl}}/api/certificates/me"
+method: GET
+headers:
+  X-User-Id: "{{learner}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+      pm.test("contient le certificat", function () { pm.expect(pm.response.json().map(c => c.code)).to.include(pm.collectionVariables.get("certificateCode")); });
+    language: text/javascript
+order: 6000

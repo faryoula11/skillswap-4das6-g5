@@ -45,6 +45,12 @@ public class BadgeController {
         return service.myBadges(userId);
     }
 
+    /** 200, 404 - Un badge du catalogue par son id. */
+    @GetMapping("/{id}")
+    public BadgeResponse get(@PathVariable Long id) {
+        return service.get(id);
+    }
+
     /** 201, 400, 401, 403, 409 - Creer un badge (ADMIN). */
     @PostMapping
     public ResponseEntity<BadgeResponse> create(

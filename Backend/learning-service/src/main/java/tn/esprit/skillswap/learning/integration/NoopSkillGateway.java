@@ -12,4 +12,9 @@ public class NoopSkillGateway implements SkillGateway {
     public boolean exists(Long skillId) {
         return true;
     }
+
+    @Override
+    public String name(Long skillId) {
+        return "Competence " + skillId;
+    }
 }

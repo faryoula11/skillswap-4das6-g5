@@ -1,0 +1,13 @@
+$kind: http-request
+name: "7.5c READ tous les certificats (ADMIN) -> 200"
+url: "{{baseUrl}}/api/certificates"
+method: GET
+headers:
+  X-User-Id: admin1
+  X-User-Roles: ADMIN
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+    language: text/javascript
+order: 5700

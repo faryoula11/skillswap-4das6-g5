@@ -260,6 +260,22 @@ class LearningApiTests {
     }
 
     @Test
+    void badgeIsReadById() throws Exception {
+        MvcResult list = mvc.perform(get("/api/badges")).andExpect(status().isOk()).andReturn();
+        long goldId = 0;
+        for (JsonNode b : json(list)) {
+            if ("GOLD".equals(b.get("code").asText())) {
+                goldId = b.get("id").asLong();
+            }
+        }
+        mvc.perform(get("/api/badges/" + goldId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("GOLD"))
+                .andExpect(jsonPath("$.minScore").value(95));
+        mvc.perform(get("/api/badges/999999")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void badgesAreSeededAndOnlyAdminCanCreateOne() throws Exception {
         mvc.perform(get("/api/badges"))
                 .andExpect(status().isOk())

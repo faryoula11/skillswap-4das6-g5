@@ -31,6 +31,11 @@ public class BadgeService {
         return badges.findAllByOrderByMinScoreAsc().stream().map(Mappers::toResponse).toList();
     }
 
+    @Transactional(readOnly = true)
+    public BadgeResponse get(Long id) {
+        return Mappers.toResponse(find(id));
+    }
+
     @Transactional
     public BadgeResponse create(BadgeRequest request, boolean admin) {
         requireAdmin(admin);

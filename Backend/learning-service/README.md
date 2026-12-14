@@ -10,12 +10,12 @@ attribue un badge de réussite et suit la progression de chaque apprenant.
 | Port | `8081` |
 | Base | H2 privée (aucune clé étrangère vers un autre service) |
 | Java / Spring Boot | 17 / 3.3.5 |
-| Accès (via la Gateway) | `/api/quizzes/**`, `/api/questions/**`, `/api/attempts/**`, `/api/badges/**`, `/api/progress/**` |
+| Accès (via la Gateway) | `/api/quizzes/**`, `/api/questions/**`, `/api/attempts/**`, `/api/badges/**`, `/api/progress/**`, `/api/certificates/**` |
 
 ## Lancer
 
 ```bash
-mvn test              # 19 tests (6 unitaires + 13 d'API)
+mvn test              # 34 tests (6 unitaires, 2 RabbitMQ, 26 d'API)
 mvn spring-boot:run   # http://localhost:8081
 ```
 
@@ -26,17 +26,21 @@ mvn spring-boot:run   # http://localhost:8081
 
 | Module | Port | Rôle |
 |---|---|---|
+| Keycloak (realm `skillswap`) | 8180 | Émet les JWT (même realm et même port que les autres services du groupe) |
+| `learning-config-server` | 8888 | Configuration centralisée (`@EnableConfigServer`, profil `native`, dossier `learning-config-repo`) |
 | `learning-eureka-server` | 8761 | Serveur de découverte (`@EnableEurekaServer`) |
 | `learning-service` | 8081 (+ 8091) | Client Eureka, nom `LEARNING-SERVICE` |
-| `learning-api-gateway` | 8090 | Point d'entrée unique : `/api/**` vers `lb://LEARNING-SERVICE` |
+| `learning-api-gateway` | 8090 | Point d'entrée unique, sécurisé par Keycloak : `/api/**` vers `lb://LEARNING-SERVICE` |
 
-Ordre de lancement : `learning-eureka-server`, puis `learning-service` (une ou deux instances), puis `learning-api-gateway`.
+Ordre de lancement : Keycloak, `learning-config-server`, `learning-eureka-server`, puis `learning-service` (une ou deux instances), puis `learning-api-gateway`.
+
+La Gateway refuse de démarrer sans le Config Server (ses routes et l'adresse de Keycloak sont dans `learning-config-repo/learning-api-gateway.properties`). learning-service démarre quand même (`optional:configserver:`) avec les valeurs par défaut du code.
 
 ```bash
 # 2e instance de learning-service
 mvn spring-boot:run -Dspring-boot.run.arguments=--server.port=8091
-# appel via la Gateway (répartition de charge entre 8081 et 8091)
-curl http://localhost:8090/api/badges
+# appel via la Gateway (répartition de charge entre 8081 et 8091), avec un token Keycloak
+curl http://localhost:8090/api/badges -H "Authorization: Bearer $TOKEN"
 ```
 
 Dashboard Eureka (http://localhost:8761) : `LEARNING-SERVICE` en 2 instances (8081 et 8091) et `LEARNING-API-GATEWAY` (8090).
@@ -45,14 +49,58 @@ Dashboard Eureka (http://localhost:8761) : `LEARNING-SERVICE` en 2 instances (80
 
 ![Statut du serveur Eureka](docs/images/eureka-dashboard-status.png)
 
-## Identité de l'appelant
+## Sécurité Keycloak
 
-Derrière la Gateway, le JWT Keycloak est validé par la Gateway qui transmet deux en-têtes :
+La Gateway est un **OAuth2 Resource Server** (`SecurityConfig`) : toute requête vers `/api/**` doit porter `Authorization: Bearer <JWT>` signé par le realm `skillswap`, sinon **401**. Seuls `/actuator/health`, `/actuator/info` et `/eureka/**` sont publics.
 
-- `X-User-Id` : claim `sub` (obligatoire sauf pour la lecture publique, sinon **401**)
-- `X-User-Roles` : rôles séparés par des virgules (`USER`, `ADMIN`)
+### Lancer Keycloak avec le realm
 
-En développement, on les envoie à la main (Swagger, curl, Postman).
+Le fichier [`../learning-keycloak/skillswap-realm.json`](../learning-keycloak/skillswap-realm.json) crée le realm `skillswap` : rôles `USER` et `ADMIN`, client confidentiel `gateway`, client public `skillswap-swagger` (Swagger, PKCE), et deux comptes de test (`learner` = USER, `teacher` = ADMIN). Les mots de passe et le secret du client sont dans ce fichier (valeurs de développement uniquement).
+
+```bash
+# dans le dossier de Keycloak 26
+mkdir data\import
+copy <chemin>\Backend\learning-keycloak\skillswap-realm.json data\import\
+bin\kc.bat start-dev --http-port=8180 --import-realm
+```
+
+Si le realm `skillswap` existe déjà, `--import-realm` l'ignore. Pour le remplacer par le contenu du fichier (Keycloak arrêté) :
+
+```bash
+bin\kc.bat import --file data\import\skillswap-realm.json --override true
+```
+
+### Obtenir un token (Postman : Authorization > OAuth 2.0)
+
+| Champ | Valeur |
+|---|---|
+| Access Token URL | `http://localhost:8180/realms/skillswap/protocol/openid-connect/token` |
+| Client ID | `gateway` |
+| Client Secret | `clients[0].secret` du fichier realm (ou Keycloak > Clients > gateway > Credentials) |
+| Grant type | `Client Credentials` (compte technique) ou `Password Credentials` avec `learner` / `teacher` |
+| Client Authentication | Send as Basic Auth header |
+
+### Swagger avec Keycloak
+
+Ouvrir Swagger **à travers la Gateway** : http://localhost:8090/swagger-ui.html
+
+Deux façons de se connecter dans **Authorize** (comptes de test : `learner` = USER, `teacher` = ADMIN, mot de passe `123`) :
+
+- **Flow password** (le plus simple, sans fenêtre) : saisir username et password, *Client credentials location* = `Request body`, cocher `openid`, puis **Authorize**.
+- **Flow authorizationCode with PKCE** : cocher `openid`, puis **Authorize** ; la page de connexion Keycloak s'ouvre dans une fenêtre (bloqueur de pop-up désactivé pour localhost).
+
+Ensuite, garder le serveur `http://localhost:8090 - API Gateway` et faire **Try it out** : Swagger ajoute le token à chaque appel.
+
+Les champs `X-User-Id` / `X-User-Roles` restent vides : la Gateway les remplit à partir du token. Ils ne servent que pour le serveur `http://localhost:8081` (appel direct, sans token).
+
+### Identité transmise à learning-service
+
+La Gateway (`UserHeadersFilter`) retire les en-têtes envoyés par le client et les remplace par ceux du token :
+
+- `X-User-Id` : claim `sub` du JWT (obligatoire sauf pour la lecture publique, sinon **401**)
+- `X-User-Roles` : `realm_access.roles`, séparés par des virgules (`USER`, `ADMIN`)
+
+Un client ne peut donc pas se faire passer pour un autre utilisateur ni s'ajouter le rôle `ADMIN`. En appel direct sur le port 8081 (Swagger, tests), on envoie encore ces en-têtes à la main.
 
 ## Endpoints
 
@@ -74,8 +122,15 @@ En développement, on les envoie à la main (Swagger, curl, Postman).
 | GET | `/api/attempts/{id}` | Une tentative (propriétaire ou ADMIN) | 200, 401, 403, 404 |
 | GET | `/api/progress/me` | Ma progression par compétence | 200, 401 |
 | GET | `/api/badges` | Catalogue des badges | 200 |
+| GET | `/api/badges/{id}` | Un badge du catalogue | 200, 404 |
 | GET | `/api/badges/me` | Mes badges | 200, 401 |
 | POST / PUT / DELETE | `/api/badges[/{id}]` | Gérer les badges (ADMIN) | 201/200/204, 400, 401, 403, 404, 409 |
+| POST | `/api/certificates` | Demander un certificat `{"attemptId": …}` | 201, 400, 401, 403, 404, 409 |
+| GET | `/api/certificates` | Tous les certificats (ADMIN) | 200, 401, 403 |
+| GET | `/api/certificates/{id}` | Un certificat (propriétaire ou ADMIN) | 200, 401, 403, 404 |
+| GET | `/api/certificates/me` | Mes certificats (valides et révoqués) | 200, 401 |
+| GET | `/api/certificates/verify/{code}` | Vérification publique, sans token | 200, 404 |
+| PATCH | `/api/certificates/{id}/revoke` | Révoquer `{"reason": …}` (ADMIN) | 200, 400, 401, 403, 404, 409 |
 
 ## Règles métier
 
@@ -86,14 +141,44 @@ En développement, on les envoie à la main (Swagger, curl, Postman).
 - 3 tentatives maximum par quiz et par apprenant (`learning.attempts.max-per-quiz`).
 - Le badge attribué est le plus élevé dont le seuil est atteint (BRONZE 70, SILVER 85, GOLD 95), une seule fois par compétence.
 
+## Certificat de compétence
+
+L'apprenant demande un certificat à partir d'une **tentative réussie liée à un échange**. learning-service vérifie, dans l'ordre :
+
+| # | Vérification | Où | Refus |
+|---|---|---|---|
+| 1 | La tentative existe et appartient à l'apprenant | local | 404 / 403 |
+| 2 | La tentative est réussie (score ≥ seuil du quiz) | local | 409 |
+| 3 | Pas déjà de certificat `VALID` pour cette compétence | local | 409 |
+| 4 | La tentative est liée à un échange (`exchangeId`) | local | 409 |
+| 5 | L'échange est terminé et l'apprenant y participe | **exchange-service** (`ExchangeGateway`) | 409 |
+| 6 | L'apprenant a laissé un avis sur la séance | **review-service** (`ReviewGateway`) | 409 |
+| 7 | La compétence existe, son nom va sur le certificat | **skill-service** (`SkillGateway`) | 404 |
+
+Le certificat reçoit un code public (`LRN-2026-7K3QXA`), le score et le badge correspondant. N'importe qui peut le vérifier avec `GET /api/certificates/verify/{code}` sans token (la Gateway laisse passer ce seul chemin) ; la réponse ne contient pas l'identifiant de l'apprenant.
+
+Un certificat est révoqué par un ADMIN, ou automatiquement quand skill-service publie `userskill.deleted` (la compétence est retirée du profil). Après révocation, l'apprenant peut en redemander un.
+
+En mode autonome (`learning.exchange.verify=false`, `learning.skill.verify=false`, `learning.review.verify=false`), les appels 5, 6 et 7 sont simulés par les classes `Noop…Gateway` ; à l'intégration on les remplace par des clients OpenFeign sans toucher au service.
+
 ## Événements (publiés après le commit)
 
 | Routing key | Quand | Consommateurs prévus |
 |---|---|---|
-| `assessment.passed` | Tentative réussie | skill-service (compétence validée), notification-service (félicitations) |
-| `badge.awarded` | Nouveau badge obtenu | notification-service (« Vous avez obtenu le badge … »), skill-service (badge affiché sur la compétence) |
+| `assessment.passed` | Tentative réussie | skill-service (compétence validée) |
+| `badge.awarded` | Nouveau badge obtenu | skill-service (badge affiché sur la compétence) |
+| `certificate.issued` | Certificat délivré | skill-service (compétence certifiée), review-service / forum (badge « certifié ») |
+| `certificate.revoked` | Certificat révoqué (ADMIN ou compétence retirée) | les mêmes, pour retirer la mention |
 
-Pour l'instant ils sont écrits dans les logs (`LearningEventLogger`) ; l'étape RabbitMQ du guide les envoie sur l'exchange `skillswap.events`.
+Corps JSON à plat : `eventId`, `occurredAt`, puis les champs métier. Exemple pour `certificate.issued` :
+
+```json
+{"eventId":"…","occurredAt":"2026-12-13T21:01:38Z","certificateCode":"LRN-2026-VGK2LA","learnerId":"<sub Keycloak>","skillId":42,"exchangeId":7,"score":100,"badge":"GOLD","issuedAt":"2026-12-13T21:01:37Z"}
+```
+
+**Événement consommé** : `userskill.deleted` (publié par skill-service sur `skillswap.events`), file `learning.userskill.deleted.queue`. learning-service lit `userId` et `skillId` et révoque les certificats valides correspondants (idempotent : un message reçu deux fois ne change rien de plus).
+
+**RabbitMQ** : désactivé par défaut (`learning.rabbitmq.enabled=false` dans `learning-config-repo/learning-service.properties`) ; les événements sont alors seulement écrits dans les logs (`LearningEventLogger`). Avec RabbitMQ lancé sur 5672, mettre `learning.rabbitmq.enabled=true` : `RabbitEventPublisher` envoie chaque événement après le commit et `UserSkillDeletedListener` écoute la file. Si le broker est arrêté, l'erreur est journalisée sans annuler l'opération de l'utilisateur.
 
 ## Scénario complet (curl)
 
@@ -112,20 +197,24 @@ curl -s -X POST localhost:8081/api/quizzes/1/attempts -H "$H" -H 'X-User-Id: app
 # 3. progression et badges
 curl -s localhost:8081/api/progress/me -H 'X-User-Id: apprenant1'
 curl -s localhost:8081/api/badges/me -H 'X-User-Id: apprenant1'
+# 4. certificat (tentative 1, liée à l'échange 1), puis vérification publique avec le code reçu
+curl -s -X POST localhost:8081/api/certificates -H "$H" -H 'X-User-Id: apprenant1' -d '{"attemptId":1}'
+curl -s localhost:8081/api/certificates/verify/LRN-2026-XXXXXX
 ```
 
 ## Structure
 
 ```
 src/main/java/tn/esprit/skillswap/learning
-├── model/        Quiz, Question, AnswerOption, Attempt, AttemptAnswer, Badge, UserBadge, Progress
+├── model/        Quiz, Question, AnswerOption, Attempt, AttemptAnswer, Badge, UserBadge, Progress, Certificate
 ├── repository/   interfaces Spring Data JPA
 ├── dto/          records de requête et de réponse (validation)
-├── service/      QuizService, AttemptService, BadgeService, ProgressService
-├── controller/   Quiz, Question, Attempt, Badge, Progress
+├── service/      QuizService, AttemptService, BadgeService, ProgressService, CertificateService
+├── controller/   Quiz, Question, Attempt, Badge, Progress, Certificate
 ├── exception/    erreurs métier + ApiExceptionHandler (Problem Details)
 ├── event/        LearningEvent + LearningEventLogger
-├── integration/  ExchangeGateway, SkillGateway (appels sortants vers exchange-service et skill-service)
+├── integration/  ExchangeGateway, SkillGateway, ReviewGateway (appels synchrones sortants)
+├── messaging/    RabbitMQ : publication des événements, écoute de userskill.deleted
 ├── util/         ScoreCalculator, Auth
 └── config/       CORS, badges par défaut
 ```

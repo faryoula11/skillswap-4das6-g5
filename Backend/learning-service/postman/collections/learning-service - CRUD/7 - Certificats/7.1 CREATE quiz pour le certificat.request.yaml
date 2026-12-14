@@ -1,0 +1,22 @@
+$kind: http-request
+name: "7.1 CREATE quiz pour le certificat -> 201"
+url: "{{baseUrl}}/api/quizzes"
+method: POST
+headers:
+  X-User-Id: "{{owner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "skillId": 7,
+      "title": "Spring Boot - certification",
+      "passingScore": 70
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 201", function () { pm.response.to.have.status(201); });
+      pm.collectionVariables.set("certQuizId", pm.response.json().id);
+    language: text/javascript
+order: 1000

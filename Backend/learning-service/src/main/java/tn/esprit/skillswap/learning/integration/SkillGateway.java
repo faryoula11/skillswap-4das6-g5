@@ -7,4 +7,7 @@ package tn.esprit.skillswap.learning.integration;
 public interface SkillGateway {
 
     boolean exists(Long skillId);
+
+    /** Nom de la competence, affiche sur le certificat. */
+    String name(Long skillId);
 }

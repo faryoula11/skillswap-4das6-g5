@@ -9,7 +9,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 /**
  * Etape 1 : les evenements sont simplement affiches dans les logs, APRES le commit de la transaction
  * (on ne publie jamais un evenement pour une donnee qui n'a finalement pas ete enregistree).
- * Etape RabbitMQ : on remplace ce composant par un listener qui envoie le message avec RabbitTemplate.
+ * Avec learning.rabbitmq.enabled=true, RabbitEventPublisher envoie en plus chaque evenement sur RabbitMQ.
  */
 @Component
 public class LearningEventLogger {
