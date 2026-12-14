@@ -219,6 +219,30 @@ curl -s -X POST localhost:8081/api/certificates -H "$H" -H 'X-User-Id: apprenant
 curl -s localhost:8081/api/certificates/verify/LRN-2026-XXXXXX
 ```
 
+## Docker
+
+Tout le module learning (Keycloak, RabbitMQ, Config Server, Eureka, learning-service, Gateway) démarre avec une commande. Il faut Docker Desktop, pas besoin de lancer Maven avant : chaque `Dockerfile` compile le module (build multi-étapes Maven puis JRE 17).
+
+```bash
+cd Backend/learning-docker
+docker compose up --build
+```
+
+| Conteneur | Port | Remarque |
+|---|---|---|
+| `keycloak` | 8180 | importe `learning-keycloak/skillswap-realm.json` (comptes `learner` / `teacher`) |
+| `rabbitmq` | 5673, 15673 | console http://localhost:15673 (`guest` / `guest`) ; ports décalés pour ne pas gêner un RabbitMQ installé sur Windows (dans Docker : `rabbitmq:5672`) |
+| `config-server` | 8888 | `learning-config-repo` est monté dans le conteneur |
+| `eureka` | 8761 | |
+| `learning-service` | 8081 | |
+| `learning-api-gateway` | 8090 | Swagger : http://localhost:8090/swagger-ui.html |
+
+L'ordre de démarrage est garanti par les `healthcheck` et `depends_on`. Les fichiers de `learning-config-repo` gardent `localhost` comme valeur par défaut (`${EUREKA_URL:http://localhost:8761/eureka}`) ; dans Docker, les variables d'environnement du `docker-compose.yml` les remplacent par le nom du conteneur. Le même code tourne donc avec ou sans Docker.
+
+Keycloak dans Docker : les tokens portent `iss = http://localhost:8180/...` (adresse vue par le navigateur, `KC_HOSTNAME`), et la Gateway télécharge les clés publiques par `http://keycloak:8180` (`KEYCLOAK_JWK_SET_URI`).
+
+À l'intégration du groupe, on ne garde qu'un seul Eureka, une seule Gateway et un seul Keycloak : le bloc `learning-service` se copie dans le compose commun en changeant seulement les variables d'environnement.
+
 ## Structure
 
 ```
