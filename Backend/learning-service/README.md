@@ -15,7 +15,7 @@ attribue un badge de réussite et suit la progression de chaque apprenant.
 ## Lancer
 
 ```bash
-mvn test              # 34 tests (6 unitaires, 2 RabbitMQ, 26 d'API)
+mvn test              # 41 tests (6 unitaires, 2 RabbitMQ, 7 exchange-service, 26 d'API)
 mvn spring-boot:run   # http://localhost:8081
 ```
 
@@ -159,7 +159,24 @@ Le certificat reçoit un code public (`LRN-2026-7K3QXA`), le score et le badge c
 
 Un certificat est révoqué par un ADMIN, ou automatiquement quand skill-service publie `userskill.deleted` (la compétence est retirée du profil). Après révocation, l'apprenant peut en redemander un.
 
-En mode autonome (`learning.exchange.verify=false`, `learning.skill.verify=false`, `learning.review.verify=false`), les appels 5, 6 et 7 sont simulés par les classes `Noop…Gateway` ; à l'intégration on les remplace par des clients OpenFeign sans toucher au service.
+Chaque appel sortant est une interface (port) avec deux implémentations, choisies par une propriété du Config Server :
+
+| Appel | `…verify=false` (par défaut) | `…verify=true` |
+|---|---|---|
+| 5 exchange-service | `NoopExchangeGateway` (accepte) | `FeignExchangeGateway` : OpenFeign + Resilience4j, **prêt** |
+| 6 review-service | `NoopReviewGateway` (accepte) | à ajouter quand review-service exposera l'endpoint |
+| 7 skill-service | `NoopSkillGateway` (accepte) | à ajouter à l'intégration avec skill-service |
+
+### Intégration avec exchange-service
+
+Activer : `learning.exchange.verify=true` dans `learning-config-repo/learning-service.properties`, puis redémarrer learning-service. Aucun changement dans `CertificateService`.
+
+- `ExchangeClient` (`@FeignClient(name = "exchange-service")`) appelle `GET /api/exchanges/{id}` ; l'adresse est trouvée par Eureka et le load balancer.
+- Le token de l'apprenant (`Authorization`) est transmis, car exchange-service lit l'utilisateur dans le JWT.
+- Accepté si `status = COMPLETED` et que le `sub` de l'apprenant est `requesterKeycloakId` ou `receiverKeycloakId`.
+- 403 / 404 de exchange-service : refus (409), sans compter comme panne pour le circuit breaker.
+- Panne, timeout (4 s) ou circuit ouvert : fallback **refus**. On ne délivre jamais un certificat sans vérification.
+- Tests : `FeignExchangeGatewayTest` (7 tests, client simulé, vrai circuit breaker).
 
 ## Événements (publiés après le commit)
 
@@ -213,7 +230,7 @@ src/main/java/tn/esprit/skillswap/learning
 ├── controller/   Quiz, Question, Attempt, Badge, Progress, Certificate
 ├── exception/    erreurs métier + ApiExceptionHandler (Problem Details)
 ├── event/        LearningEvent + LearningEventLogger
-├── integration/  ExchangeGateway, SkillGateway, ReviewGateway (appels synchrones sortants)
+├── integration/  ExchangeGateway, SkillGateway, ReviewGateway (appels synchrones sortants), ExchangeClient + FeignExchangeGateway (OpenFeign)
 ├── messaging/    RabbitMQ : publication des événements, écoute de userskill.deleted
 ├── util/         ScoreCalculator, Auth
 └── config/       CORS, badges par défaut
