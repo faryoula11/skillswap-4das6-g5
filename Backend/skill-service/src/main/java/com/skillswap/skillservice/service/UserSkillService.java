@@ -5,10 +5,12 @@ import com.skillswap.skillservice.dto.UserSkillRequest;
 import com.skillswap.skillservice.dto.UserSkillResponse;
 import com.skillswap.skillservice.exception.ConflictException;
 import com.skillswap.skillservice.exception.ResourceNotFoundException;
+import com.skillswap.skillservice.model.MentorBadge;
 import com.skillswap.skillservice.model.Skill;
 import com.skillswap.skillservice.model.SkillType;
 import com.skillswap.skillservice.model.UserSkill;
 import com.skillswap.skillservice.producer.UserSkillProducer;
+import com.skillswap.skillservice.repository.SkillEndorsementRepository;
 import com.skillswap.skillservice.repository.UserSkillRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,13 +26,16 @@ import java.util.stream.Collectors;
 public class UserSkillService {
 
     private final UserSkillRepository userSkillRepository;
+    private final SkillEndorsementRepository endorsementRepository;
     private final SkillService skillService;
     private final UserSkillProducer userSkillProducer;
 
     public UserSkillService(UserSkillRepository userSkillRepository,
+                            SkillEndorsementRepository endorsementRepository,
                             SkillService skillService,
                             UserSkillProducer userSkillProducer) {
         this.userSkillRepository = userSkillRepository;
+        this.endorsementRepository = endorsementRepository;
         this.skillService = skillService;
         this.userSkillProducer = userSkillProducer;
     }
@@ -116,6 +121,11 @@ public class UserSkillService {
     }
 
     public UserSkillResponse mapToResponse(UserSkill userSkill) {
+        long endorsementCount = (userSkill.getId() != null && userSkill.getType() == SkillType.OFFERED)
+            ? endorsementRepository.countByUserSkillId(userSkill.getId())
+            : 0L;
+        MentorBadge badge = MentorBadge.fromEndorsementCount(endorsementCount);
+
         return new UserSkillResponse(
             userSkill.getId(),
             userSkill.getUserId(),
@@ -126,7 +136,9 @@ public class UserSkillService {
             userSkill.getLevel(),
             userSkill.getDescription(),
             userSkill.isActive(),
-            userSkill.getCreatedAt()
+            userSkill.getCreatedAt(),
+            endorsementCount,
+            badge
         );
     }
 }

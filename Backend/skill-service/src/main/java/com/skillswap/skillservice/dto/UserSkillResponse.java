@@ -1,5 +1,6 @@
 package com.skillswap.skillservice.dto;
 
+import com.skillswap.skillservice.model.MentorBadge;
 import com.skillswap.skillservice.model.SkillLevel;
 import com.skillswap.skillservice.model.SkillType;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -38,11 +39,23 @@ public class UserSkillResponse {
     @Schema(description = "Date de création", example = "2026-11-15T22:00:00Z")
     private Instant createdAt;
 
+    @Schema(description = "Nombre de recommandations (endorsements) reçues par les pairs", example = "3")
+    private long endorsementCount;
+
+    @Schema(description = "Badge de fiabilité dynamique du mentor", example = "MENTOR_VERIFIE")
+    private MentorBadge mentorBadge;
+
     public UserSkillResponse() {
     }
 
     public UserSkillResponse(Long id, String userId, Long skillId, String skillName, String categoryName,
                              SkillType type, SkillLevel level, String description, boolean active, Instant createdAt) {
+        this(id, userId, skillId, skillName, categoryName, type, level, description, active, createdAt, 0L, MentorBadge.NOUVEAU);
+    }
+
+    public UserSkillResponse(Long id, String userId, Long skillId, String skillName, String categoryName,
+                             SkillType type, SkillLevel level, String description, boolean active, Instant createdAt,
+                             long endorsementCount, MentorBadge mentorBadge) {
         this.id = id;
         this.userId = userId;
         this.skillId = skillId;
@@ -53,6 +66,8 @@ public class UserSkillResponse {
         this.description = description;
         this.active = active;
         this.createdAt = createdAt;
+        this.endorsementCount = endorsementCount;
+        this.mentorBadge = mentorBadge;
     }
 
     public Long getId() {
@@ -133,5 +148,21 @@ public class UserSkillResponse {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public long getEndorsementCount() {
+        return endorsementCount;
+    }
+
+    public void setEndorsementCount(long endorsementCount) {
+        this.endorsementCount = endorsementCount;
+    }
+
+    public MentorBadge getMentorBadge() {
+        return mentorBadge;
+    }
+
+    public void setMentorBadge(MentorBadge mentorBadge) {
+        this.mentorBadge = mentorBadge;
     }
 }
