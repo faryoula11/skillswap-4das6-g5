@@ -50,9 +50,9 @@ public class SecurityConfig {
                 // Observabilité Actuator & Documentation Swagger
                 .requestMatchers("/actuator/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
 
-                // Catalogue en lecture publique (Dossier Technique - Tableau 15)
+                // Catalogue et Radar économique en lecture publique
                 .requestMatchers(HttpMethod.GET, "/api/categories", "/api/categories/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/skills", "/api/skills/{id:[0-9]+}").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/skills", "/api/skills/{id:[0-9]+}", "/api/skills/market-radar").permitAll()
 
                 // Administration du catalogue & statistiques : réservé au rôle ADMIN
                 .requestMatchers(HttpMethod.GET, "/api/skills/stats").hasRole("ADMIN")

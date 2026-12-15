@@ -1,10 +1,13 @@
 package com.skillswap.skillservice.controller;
 
+import com.skillswap.skillservice.dto.MarketRadarResponse;
 import com.skillswap.skillservice.dto.PageResponse;
 import com.skillswap.skillservice.dto.SkillRequest;
 import com.skillswap.skillservice.dto.SkillResponse;
 import com.skillswap.skillservice.dto.SkillsStatsResponse;
+import com.skillswap.skillservice.model.MarketStatus;
 import com.skillswap.skillservice.security.SecurityContextHelper;
+import com.skillswap.skillservice.service.MarketRadarService;
 import com.skillswap.skillservice.service.SkillService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -26,10 +29,14 @@ import org.springframework.web.bind.annotation.*;
 public class SkillController {
 
     private final SkillService skillService;
+    private final MarketRadarService marketRadarService;
     private final SecurityContextHelper securityHelper;
 
-    public SkillController(SkillService skillService, SecurityContextHelper securityHelper) {
+    public SkillController(SkillService skillService,
+                           MarketRadarService marketRadarService,
+                           SecurityContextHelper securityHelper) {
         this.skillService = skillService;
+        this.marketRadarService = marketRadarService;
         this.securityHelper = securityHelper;
     }
 
@@ -118,5 +125,21 @@ public class SkillController {
     public ResponseEntity<SkillsStatsResponse> getStats(HttpServletRequest httpRequest) {
         securityHelper.requireAdmin(httpRequest);
         return ResponseEntity.ok(skillService.getStats());
+    }
+
+    @GetMapping("/market-radar")
+    @Operation(
+        summary = "Radar économique Offre / Demande des compétences",
+        description = "Analyse le ratio Demande (WANTED) / Offre (OFFERED) de chaque compétence, détecte les pénuries critiques de mentors et suggère un multiplicateur de crédit-temps."
+    )
+    @ApiResponse(responseCode = "200", description = "Radar économique calculé avec succès")
+    public ResponseEntity<MarketRadarResponse> getMarketRadar(
+        @Parameter(description = "Filtrer par catégorie (optionnel)")
+        @RequestParam(required = false) Long categoryId,
+
+        @Parameter(description = "Filtrer par statut de marché : PENURIE_CRITIQUE, HAUTE_DEMANDE, EQUILIBRE, SATURE, INACTIF (optionnel)")
+        @RequestParam(required = false) MarketStatus status
+    ) {
+        return ResponseEntity.ok(marketRadarService.analyzeMarket(categoryId, status));
     }
 }

@@ -19,6 +19,12 @@ public interface UserSkillRepository extends JpaRepository<UserSkill, Long> {
 
     List<UserSkill> findByUserIdAndActiveTrue(String userId);
 
+    List<UserSkill> findByActiveTrue();
+
+    List<UserSkill> findByTypeAndActiveTrue(SkillType type);
+
+    List<UserSkill> findBySkillIdAndTypeAndActiveTrue(Long skillId, SkillType type);
+
     long countByActiveTrue();
 
     long countByTypeAndActiveTrue(SkillType type);
