@@ -237,6 +237,26 @@ docker compose up --build
 | `learning-service` | 8081 | |
 | `learning-api-gateway` | 8090 | Swagger : http://localhost:8090/swagger-ui.html |
 
+Les 6 conteneurs du module dans Docker Desktop :
+
+![Conteneurs du module learning dans Docker Desktop](docs/images/docker-desktop-containers.png)
+
+Eureka dans Docker : les instances sont enregistrées avec le nom de leur conteneur (`learning-service:8081`, `learning-api-gateway:8090`).
+
+![Eureka dans Docker](docs/images/docker-eureka.png)
+
+RabbitMQ (http://localhost:15673) : l'exchange `skillswap.events` reçoit les événements publiés par learning-service et route `userskill.deleted` vers la file du service.
+
+![Exchange skillswap.events dans RabbitMQ](docs/images/docker-rabbitmq-exchange.png)
+
+La file `learning.userskill.deleted.queue` a 1 consommateur (learning-service) ; le pic « Consumer ack » est un `userskill.deleted` reçu, qui a révoqué le certificat correspondant.
+
+![File learning.userskill.deleted.queue dans RabbitMQ](docs/images/docker-rabbitmq-queue.png)
+
+Swagger servi par la Gateway du conteneur (http://localhost:8090/swagger-ui.html), bouton **Authorize** relié au Keycloak du conteneur :
+
+![Swagger à travers la Gateway dans Docker](docs/images/docker-swagger.png)
+
 L'ordre de démarrage est garanti par les `healthcheck` et `depends_on`. Les fichiers de `learning-config-repo` gardent `localhost` comme valeur par défaut (`${EUREKA_URL:http://localhost:8761/eureka}`) ; dans Docker, les variables d'environnement du `docker-compose.yml` les remplacent par le nom du conteneur. Le même code tourne donc avec ou sans Docker.
 
 Keycloak dans Docker : les tokens portent `iss = http://localhost:8180/...` (adresse vue par le navigateur, `KC_HOSTNAME`), et la Gateway télécharge les clés publiques par `http://keycloak:8180` (`KEYCLOAK_JWK_SET_URI`).
