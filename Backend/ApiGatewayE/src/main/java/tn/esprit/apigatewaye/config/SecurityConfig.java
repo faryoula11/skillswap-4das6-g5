@@ -20,11 +20,13 @@ public class SecurityConfig {
 
         CorsConfiguration cors = new CorsConfiguration();
 
-        // Swagger Exchange, Credit et Skill
+        // Swagger Exchange, Credit, Skill, Learning et Recommendation
         cors.setAllowedOrigins(List.of(
+                "http://localhost:8081",
                 "http://localhost:8082",
                 "http://localhost:8083",
                 "http://localhost:8084",
+                "http://localhost:8087",
                 "http://localhost:8090"
         ));
 
@@ -68,7 +70,9 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/exchange/v3/api-docs",
                                 "/credit/v3/api-docs",
-                                "/skill/v3/api-docs"
+                                "/skill/v3/api-docs",
+                                "/learning/v3/api-docs",
+                                "/recommendation/v3/api-docs"
                         )
                         .permitAll()
 
