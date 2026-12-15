@@ -52,14 +52,28 @@ public class Wallet {
     @PreUpdate  void onUpdate() { updatedAt = LocalDateTime.now(); }
 
     // ---- Logique métier ----
+    public boolean isActive() {
+        return status == WalletStatus.ACTIVE;
+    }
+
+    public boolean canDebit(BigDecimal amount) {
+        return isActive() && amount != null && amount.signum() > 0 && balance.compareTo(amount) >= 0;
+    }
+
     private void assertActive() {
         if (status != WalletStatus.ACTIVE)
             throw new ConflictException("Portefeuille non actif (" + status + ") : " + userId);
     }
 
-    /** Dépense (blocage de crédits). RG2 : solde jamais négatif. */
+    private void assertPositiveAmount(BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0)
+            throw new IllegalArgumentException("Le montant doit être strictement positif");
+    }
+
+    /** Dépense (blocage de crédits ou ajustement négatif). RG2 : solde jamais négatif. */
     public void debit(BigDecimal amount) {
         assertActive();
+        assertPositiveAmount(amount);
         if (balance.compareTo(amount) < 0)
             throw new InsufficientCreditsException("Solde insuffisant : " + balance + " disponible, " + amount + " requis");
         balance = balance.subtract(amount);
@@ -69,17 +83,33 @@ public class Wallet {
     /** Gain (transfert reçu, bonus, ajout admin). */
     public void credit(BigDecimal amount) {
         assertActive();
+        assertPositiveAmount(amount);
         balance = balance.add(amount);
         totalEarned = totalEarned.add(amount);
     }
 
-    /** Remboursement d'un blocage : annule la dépense. */
+    /** Remboursement d'un blocage : restitue les crédits sauf si le portefeuille est clôturé. */
     public void refund(BigDecimal amount) {
+        assertPositiveAmount(amount);
+        if (status == WalletStatus.CLOSED)
+            throw new ConflictException("Impossible de rembourser un portefeuille clôturé : " + userId);
         balance = balance.add(amount);
-        totalSpent = totalSpent.subtract(amount);
+        totalSpent = totalSpent.subtract(amount).max(BigDecimal.ZERO);
     }
 
-    public void freeze()   { status = WalletStatus.FROZEN; }
-    public void unfreeze() { status = WalletStatus.ACTIVE; }
-    public void close()    { status = WalletStatus.CLOSED; }
+    public void freeze() {
+        if (status == WalletStatus.CLOSED)
+            throw new ConflictException("Un portefeuille clôturé ne peut pas être gelé");
+        status = WalletStatus.FROZEN;
+    }
+
+    public void unfreeze() {
+        if (status == WalletStatus.CLOSED)
+            throw new ConflictException("Un portefeuille clôturé ne peut pas être réactivé");
+        status = WalletStatus.ACTIVE;
+    }
+
+    public void close() {
+        status = WalletStatus.CLOSED;
+    }
 }
