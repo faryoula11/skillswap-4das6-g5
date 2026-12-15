@@ -1,0 +1,112 @@
+{
+  "realm": "skillswap",
+  "enabled": true,
+  "displayName": "SkillSwap",
+  "sslRequired": "none",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "USER",
+        "description": "Membre SkillSwap"
+      },
+      {
+        "name": "ADMIN",
+        "description": "Administrateur plateforme SkillSwap"
+      },
+      {
+        "name": "credit_admin",
+        "description": "Administrateur du service de crédits"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "skillswap-swagger",
+      "name": "SkillSwap Swagger & Frontend",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:8090/*",
+        "http://localhost:8083/*",
+        "http://localhost:8084/*",
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "molka",
+      "email": "molka@skillswap.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Molka",
+      "lastName": "Khlaifi",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "molka123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER",
+        "ADMIN",
+        "credit_admin"
+      ]
+    },
+    {
+      "username": "learner",
+      "email": "learner@skillswap.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Apprenant",
+      "lastName": "Test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "learner123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER"
+      ]
+    },
+    {
+      "username": "teacher",
+      "email": "teacher@skillswap.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Enseignant",
+      "lastName": "Test",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "teacher123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "USER"
+      ]
+    }
+  ]
+}
