@@ -1,4 +1,4 @@
-package tn.esprit.test.reviewservice;
+package tn.esprit.reviewservice;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
