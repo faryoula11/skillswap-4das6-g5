@@ -13,7 +13,7 @@ import tn.esprit.reviewservice.review.service.ReviewService;
 import java.util.List;
 
 @RestController
-@RequestMapping("/reviews")
+@RequestMapping("/api/reviews")
 @RequiredArgsConstructor
 public class ReviewController {
 

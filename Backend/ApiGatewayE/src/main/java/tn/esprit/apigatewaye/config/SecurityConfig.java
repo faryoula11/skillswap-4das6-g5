@@ -26,8 +26,10 @@ public class SecurityConfig {
                 "http://localhost:8082",
                 "http://localhost:8083",
                 "http://localhost:8084",
+                "http://localhost:8085",
                 "http://localhost:8087",
                 "http://localhost:8090"
+
         ));
 
         cors.setAllowedMethods(List.of(
@@ -72,7 +74,8 @@ public class SecurityConfig {
                                 "/credit/v3/api-docs",
                                 "/skill/v3/api-docs",
                                 "/learning/v3/api-docs",
-                                "/recommendation/v3/api-docs"
+                                "/recommendation/v3/api-docs",
+                                "/review/v3/api-docs"
                         )
                         .permitAll()
 
