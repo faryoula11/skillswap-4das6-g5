@@ -20,15 +20,28 @@ public class SkillResponse {
     @Schema(description = "Nom de la catégorie parente", example = "Développement Web")
     private String categoryName;
 
+    @Schema(description = "Note moyenne calculée à partir des avis reçus (review-service)", example = "4.75")
+    private double averageRating;
+
+    @Schema(description = "Nombre total d'avis comptabilisés pour cette compétence", example = "4")
+    private long ratingCount;
+
     public SkillResponse() {
     }
 
     public SkillResponse(Long id, String name, String description, Long categoryId, String categoryName) {
+        this(id, name, description, categoryId, categoryName, 0.0, 0L);
+    }
+
+    public SkillResponse(Long id, String name, String description, Long categoryId, String categoryName,
+                         double averageRating, long ratingCount) {
         this.id = id;
         this.name = name;
         this.description = description;
         this.categoryId = categoryId;
         this.categoryName = categoryName;
+        this.averageRating = averageRating;
+        this.ratingCount = ratingCount;
     }
 
     public Long getId() {
@@ -69,5 +82,21 @@ public class SkillResponse {
 
     public void setCategoryName(String categoryName) {
         this.categoryName = categoryName;
+    }
+
+    public double getAverageRating() {
+        return averageRating;
+    }
+
+    public void setAverageRating(double averageRating) {
+        this.averageRating = averageRating;
+    }
+
+    public long getRatingCount() {
+        return ratingCount;
+    }
+
+    public void setRatingCount(long ratingCount) {
+        this.ratingCount = ratingCount;
     }
 }
