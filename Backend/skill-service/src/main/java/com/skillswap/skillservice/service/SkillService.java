@@ -123,7 +123,9 @@ public class SkillService {
             skill.getName(),
             skill.getDescription(),
             skill.getCategory().getId(),
-            skill.getCategory().getName()
+            skill.getCategory().getName(),
+            skill.getAverageRating(),
+            skill.getRatingCount()
         );
     }
 }
