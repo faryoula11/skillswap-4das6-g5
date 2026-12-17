@@ -25,6 +25,10 @@ spring:
     port: 5672
     username: guest
     password: guest
+    listener:
+      simple:
+        auto-startup: ${SKILL_RABBIT_AUTO_STARTUP:true}
+        missing-queues-fatal: false
 
   # Sécurité OAuth2 Resource Server — Keycloak JWT commun (port 8180, realm skillswap)
   # jwk-set-uri évite de bloquer le démarrage si Keycloak est temporairement arrêté
