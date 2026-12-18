@@ -1,7 +1,10 @@
 package tn.esprit.exchangeservice.Services;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.web.server.ResponseStatusException;
 import tn.esprit.exchangeservice.Entities.Exchange;
 import tn.esprit.exchangeservice.Repositories.ExchangeRepository;
 import tn.esprit.exchangeservice.dto.ExchangeStatisticsResponse;
@@ -16,6 +19,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 
 import java.util.List;
@@ -23,15 +27,35 @@ import java.util.NoSuchElementException;
 import tn.esprit.exchangeservice.client.SkillClient;
 import tn.esprit.exchangeservice.Exceptions.SkillServiceUnavailableException;
 
+import tn.esprit.exchangeservice.messaging.ExchangeEventPublisher;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
 @Service
 public class ExchangeService {
 
     private final ExchangeRepository exchangeRepository;
     private final SkillClient skillClient;
+    private final ExchangeEventPublisher eventPublisher;
 
-    public ExchangeService(ExchangeRepository exchangeRepository, SkillClient skillClient) {
+    public ExchangeService(
+            ExchangeRepository exchangeRepository,
+            SkillClient skillClient,
+            ExchangeEventPublisher eventPublisher) {
+
         this.exchangeRepository = exchangeRepository;
         this.skillClient = skillClient;
+        this.eventPublisher = eventPublisher;
+    }
+    private void publishAfterCommit(Runnable action) {
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        action.run();
+                    }
+                }
+        );
     }
 
     @Transactional
@@ -115,7 +139,14 @@ public class ExchangeService {
         }
 
         exchange.cancel();
-        return exchangeRepository.save(exchange);
+
+        Exchange saved = exchangeRepository.save(exchange);
+
+        publishAfterCommit(
+                () -> eventPublisher.publishCancelled(saved.getId())
+        );
+
+        return saved;
     }
 
     @Transactional
@@ -129,7 +160,14 @@ public class ExchangeService {
         }
 
         exchange.complete();
-        return exchangeRepository.save(exchange);
+
+        Exchange saved = exchangeRepository.save(exchange);
+
+        publishAfterCommit(
+                () -> eventPublisher.publishCompleted(saved.getId())
+        );
+
+        return saved;
     }
 
 
@@ -285,7 +323,13 @@ public class ExchangeService {
 
         exchange.cancel();
 
-        return exchangeRepository.save(exchange);
+        Exchange saved = exchangeRepository.save(exchange);
+
+        publishAfterCommit(
+                () -> eventPublisher.publishCancelled(saved.getId())
+        );
+
+        return saved;
     }
 
 
@@ -474,6 +518,27 @@ public class ExchangeService {
     }
 
 
+    @Transactional
+    public Exchange completeSecureExchange(Long id, String keycloakId) {
 
+        Exchange exchange = getExchangeById(id);
 
+        if (keycloakId == null ||
+                !keycloakId.equals(exchange.getRequesterKeycloakId())) {
+
+            throw new SecurityException(
+                    "Seul le demandeur peut confirmer la fin"
+            );
+        }
+
+        exchange.complete();
+
+        Exchange saved = exchangeRepository.save(exchange);
+
+        publishAfterCommit(
+                () -> eventPublisher.publishCompleted(saved.getId())
+        );
+
+        return saved;
+    }
 }

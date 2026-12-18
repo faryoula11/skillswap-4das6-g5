@@ -6,10 +6,10 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 
 @SpringBootApplication
 @EnableFeignClients(basePackages = "tn.esprit.exchangeservice.client")
-public class Skillswap4das6Application {
+public class ExchangeServiceApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(Skillswap4das6Application.class, args);
+        SpringApplication.run(ExchangeServiceApplication.class, args);
     }
 
 }
