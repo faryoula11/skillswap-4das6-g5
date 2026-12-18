@@ -4,10 +4,9 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class Skillswap4das6Application {
+public class ExchangeServiceApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(Skillswap4das6Application.class, args);
+        SpringApplication.run(ExchangeServiceApplication.class, args);
     }
-
 }
