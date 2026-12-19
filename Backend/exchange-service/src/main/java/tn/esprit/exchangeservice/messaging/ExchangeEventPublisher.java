@@ -2,6 +2,10 @@ package tn.esprit.exchangeservice.messaging;
 
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageBuilder;
+import org.springframework.amqp.core.MessageProperties;
 
 import java.util.Map;
 
@@ -11,29 +15,48 @@ public class ExchangeEventPublisher {
     private static final String EXCHANGE = "skillswap.events";
 
     private final RabbitTemplate rabbitTemplate;
+    private final JsonMapper jsonMapper;
 
-    public ExchangeEventPublisher(RabbitTemplate rabbitTemplate) {
+    public ExchangeEventPublisher(
+            RabbitTemplate rabbitTemplate,
+            JsonMapper jsonMapper) {
+
         this.rabbitTemplate = rabbitTemplate;
+        this.jsonMapper = jsonMapper;
     }
 
     public void publishCompleted(Long exchangeId) {
-        String json = """
-        {
-          "eventId": "exchange-completed-%d",
-          "exchangeId": %d
-        }
-        """.formatted(exchangeId, exchangeId);
 
-        System.out.println("RABBITMQ : publication de exchange.completed"
-                + " pour exchangeId=" + exchangeId);
-
-        rabbitTemplate.convertAndSend(
-                EXCHANGE,
-                "exchange.completed",
-                json
+        Map<String, Object> event = Map.of(
+                "eventId", "exchange-completed-" + exchangeId,
+                "exchangeId", exchangeId
         );
 
-        System.out.println("RABBITMQ : convertAndSend terminé");
+        sendCompletedEvent(event);
+    }
+
+    public void publishCompleted(ExchangeCompletedEvent event) {
+
+        sendCompletedEvent(event);
+    }
+
+    private void sendCompletedEvent(Object event) {
+
+        Message message = MessageBuilder
+                .withBody(jsonMapper.writeValueAsBytes(event))
+                .setContentType(MessageProperties.CONTENT_TYPE_JSON)
+                .setContentEncoding("UTF-8")
+                .build();
+
+        rabbitTemplate.send(
+                EXCHANGE,
+                "exchange.completed",
+                message
+        );
+
+        System.out.println(
+                "RABBITMQ : exchange.completed envoyé : " + event
+        );
     }
 
     public void publishCancelled(Long exchangeId) {

@@ -1,7 +1,10 @@
 package tn.esprit.exchangeservice.Services;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.web.server.ResponseStatusException;
 import tn.esprit.exchangeservice.Entities.Exchange;
 import tn.esprit.exchangeservice.Repositories.ExchangeRepository;
 import tn.esprit.exchangeservice.dto.ExchangeStatisticsResponse;
@@ -16,26 +19,49 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import jakarta.persistence.criteria.Predicate;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+
+import java.util.List;
+import java.util.NoSuchElementException;
+import tn.esprit.exchangeservice.client.SkillClient;
+import tn.esprit.exchangeservice.Exceptions.SkillServiceUnavailableException;
+
 import tn.esprit.exchangeservice.messaging.ExchangeEventPublisher;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-import java.util.List;
-import java.util.NoSuchElementException;
+import java.time.Instant;
+import feign.FeignException;
+import tn.esprit.exchangeservice.dto.SkillDetailsResponse;
+import tn.esprit.exchangeservice.messaging.ExchangeCompletedEvent;
+
 
 @Service
 public class ExchangeService {
 
     private final ExchangeRepository exchangeRepository;
+    private final SkillClient skillClient;
     private final ExchangeEventPublisher eventPublisher;
 
     public ExchangeService(
             ExchangeRepository exchangeRepository,
+            SkillClient skillClient,
             ExchangeEventPublisher eventPublisher) {
 
         this.exchangeRepository = exchangeRepository;
+        this.skillClient = skillClient;
         this.eventPublisher = eventPublisher;
+    }
+    private void publishAfterCommit(Runnable action) {
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        action.run();
+                    }
+                }
+        );
     }
 
     @Transactional
@@ -118,6 +144,8 @@ public class ExchangeService {
             );
         }
 
+        exchange.cancel();
+
         Exchange saved = exchangeRepository.save(exchange);
 
         publishAfterCommit(
@@ -136,6 +164,8 @@ public class ExchangeService {
                     "Seul le demandeur peut confirmer la fin"
             );
         }
+
+        exchange.complete();
 
         Exchange saved = exchangeRepository.save(exchange);
 
@@ -164,6 +194,7 @@ public class ExchangeService {
     }
 
 
+
     @Transactional
     public Exchange createSecureExchange(
             String requesterKeycloakId,
@@ -186,6 +217,31 @@ public class ExchangeService {
                     "Un utilisateur ne peut pas créer un échange avec lui-même"
             );
         }
+
+
+
+        try {
+            skillClient.verifySkillExists(skillId);
+
+        } catch (feign.FeignException.NotFound e) {
+            throw new IllegalArgumentException(
+                    "La compétence avec l'identifiant " + skillId +
+                            " n'existe pas dans Skill Service"
+            );
+
+        } catch (feign.RetryableException e) {
+            throw new SkillServiceUnavailableException(
+                    "Skill Service est temporairement indisponible",
+                    e
+            );
+
+        } catch (feign.FeignException e) {
+            throw new SkillServiceUnavailableException(
+                    "Impossible de vérifier la compétence auprès de Skill Service",
+                    e
+            );
+        }
+
         Exchange exchange = new Exchange();
 
         exchange.setSkillId(skillId);
@@ -197,6 +253,7 @@ public class ExchangeService {
 
         return exchangeRepository.save(exchange);
     }
+
 
 
     @Transactional
@@ -269,6 +326,8 @@ public class ExchangeService {
                     "Seul le demandeur peut annuler cet échange"
             );
         }
+
+        exchange.cancel();
 
         Exchange saved = exchangeRepository.save(exchange);
 
@@ -464,18 +523,6 @@ public class ExchangeService {
         );
     }
 
-    private void publishAfterCommit(Runnable action) {
-
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        action.run();
-                    }
-                }
-        );
-    }
-
 
     @Transactional
     public Exchange completeSecureExchange(Long id, String keycloakId) {
@@ -494,11 +541,52 @@ public class ExchangeService {
 
         Exchange saved = exchangeRepository.save(exchange);
 
-        publishAfterCommit(
-                () -> eventPublisher.publishCompleted(saved.getId())
-        );
+        Long exchangeId = saved.getId();
+        Long skillId = saved.getSkillId();
+
+        String learnerId = saved.getRequesterKeycloakId();
+        String teacherId = saved.getReceiverKeycloakId();
+
+        Instant occurredAt = Instant.now();
+
+        publishAfterCommit(() -> {
+
+            String skillName = resolveSkillName(skillId);
+
+            ExchangeCompletedEvent event = new ExchangeCompletedEvent(
+                    "exchange-completed-" + exchangeId,
+                    exchangeId,
+                    learnerId,
+                    teacherId,
+                    learnerId,
+                    teacherId,
+                    skillId,
+                    skillName,
+                    occurredAt
+            );
+
+            eventPublisher.publishCompleted(event);
+        });
 
         return saved;
     }
 
+    private String resolveSkillName(Long skillId) {
+
+        try {
+            SkillDetailsResponse skill =
+                    skillClient.getSkillById(skillId);
+
+            return skill != null ? skill.name() : null;
+
+        } catch (FeignException ex) {
+
+            System.err.println(
+                    "Impossible de récupérer le nom de la compétence "
+                            + skillId
+            );
+
+            return null;
+        }
+    }
 }
