@@ -31,6 +31,12 @@ import tn.esprit.exchangeservice.messaging.ExchangeEventPublisher;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Instant;
+import feign.FeignException;
+import tn.esprit.exchangeservice.dto.SkillDetailsResponse;
+import tn.esprit.exchangeservice.messaging.ExchangeCompletedEvent;
+
+
 @Service
 public class ExchangeService {
 
@@ -535,10 +541,52 @@ public class ExchangeService {
 
         Exchange saved = exchangeRepository.save(exchange);
 
-        publishAfterCommit(
-                () -> eventPublisher.publishCompleted(saved.getId())
-        );
+        Long exchangeId = saved.getId();
+        Long skillId = saved.getSkillId();
+
+        String learnerId = saved.getRequesterKeycloakId();
+        String teacherId = saved.getReceiverKeycloakId();
+
+        Instant occurredAt = Instant.now();
+
+        publishAfterCommit(() -> {
+
+            String skillName = resolveSkillName(skillId);
+
+            ExchangeCompletedEvent event = new ExchangeCompletedEvent(
+                    "exchange-completed-" + exchangeId,
+                    exchangeId,
+                    learnerId,
+                    teacherId,
+                    learnerId,
+                    teacherId,
+                    skillId,
+                    skillName,
+                    occurredAt
+            );
+
+            eventPublisher.publishCompleted(event);
+        });
 
         return saved;
+    }
+
+    private String resolveSkillName(Long skillId) {
+
+        try {
+            SkillDetailsResponse skill =
+                    skillClient.getSkillById(skillId);
+
+            return skill != null ? skill.name() : null;
+
+        } catch (FeignException ex) {
+
+            System.err.println(
+                    "Impossible de récupérer le nom de la compétence "
+                            + skillId
+            );
+
+            return null;
+        }
     }
 }
