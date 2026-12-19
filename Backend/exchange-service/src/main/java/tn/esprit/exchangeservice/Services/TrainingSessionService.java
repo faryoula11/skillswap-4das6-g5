@@ -22,13 +22,16 @@ public class TrainingSessionService {
 
     private final TrainingSessionRepository sessionRepository;
     private final ExchangeRepository exchangeRepository;
+    private final ExchangeService exchangeService;
 
     public TrainingSessionService(
             TrainingSessionRepository sessionRepository,
-            ExchangeRepository exchangeRepository) {
+            ExchangeRepository exchangeRepository,
+            ExchangeService exchangeService) {
 
         this.sessionRepository = sessionRepository;
         this.exchangeRepository = exchangeRepository;
+        this.exchangeService = exchangeService;
     }
 
     @Transactional
@@ -367,6 +370,30 @@ public class TrainingSessionService {
         return exchange;
     }
 
+    private void lockExchange(Long exchangeId) {
+        exchangeRepository.findWithLockById(exchangeId)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Échange introuvable : " + exchangeId
+                ));
+    }
+
+    // Verrouille l'échange avant de lire la séance, pour ne pas
+    // modifier une séance en cours d'annulation
+    private TrainingSession getSessionForUpdate(
+            Long sessionId,
+            String connectedUserId) {
+
+        Long exchangeId = sessionRepository
+                .findExchangeIdBySessionId(sessionId)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Séance introuvable : " + sessionId
+                ));
+
+        lockExchange(exchangeId);
+
+        return getSessionByIdSecure(sessionId, connectedUserId);
+    }
+
     @Transactional
     public TrainingSession scheduleSessionSecure(
             Long exchangeId,
@@ -374,6 +401,7 @@ public class TrainingSessionService {
             Integer durationMinutes,
             String connectedUserId) {
 
+        lockExchange(exchangeId);
         requireParticipant(exchangeId, connectedUserId);
 
         return scheduleSession(
@@ -411,7 +439,7 @@ public class TrainingSessionService {
             String connectedUserId) {
 
         TrainingSession session =
-                getSessionByIdSecure(sessionId, connectedUserId);
+                getSessionForUpdate(sessionId, connectedUserId);
 
         return generateMeetingLink(session.getId());
     }
@@ -422,7 +450,7 @@ public class TrainingSessionService {
             String connectedUserId) {
 
         TrainingSession session =
-                getSessionByIdSecure(sessionId, connectedUserId);
+                getSessionForUpdate(sessionId, connectedUserId);
 
         return startSession(session.getId());
     }
@@ -435,7 +463,7 @@ public class TrainingSessionService {
             String connectedUserId) {
 
         TrainingSession session =
-                getSessionByIdSecure(sessionId, connectedUserId);
+                getSessionForUpdate(sessionId, connectedUserId);
 
         return rescheduleSession(
                 session.getId(),
@@ -450,7 +478,7 @@ public class TrainingSessionService {
             String connectedUserId) {
 
         TrainingSession session =
-                getSessionByIdSecure(sessionId, connectedUserId);
+                getSessionForUpdate(sessionId, connectedUserId);
 
         return finishSession(session.getId());
     }
@@ -461,7 +489,8 @@ public class TrainingSessionService {
             Long sessionId,
             String connectedUserId) {
 
-        TrainingSession session = getSessionById(sessionId);
+        TrainingSession session =
+                getSessionForUpdate(sessionId, connectedUserId);
         Exchange exchange = requireParticipant(
                 session.getExchangeId(),
                 connectedUserId
@@ -475,8 +504,7 @@ public class TrainingSessionService {
 
         if (session.getStatus() == SessionStatus.COMPLETED) {
 
-            exchange.complete();
-            exchangeRepository.save(exchange);
+            exchangeService.completeAndPublish(exchange);
         }
 
         return sessionRepository.save(session);
