@@ -100,7 +100,8 @@ public class ExchangeController {
         return toResponse(
                 exchangeService.acceptSecureExchange(
                         id,
-                        jwt.getSubject()
+                        jwt.getSubject(),
+                        "Bearer " + jwt.getTokenValue()
                 )
         );
     }

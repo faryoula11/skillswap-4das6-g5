@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import tn.esprit.exchangeservice.Entities.Exchange;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import tn.esprit.exchangeservice.Entities.ExchangeStatus;
@@ -11,12 +12,17 @@ import tn.esprit.exchangeservice.Entities.ExchangeStatus;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
+import java.util.Optional;
 
 
 public interface ExchangeRepository extends
         JpaRepository<Exchange, Long>,
         JpaSpecificationExecutor<Exchange> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Exchange> findWithLockById(Long id);
 
     List<Exchange> findByRequesterIdOrReceiverId(
             Long requesterId,

@@ -1,12 +1,15 @@
 package tn.esprit.exchangeservice.Services;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.web.server.ResponseStatusException;
 import tn.esprit.exchangeservice.Entities.Exchange;
+import tn.esprit.exchangeservice.Entities.TrainingSession;
 import tn.esprit.exchangeservice.Repositories.ExchangeRepository;
+import tn.esprit.exchangeservice.Repositories.TrainingSessionRepository;
 import tn.esprit.exchangeservice.dto.ExchangeStatisticsResponse;
 import tn.esprit.exchangeservice.Entities.ExchangeStatus;
 
@@ -18,13 +21,17 @@ import org.springframework.data.domain.Sort;
 
 import org.springframework.data.jpa.domain.Specification;
 import jakarta.persistence.criteria.Predicate;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 
 import java.util.List;
 import java.util.NoSuchElementException;
+import tn.esprit.exchangeservice.client.CreditClient;
 import tn.esprit.exchangeservice.client.SkillClient;
+import tn.esprit.exchangeservice.Exceptions.CreditServiceUnavailableException;
+import tn.esprit.exchangeservice.Exceptions.InsufficientCreditsException;
 import tn.esprit.exchangeservice.Exceptions.SkillServiceUnavailableException;
 
 import tn.esprit.exchangeservice.messaging.ExchangeEventPublisher;
@@ -41,17 +48,26 @@ import tn.esprit.exchangeservice.messaging.ExchangeCompletedEvent;
 public class ExchangeService {
 
     private final ExchangeRepository exchangeRepository;
+    private final TrainingSessionRepository sessionRepository;
     private final SkillClient skillClient;
     private final ExchangeEventPublisher eventPublisher;
+    private final CreditClient creditClient;
+    private final BigDecimal creditAmount;
 
     public ExchangeService(
             ExchangeRepository exchangeRepository,
+            TrainingSessionRepository sessionRepository,
             SkillClient skillClient,
-            ExchangeEventPublisher eventPublisher) {
+            ExchangeEventPublisher eventPublisher,
+            CreditClient creditClient,
+            @Value("${exchange.credit-amount:1.00}") BigDecimal creditAmount) {
 
         this.exchangeRepository = exchangeRepository;
+        this.sessionRepository = sessionRepository;
         this.skillClient = skillClient;
         this.eventPublisher = eventPublisher;
+        this.creditClient = creditClient;
+        this.creditAmount = creditAmount;
     }
     private void publishAfterCommit(Runnable action) {
         TransactionSynchronizationManager.registerSynchronization(
@@ -95,6 +111,23 @@ public class ExchangeService {
     @Transactional(readOnly = true)
     public Exchange getExchangeById(Long id) {
         return exchangeRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException(
+                        "Échange introuvable : " + id
+                ));
+    }
+
+    private void cancelWithSessions(Exchange exchange) {
+
+        exchange.cancel();
+
+        // Refuse l'annulation si une séance a déjà commencé
+        sessionRepository.findByExchangeId(exchange.getId())
+                .forEach(TrainingSession::cancel);
+    }
+
+    // Verrouille la ligne : accepter, refuser et annuler ne peuvent pas se chevaucher
+    private Exchange getExchangeForUpdate(Long id) {
+        return exchangeRepository.findWithLockById(id)
                 .orElseThrow(() -> new NoSuchElementException(
                         "Échange introuvable : " + id
                 ));
@@ -144,7 +177,7 @@ public class ExchangeService {
             );
         }
 
-        exchange.cancel();
+        cancelWithSessions(exchange);
 
         Exchange saved = exchangeRepository.save(exchange);
 
@@ -259,9 +292,10 @@ public class ExchangeService {
     @Transactional
     public Exchange acceptSecureExchange(
             Long exchangeId,
-            String connectedUserId) {
+            String connectedUserId,
+            String authorization) {
 
-        Exchange exchange = getExchangeById(exchangeId);
+        Exchange exchange = getExchangeForUpdate(exchangeId);
 
         if (exchange.getReceiverKeycloakId() == null) {
             throw new IllegalStateException(
@@ -277,9 +311,50 @@ public class ExchangeService {
             );
         }
 
+        // Vérifie le statut avant l'appel distant ; annulé si la réservation échoue
         exchange.accept();
 
+        reserveCredits(exchange, authorization);
+
         return exchangeRepository.save(exchange);
+    }
+
+    private void reserveCredits(Exchange exchange, String authorization) {
+
+        try {
+            // Crée le portefeuille du formateur connecté s'il n'existe pas encore
+            creditClient.ensureMyWallet(authorization);
+
+            // eventId stable : un nouvel essai ne débite pas deux fois
+            creditClient.reserveCredits(
+                    authorization,
+                    new CreditClient.HoldRequest(
+                            exchange.getId(),
+                            exchange.getRequesterKeycloakId(),
+                            exchange.getReceiverKeycloakId(),
+                            creditAmount,
+                            "exchange-accepted-" + exchange.getId()
+                    )
+            );
+
+        } catch (FeignException e) {
+
+            switch (e.status()) {
+                case 402 -> throw new InsufficientCreditsException(
+                        "L'apprenant n'a pas assez de crédits pour cet échange"
+                );
+                case 404 -> throw new IllegalStateException(
+                        "L'apprenant n'a pas encore de portefeuille de crédits"
+                );
+                case 409 -> throw new IllegalStateException(
+                        "Crédits non réservables : portefeuille inactif ou réservation déjà existante"
+                );
+                default -> throw new CreditServiceUnavailableException(
+                        "Impossible de réserver les crédits auprès de Credit Service",
+                        e
+                );
+            }
+        }
     }
 
 
@@ -288,7 +363,7 @@ public class ExchangeService {
             Long exchangeId,
             String connectedUserId) {
 
-        Exchange exchange = getExchangeById(exchangeId);
+        Exchange exchange = getExchangeForUpdate(exchangeId);
 
         if (exchange.getReceiverKeycloakId() == null) {
             throw new IllegalStateException(
@@ -304,7 +379,15 @@ public class ExchangeService {
 
         exchange.reject();
 
-        return exchangeRepository.save(exchange);
+        Exchange saved = exchangeRepository.save(exchange);
+
+        // Rembourse une éventuelle réservation laissée par une acceptation
+        // interrompue (timeout) ; sans effet s'il n'y en a pas
+        publishAfterCommit(
+                () -> eventPublisher.publishCancelled(saved.getId())
+        );
+
+        return saved;
     }
 
 
@@ -313,7 +396,7 @@ public class ExchangeService {
             Long exchangeId,
             String connectedUserId) {
 
-        Exchange exchange = getExchangeById(exchangeId);
+        Exchange exchange = getExchangeForUpdate(exchangeId);
 
         if (exchange.getRequesterKeycloakId() == null) {
             throw new IllegalStateException(
@@ -321,13 +404,24 @@ public class ExchangeService {
             );
         }
 
-        if (!exchange.getRequesterKeycloakId().equals(connectedUserId)) {
+        boolean isRequester =
+                exchange.getRequesterKeycloakId().equals(connectedUserId);
+
+        // Une demande en attente se refuse ; une fois acceptée,
+        // chaque participant peut l'annuler avant le début de la séance
+        boolean isReceiverOfAccepted =
+                exchange.getStatus() == ExchangeStatus.ACCEPTED
+                        && connectedUserId != null
+                        && connectedUserId.equals(
+                                exchange.getReceiverKeycloakId());
+
+        if (!isRequester && !isReceiverOfAccepted) {
             throw new SecurityException(
-                    "Seul le demandeur peut annuler cet échange"
+                    "Vous n'êtes pas autorisé à annuler cet échange"
             );
         }
 
-        exchange.cancel();
+        cancelWithSessions(exchange);
 
         Exchange saved = exchangeRepository.save(exchange);
 
@@ -527,7 +621,7 @@ public class ExchangeService {
     @Transactional
     public Exchange completeSecureExchange(Long id, String keycloakId) {
 
-        Exchange exchange = getExchangeById(id);
+        Exchange exchange = getExchangeForUpdate(id);
 
         if (keycloakId == null ||
                 !keycloakId.equals(exchange.getRequesterKeycloakId())) {
@@ -536,6 +630,13 @@ public class ExchangeService {
                     "Seul le demandeur peut confirmer la fin"
             );
         }
+
+        return completeAndPublish(exchange);
+    }
+
+    // Termine l'échange et publie exchange.completed (transfert des crédits)
+    @Transactional
+    public Exchange completeAndPublish(Exchange exchange) {
 
         exchange.complete();
 

@@ -48,6 +48,24 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", ex.getMessage()));
     }
 
+    @ExceptionHandler(InsufficientCreditsException.class)
+    public ResponseEntity<Map<String, String>> handleInsufficientCredits(
+            InsufficientCreditsException ex) {
+
+        return ResponseEntity
+                .status(HttpStatus.PAYMENT_REQUIRED)
+                .body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(CreditServiceUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handleCreditServiceUnavailable(
+            CreditServiceUnavailableException ex) {
+
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", ex.getMessage()));
+    }
+
     @ExceptionHandler(SkillServiceUnavailableException.class)
     public ResponseEntity<String> handleSkillServiceUnavailable(
             SkillServiceUnavailableException exception) {
