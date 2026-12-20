@@ -12,7 +12,9 @@ import tn.esprit.exchangeservice.Repositories.ExchangeRepository;
 import tn.esprit.exchangeservice.Repositories.TrainingSessionRepository;
 import tn.esprit.exchangeservice.dto.ExchangeStatisticsResponse;
 import tn.esprit.exchangeservice.Entities.ExchangeStatus;
+import tn.esprit.exchangeservice.Entities.SessionStatus;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.PageRequest;
@@ -22,6 +24,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -41,11 +44,18 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Instant;
 import feign.FeignException;
 import tn.esprit.exchangeservice.dto.SkillDetailsResponse;
+import tn.esprit.exchangeservice.dto.SkillOfferPage;
 import tn.esprit.exchangeservice.messaging.ExchangeCompletedEvent;
 
 
 @Service
 public class ExchangeService {
+
+    private static final String DUPLICATE_EXCHANGE =
+            "Un échange en attente ou accepté existe déjà "
+                    + "avec ce formateur pour cette compétence";
+    private static final String ACTIVE_EXCHANGE_INDEX = "uk_exchange_actif";
+    private static final String UNIQUE_VIOLATION = "23505";
 
     private final ExchangeRepository exchangeRepository;
     private final TrainingSessionRepository sessionRepository;
@@ -190,7 +200,7 @@ public class ExchangeService {
 
     @Transactional
     public Exchange completeExchange(Long id, Long userId) {
-        Exchange exchange = getExchangeById(id);
+        Exchange exchange = getExchangeForUpdate(id);
 
         if (!exchange.getRequesterId().equals(userId)) {
             throw new SecurityException(
@@ -198,6 +208,11 @@ public class ExchangeService {
             );
         }
 
+        if (exchange.getStatus() == ExchangeStatus.COMPLETED) {
+            return exchange;
+        }
+
+        requireConfirmedSession(exchange);
         exchange.complete();
 
         Exchange saved = exchangeRepository.save(exchange);
@@ -232,7 +247,8 @@ public class ExchangeService {
     public Exchange createSecureExchange(
             String requesterKeycloakId,
             String receiverKeycloakId,
-            Long skillId) {
+            Long skillId,
+            String authorization) {
 
         if (requesterKeycloakId == null ||
                 requesterKeycloakId.isBlank() ||
@@ -251,28 +267,19 @@ public class ExchangeService {
             );
         }
 
+        requireActiveOffer(receiverKeycloakId, skillId, authorization);
 
+        // Refuse le cas courant ; l'index uk_exchange_actif (sql/V001) couvre
+        // les créations simultanées.
+        if (exchangeRepository
+                .existsByRequesterKeycloakIdAndReceiverKeycloakIdAndSkillIdAndStatusIn(
+                        requesterKeycloakId,
+                        receiverKeycloakId,
+                        skillId,
+                        List.of(ExchangeStatus.PENDING, ExchangeStatus.ACCEPTED)
+                )) {
 
-        try {
-            skillClient.verifySkillExists(skillId);
-
-        } catch (feign.FeignException.NotFound e) {
-            throw new IllegalArgumentException(
-                    "La compétence avec l'identifiant " + skillId +
-                            " n'existe pas dans Skill Service"
-            );
-
-        } catch (feign.RetryableException e) {
-            throw new SkillServiceUnavailableException(
-                    "Skill Service est temporairement indisponible",
-                    e
-            );
-
-        } catch (feign.FeignException e) {
-            throw new SkillServiceUnavailableException(
-                    "Impossible de vérifier la compétence auprès de Skill Service",
-                    e
-            );
+            throw new IllegalStateException(DUPLICATE_EXCHANGE);
         }
 
         Exchange exchange = new Exchange();
@@ -284,10 +291,69 @@ public class ExchangeService {
                 receiverKeycloakId
         );
 
-        return exchangeRepository.save(exchange);
+        try {
+            // Identifiant généré par la base : l'INSERT part dès save()
+            return exchangeRepository.save(exchange);
+
+        } catch (DataIntegrityViolationException e) {
+
+            if (violatesActiveExchangeIndex(e)) {
+                throw new IllegalStateException(DUPLICATE_EXCHANGE, e);
+            }
+            throw e;
+        }
     }
 
 
+
+    // Hibernate ne retrouve le nom de la contrainte que dans un message anglais :
+    // on lit donc le code SQL et le nom de l'index, présents dans toutes les langues.
+    private boolean violatesActiveExchangeIndex(Throwable error) {
+
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sql
+                    && UNIQUE_VIOLATION.equals(sql.getSQLState())
+                    && sql.getMessage() != null
+                    && sql.getMessage().contains(ACTIVE_EXCHANGE_INDEX)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void requireActiveOffer(
+            String teacherId,
+            Long skillId,
+            String authorization) {
+
+        boolean offered;
+
+        try {
+            SkillOfferPage offers =
+                    skillClient.findOffers(authorization, teacherId, skillId);
+
+            offered = offers != null
+                    && offers.hasActiveOffer(teacherId, skillId);
+
+        } catch (feign.RetryableException e) {
+            throw new SkillServiceUnavailableException(
+                    "Skill Service est temporairement indisponible",
+                    e
+            );
+
+        } catch (FeignException e) {
+            throw new SkillServiceUnavailableException(
+                    "Impossible de vérifier la compétence auprès de Skill Service",
+                    e
+            );
+        }
+
+        if (!offered) {
+            throw new IllegalArgumentException(
+                    "Ce formateur ne propose pas cette compétence actuellement"
+            );
+        }
+    }
 
     @Transactional
     public Exchange acceptSecureExchange(
@@ -634,10 +700,42 @@ public class ExchangeService {
         return completeAndPublish(exchange);
     }
 
-    // Termine l'échange et publie exchange.completed (transfert des crédits)
+    // Seule la double confirmation de la séance autorise la fin de l'échange
+    private void requireConfirmedSession(Exchange exchange) {
+
+        if (exchange.getStatus() != ExchangeStatus.ACCEPTED) {
+            // Exchange.complete() refuse déjà les autres statuts
+            return;
+        }
+
+        boolean confirmed = sessionRepository
+                .findByExchangeId(exchange.getId())
+                .stream()
+                .anyMatch(session ->
+                        session.getStatus() == SessionStatus.COMPLETED
+                                && session.isRequesterConfirmed()
+                                && session.isReceiverConfirmed()
+                );
+
+        if (!confirmed) {
+            throw new IllegalStateException(
+                    "Les deux participants doivent confirmer la séance "
+                            + "avant la fin de l'échange"
+            );
+        }
+    }
+
+    // Termine l'échange et publie exchange.completed (transfert des crédits).
+    // Sans effet si l'échange est déjà terminé : l'événement n'est pas republié.
+    // L'appelant doit avoir verrouillé l'échange.
     @Transactional
     public Exchange completeAndPublish(Exchange exchange) {
 
+        if (exchange.getStatus() == ExchangeStatus.COMPLETED) {
+            return exchange;
+        }
+
+        requireConfirmedSession(exchange);
         exchange.complete();
 
         Exchange saved = exchangeRepository.save(exchange);
