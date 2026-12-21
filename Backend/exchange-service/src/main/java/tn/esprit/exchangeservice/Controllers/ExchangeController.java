@@ -56,7 +56,8 @@ public class ExchangeController {
         Exchange exchange = exchangeService.createSecureExchange(
                 jwt.getSubject(),
                 request.getReceiverKeycloakId(),
-                request.getSkillId()
+                request.getSkillId(),
+                "Bearer " + jwt.getTokenValue()
         );
 
         return ResponseEntity

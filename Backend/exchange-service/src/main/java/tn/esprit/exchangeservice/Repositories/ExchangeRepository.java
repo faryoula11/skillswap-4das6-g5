@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,6 +24,13 @@ public interface ExchangeRepository extends
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Exchange> findWithLockById(Long id);
+
+    boolean existsByRequesterKeycloakIdAndReceiverKeycloakIdAndSkillIdAndStatusIn(
+            String requesterKeycloakId,
+            String receiverKeycloakId,
+            Long skillId,
+            Collection<ExchangeStatus> statuses
+    );
 
     List<Exchange> findByRequesterIdOrReceiverId(
             Long requesterId,
