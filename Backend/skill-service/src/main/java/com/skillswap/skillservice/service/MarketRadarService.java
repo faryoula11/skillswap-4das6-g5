@@ -74,7 +74,7 @@ public class MarketRadarService {
             ))
             .sorted(Comparator
                 .comparingDouble(SkillMarketMetricResponse::tensionIndex).reversed()
-                .thenComparingInt(SkillMarketMetricResponse::pedagogicalRarityScore).reversed()
+                .thenComparingInt(m -> -m.pedagogicalRarityScore())
                 .thenComparing(SkillMarketMetricResponse::skillName))
             .toList();
 

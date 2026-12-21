@@ -31,6 +31,9 @@ public record TopMentorResponse(
     MentorBadge mentorBadge,
 
     @Schema(description = "Libellé français du badge", example = "Top Mentor")
-    String mentorBadgeLabel
+    String mentorBadgeLabel,
+
+    @Schema(description = "Indique si l'utilisateur connecté a déjà recommandé ce mentor", example = "true")
+    boolean endorsedByMe
 ) {
 }

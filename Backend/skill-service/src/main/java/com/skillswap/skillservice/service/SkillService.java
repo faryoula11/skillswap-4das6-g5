@@ -83,6 +83,16 @@ public class SkillService {
 
     public void deleteSkill(Long id) {
         Skill skill = findSkillOrThrow(id);
+        if (userSkillRepository.existsBySkillId(id)) {
+            long activeCount = userSkillRepository.countBySkillIdAndActiveTrue(id);
+            String detail = activeCount > 0
+                ? "Impossible de supprimer la compétence '" + skill.getName()
+                    + "' car elle est utilisée par " + activeCount
+                    + " profil(s) actif(s). Utilisez la fusion de doublons pour la consolider."
+                : "Impossible de supprimer la compétence '" + skill.getName()
+                    + "' car elle est référencée dans l'historique des membres. Utilisez la fusion de doublons pour la consolider.";
+            throw new ConflictException(detail);
+        }
         skillRepository.delete(skill);
     }
 
