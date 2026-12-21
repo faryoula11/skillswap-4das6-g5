@@ -33,6 +33,7 @@ import static org.mockito.Mockito.when;
 class FeignExchangeGatewayTest {
 
     private static final String LEARNER = "learner-sub";
+    private static final Long SKILL = 4L;
 
     @Autowired
     private ExchangeGateway gateway;
@@ -52,25 +53,32 @@ class FeignExchangeGatewayTest {
 
     @Test
     void completedExchangeWithLearnerAsParticipantIsAccepted() {
-        when(client.getById(eq(1L), any())).thenReturn(new ExchangeView(1L, "COMPLETED", "teacher-sub", LEARNER));
-        when(client.getById(eq(2L), any())).thenReturn(new ExchangeView(2L, "COMPLETED", LEARNER, "teacher-sub"));
+        when(client.getById(eq(1L), any())).thenReturn(new ExchangeView(1L, "COMPLETED", "teacher-sub", LEARNER, SKILL));
+        when(client.getById(eq(2L), any())).thenReturn(new ExchangeView(2L, "COMPLETED", LEARNER, "teacher-sub", SKILL));
 
-        assertThat(gateway.isCompletedParticipant(1L, LEARNER)).isTrue();
-        assertThat(gateway.isCompletedParticipant(2L, LEARNER)).isTrue();
+        assertThat(gateway.isCompletedParticipant(1L, LEARNER, SKILL)).isTrue();
+        assertThat(gateway.isCompletedParticipant(2L, LEARNER, SKILL)).isTrue();
     }
 
     @Test
     void exchangeNotCompletedIsRefused() {
-        when(client.getById(eq(3L), any())).thenReturn(new ExchangeView(3L, "ACCEPTED", "teacher-sub", LEARNER));
+        when(client.getById(eq(3L), any())).thenReturn(new ExchangeView(3L, "ACCEPTED", "teacher-sub", LEARNER, SKILL));
 
-        assertThat(gateway.isCompletedParticipant(3L, LEARNER)).isFalse();
+        assertThat(gateway.isCompletedParticipant(3L, LEARNER, SKILL)).isFalse();
+    }
+
+    @Test
+    void exchangeOnAnotherSkillIsRefused() {
+        when(client.getById(eq(9L), any())).thenReturn(new ExchangeView(9L, "COMPLETED", "teacher-sub", LEARNER, 5L));
+
+        assertThat(gateway.isCompletedParticipant(9L, LEARNER, SKILL)).isFalse();
     }
 
     @Test
     void learnerWhoIsNotParticipantIsRefused() {
-        when(client.getById(eq(4L), any())).thenReturn(new ExchangeView(4L, "COMPLETED", "a", "b"));
+        when(client.getById(eq(4L), any())).thenReturn(new ExchangeView(4L, "COMPLETED", "a", "b", SKILL));
 
-        assertThat(gateway.isCompletedParticipant(4L, LEARNER)).isFalse();
+        assertThat(gateway.isCompletedParticipant(4L, LEARNER, SKILL)).isFalse();
     }
 
     @Test
@@ -78,15 +86,15 @@ class FeignExchangeGatewayTest {
         when(client.getById(eq(5L), any())).thenThrow(feignError(403));
         when(client.getById(eq(6L), any())).thenThrow(feignError(404));
 
-        assertThat(gateway.isCompletedParticipant(5L, LEARNER)).isFalse();
-        assertThat(gateway.isCompletedParticipant(6L, LEARNER)).isFalse();
+        assertThat(gateway.isCompletedParticipant(5L, LEARNER, SKILL)).isFalse();
+        assertThat(gateway.isCompletedParticipant(6L, LEARNER, SKILL)).isFalse();
     }
 
     @Test
     void exchangeServiceDownFallsBackToRefusal() {
         when(client.getById(eq(7L), any())).thenThrow(new RuntimeException("connection refused"));
 
-        assertThat(gateway.isCompletedParticipant(7L, LEARNER)).isFalse();
+        assertThat(gateway.isCompletedParticipant(7L, LEARNER, SKILL)).isFalse();
     }
 
     @Test
@@ -94,9 +102,9 @@ class FeignExchangeGatewayTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("Authorization", "Bearer learner-token");
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
-        when(client.getById(eq(8L), any())).thenReturn(new ExchangeView(8L, "COMPLETED", "teacher-sub", LEARNER));
+        when(client.getById(eq(8L), any())).thenReturn(new ExchangeView(8L, "COMPLETED", "teacher-sub", LEARNER, SKILL));
 
-        assertThat(gateway.isCompletedParticipant(8L, LEARNER)).isTrue();
+        assertThat(gateway.isCompletedParticipant(8L, LEARNER, SKILL)).isTrue();
         verify(client).getById(8L, "Bearer learner-token");
     }
 
