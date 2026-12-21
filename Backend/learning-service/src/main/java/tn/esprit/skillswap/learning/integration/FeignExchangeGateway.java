@@ -14,7 +14,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * Implementation reelle de ExchangeGateway (learning.exchange.verify=true) :
  * GET /api/exchanges/{id} sur exchange-service via OpenFeign + Eureka, protege par un circuit breaker Resilience4j.
  *
- * - 403 / 404 de exchange-service : l'apprenant n'est pas participant ou l'echange n'existe pas, reponse "non".
+ * - 403 / 404 de exchange-service : l'utilisateur ne participe pas ou l'echange n'existe pas, reponse "non".
  *   Ce n'est pas une panne, donc ces cas ne comptent pas comme des echecs pour le circuit breaker.
  * - Panne, timeout ou circuit ouvert : fallback "non". On ne delivre jamais un certificat sans verification.
  */
@@ -34,7 +34,7 @@ public class FeignExchangeGateway implements ExchangeGateway {
     }
 
     @Override
-    public boolean isCompletedParticipant(Long exchangeId, String learnerId, Long skillId) {
+    public boolean isCompletedByLearner(Long exchangeId, String learnerId, Long skillId) {
         // Lu ici, sur le thread de la requete : le circuit breaker execute l'appel sur un autre thread.
         String authorization = currentAuthorization();
         return circuitBreakers.create(CIRCUIT).run(

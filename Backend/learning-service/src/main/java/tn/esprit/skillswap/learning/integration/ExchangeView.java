@@ -11,16 +11,18 @@ public record ExchangeView(
         Long id,
         String status,
         String requesterKeycloakId,
-        String receiverKeycloakId,
         Long skillId) {
 
     static final String COMPLETED = "COMPLETED";
 
-    /** L'echange est termine, porte sur cette competence et l'apprenant (sub Keycloak) y participe. */
+    /**
+     * L'echange est termine, porte sur cette competence et l'utilisateur (sub Keycloak) en est l'apprenant :
+     * c'est lui qui l'a demande (requester). Le formateur (receiver) ne peut pas certifier ce qu'il a enseigne.
+     */
     public boolean isCompletedWith(String learnerId, Long expectedSkillId) {
         return COMPLETED.equals(status)
                 && skillId != null && skillId.equals(expectedSkillId)
                 && learnerId != null
-                && (learnerId.equals(requesterKeycloakId) || learnerId.equals(receiverKeycloakId));
+                && learnerId.equals(requesterKeycloakId);
     }
 }

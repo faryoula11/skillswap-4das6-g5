@@ -1,5 +1,6 @@
 import { Component, DestroyRef, ElementRef, OnInit, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AuthService } from '../../core/auth/auth.service';
 import { finalize } from 'rxjs';
 import { ExchangeIcon } from '../exchange/exchange-icon';
 import { Exchange, Loadable, formatDate } from '../exchange/exchange.models';
@@ -16,6 +17,7 @@ import { LearningService, learningError } from './learning.service';
 })
 export class QuizTake implements OnInit {
   private readonly api = inject(LearningService);
+  private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly quizId = input.required<number>();
@@ -43,10 +45,14 @@ export class QuizTake implements OnInit {
   });
   readonly answered = computed(() => this.questions().filter(({ id }) => this.selected().get(id)?.size).length);
   readonly complete = computed(() => this.answered() === this.questions().length);
+  /** Échanges terminés que l'utilisateur a demandés comme apprenant, sur la compétence du quiz. */
   readonly skillExchanges = computed(() => {
     const quiz = this.quiz();
     const exchanges = this.exchanges();
-    return quiz.state === 'ready' && exchanges ? exchanges.filter(({ skillId }) => skillId === quiz.value.skillId) : [];
+    const userId = this.auth.user()?.id;
+    return quiz.state === 'ready' && exchanges
+      ? exchanges.filter(({ skillId, requesterKeycloakId }) => skillId === quiz.value.skillId && requesterKeycloakId === userId)
+      : [];
   });
   readonly corrections = computed(() => new Map(this.result()?.results.map(({ questionId, correct }) => [questionId, correct])));
 
