@@ -79,7 +79,9 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET,
                                 "/api/categories",
                                 "/api/categories/**",
-                                "/api/skills"
+                                "/api/skills",
+                                "/api/skills/{id:[0-9]+}",
+                                "/api/skills/market-radar"
                         )
                         .permitAll()
 
