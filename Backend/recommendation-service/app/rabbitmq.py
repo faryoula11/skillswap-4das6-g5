@@ -7,11 +7,13 @@ from pydantic import ValidationError
 
 from app.events import (
     ExchangeCompletedEvent,
+    ForumTopicCreatedEvent,
     ReviewCreatedEvent,
     UserSkillEvent,
 )
 from app.graph_service import (
     record_exchange_completed,
+    record_forum_topic_created,
     record_review_created,
     remove_user_skill_relation,
     upsert_user_skill,
@@ -30,9 +32,12 @@ USERSKILL_ROUTING_KEY = "userskill.*"
 REVIEW_QUEUE = "recommendation.review.queue"
 REVIEW_ROUTING_KEY = "review.created"
 
+FORUM_QUEUE = "recommendation.forum.queue"
+FORUM_ROUTING_KEY = "forum.topic.created"
+
 
 async def start_consumers(driver):
-    """Démarre les 3 consommateurs RabbitMQ (exchange.completed, userskill.*, review.created)."""
+    """Démarre les 4 consommateurs RabbitMQ (exchange.completed, userskill.*, review.created, forum.topic.created)."""
     connection = await aio_pika.connect_robust(
         os.getenv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")
     )
@@ -163,6 +168,43 @@ async def start_consumers(driver):
 
         await review_queue.consume(handle_review_message)
         log.info("Consommateur RabbitMQ actif : %s (%s)", REVIEW_QUEUE, REVIEW_ROUTING_KEY)
+
+        # -----------------------------------------------------------------
+        # 4. Consommateur Wiem : forum.topic.created -> ASKED_ABOUT
+        # -----------------------------------------------------------------
+        forum_queue = await channel.declare_queue(FORUM_QUEUE, durable=True)
+        await forum_queue.bind(exchange, routing_key=FORUM_ROUTING_KEY)
+        processed_forum_ids: set[str] = set()
+
+        async def handle_forum_message(message):
+            async with message.process(requeue=True):
+                try:
+                    event = ForumTopicCreatedEvent.model_validate_json(message.body)
+                except ValidationError:
+                    log.warning("Événement forum.topic.created invalide")
+                    return
+
+                if event.eventId and event.eventId in processed_forum_ids:
+                    log.info("Événement forum.topic.created déjà traité : %s", event.eventId)
+                    return
+
+                try:
+                    await record_forum_topic_created(driver, event)
+                    if event.eventId:
+                        processed_forum_ids.add(event.eventId)
+                    log.info(
+                        "Neo4j mis à jour [forum.topic.created] : author=%s, skill=%s, topic=%s",
+                        event.authorId,
+                        event.skillId,
+                        event.topicId,
+                    )
+                except Exception:
+                    log.exception("Erreur de traitement forum.topic.created")
+                    await asyncio.sleep(2)
+                    raise
+
+        await forum_queue.consume(handle_forum_message)
+        log.info("Consommateur RabbitMQ actif : %s (%s)", FORUM_QUEUE, FORUM_ROUTING_KEY)
 
         return connection
 

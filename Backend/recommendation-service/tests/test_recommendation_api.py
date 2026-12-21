@@ -4,7 +4,12 @@ import pytest
 from fastapi.testclient import TestClient
 from neo4j.exceptions import ServiceUnavailable
 
-from app.events import ExchangeCompletedEvent, ReviewCreatedEvent, UserSkillEvent
+from app.events import (
+    ExchangeCompletedEvent,
+    ForumTopicCreatedEvent,
+    ReviewCreatedEvent,
+    UserSkillEvent,
+)
 from app.main import app
 from app.security import AuthenticatedUser, extract_keycloak_roles, get_current_user
 
@@ -49,6 +54,22 @@ def test_events_validation_and_aliases():
     )
     assert rev.reviewedId == "amal-sub"
     assert rev.rating == 5
+
+
+def test_forum_event_envelope_is_flattened():
+    # Message tel que publié par forum-service (Java) : enveloppe + payload, date en secondes
+    body = (
+        '{"eventId":"f1","type":"ForumTopicCreated","occurredAt":1766234567.123,'
+        '"payload":{"topicId":7,"skillId":4,"exchangeId":null,"authorId":"wiem-sub",'
+        '"title":"Comment débuter en Python ?"}}'
+    )
+    event = ForumTopicCreatedEvent.model_validate_json(body)
+    assert event.eventId == "f1"
+    assert event.topicId == 7
+    assert event.skillId == 4
+    assert event.authorId == "wiem-sub"
+    assert event.exchangeId is None
+    assert event.occurredAt is not None
 
 
 def test_extract_keycloak_roles():
