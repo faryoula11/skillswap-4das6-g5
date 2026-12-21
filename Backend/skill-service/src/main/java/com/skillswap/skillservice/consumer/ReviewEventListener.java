@@ -16,13 +16,15 @@ import java.util.Optional;
 
 /**
  * Consommateur RabbitMQ de skill-service (conforme au Dossier Technique - Tableau 16).
- * Écoute review.created et review.deleted sur la queue "skill.review.queue" (exchange skillswap.events)
- * et recalcule de manière idempotente la note moyenne (averageRating) et le compteur (ratingCount) de la compétence.
+ * Écoute review.created et review.deleted sur "skill.review.queue" (exchange skillswap.events) :
+ * - Idempotent via eventId (table processed_events)
+ * - Garde-fou d'ordre via reviewId (ignore un review.deleted arrivé avant son review.created lors d'un rejeu).
  */
 @Component
 public class ReviewEventListener {
 
     private static final Logger log = LoggerFactory.getLogger(ReviewEventListener.class);
+    private static final String APPLIED_REVIEW_PREFIX = "applied-review:";
 
     private final SkillRepository skillRepository;
     private final ProcessedEventRepository processedEventRepository;
@@ -61,20 +63,39 @@ public class ReviewEventListener {
         String eventType = event.eventType() != null ? event.eventType().trim().toLowerCase() : "";
 
         if ("review.created".equals(eventType)) {
+            if (event.reviewId() != null && processedEventRepository.existsById(appliedKey(event.reviewId()))) {
+                log.info("Avis reviewId={} déjà comptabilisé (idempotence reviewId).", event.reviewId());
+                return;
+            }
             skill.applyReviewAdded(event.rating());
             skillRepository.save(skill);
             recordProcessed(event, "review.created");
+            if (event.reviewId() != null) {
+                processedEventRepository.save(new ProcessedEvent(appliedKey(event.reviewId()), "review.applied"));
+            }
             log.info("Note moyenne recalculée [review.created] : skill={} (id={}), avg={}, count={}",
                 skill.getName(), skill.getId(), skill.getAverageRating(), skill.getRatingCount());
         } else if ("review.deleted".equals(eventType)) {
+            // Garde-fou d'ordre : si reviewId est connu mais n'a jamais été appliqué, ne pas corrompre la moyenne
+            if (event.reviewId() != null && !processedEventRepository.existsById(appliedKey(event.reviewId()))) {
+                log.warn("Événement review.deleted ignoré (ordre / avis reviewId={} jamais appliqué).", event.reviewId());
+                return;
+            }
             skill.applyReviewDeleted(event.rating());
             skillRepository.save(skill);
             recordProcessed(event, "review.deleted");
+            if (event.reviewId() != null) {
+                processedEventRepository.deleteById(appliedKey(event.reviewId()));
+            }
             log.info("Note moyenne recalculée [review.deleted] : skill={} (id={}), avg={}, count={}",
                 skill.getName(), skill.getId(), skill.getAverageRating(), skill.getRatingCount());
         } else {
             log.warn("Type d'événement review inconnu ignoré : {}", event.eventType());
         }
+    }
+
+    private String appliedKey(Long reviewId) {
+        return APPLIED_REVIEW_PREFIX + reviewId;
     }
 
     private void recordProcessed(ReviewEvent event, String normalizedType) {

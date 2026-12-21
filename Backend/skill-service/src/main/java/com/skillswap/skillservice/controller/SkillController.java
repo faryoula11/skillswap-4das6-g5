@@ -2,12 +2,16 @@ package com.skillswap.skillservice.controller;
 
 import com.skillswap.skillservice.dto.MarketRadarResponse;
 import com.skillswap.skillservice.dto.PageResponse;
+import com.skillswap.skillservice.dto.SkillDuplicateCandidateResponse;
+import com.skillswap.skillservice.dto.SkillMergeRequest;
+import com.skillswap.skillservice.dto.SkillMergeResponse;
 import com.skillswap.skillservice.dto.SkillRequest;
 import com.skillswap.skillservice.dto.SkillResponse;
 import com.skillswap.skillservice.dto.SkillsStatsResponse;
 import com.skillswap.skillservice.model.MarketStatus;
 import com.skillswap.skillservice.security.SecurityContextHelper;
 import com.skillswap.skillservice.service.MarketRadarService;
+import com.skillswap.skillservice.service.SkillCatalogMaintenanceService;
 import com.skillswap.skillservice.service.SkillService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -23,6 +27,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/skills")
 @Tag(name = "Catalogue", description = "Consultation publique et administration du catalogue des compétences")
@@ -30,13 +36,16 @@ public class SkillController {
 
     private final SkillService skillService;
     private final MarketRadarService marketRadarService;
+    private final SkillCatalogMaintenanceService maintenanceService;
     private final SecurityContextHelper securityHelper;
 
     public SkillController(SkillService skillService,
                            MarketRadarService marketRadarService,
+                           SkillCatalogMaintenanceService maintenanceService,
                            SecurityContextHelper securityHelper) {
         this.skillService = skillService;
         this.marketRadarService = marketRadarService;
+        this.maintenanceService = maintenanceService;
         this.securityHelper = securityHelper;
     }
 
@@ -141,5 +150,36 @@ public class SkillController {
         @RequestParam(required = false) MarketStatus status
     ) {
         return ResponseEntity.ok(marketRadarService.analyzeMarket(categoryId, status));
+    }
+
+    @GetMapping("/duplicates")
+    @Operation(
+        summary = "Détecter les doublons potentiels dans le catalogue (ADMIN)",
+        description = "Analyse lexicale (normalisation + distance de Levenshtein) pour repérer les compétences proches ou en double (ex: SpringBoot vs Spring Boot)."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Liste des doublons potentiels retournée"),
+        @ApiResponse(responseCode = "403", description = "Rôle ADMIN requis")
+    })
+    public ResponseEntity<List<SkillDuplicateCandidateResponse>> detectDuplicates(HttpServletRequest httpRequest) {
+        securityHelper.requireAdmin(httpRequest);
+        return ResponseEntity.ok(maintenanceService.detectPotentialDuplicates());
+    }
+
+    @PostMapping("/merge")
+    @Operation(
+        summary = "Fusionner une compétence doublon vers une compétence officielle (ADMIN)",
+        description = "Réaffecte transactionnellement tous les UserSkill, migre les endorsements sans doublon, fusionne les notes moyennes puis supprime la compétence source."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Fusion réalisée avec succès"),
+        @ApiResponse(responseCode = "400", description = "Requête invalide (source == cible)"),
+        @ApiResponse(responseCode = "403", description = "Rôle ADMIN requis"),
+        @ApiResponse(responseCode = "404", description = "Compétence source ou cible introuvable")
+    })
+    public ResponseEntity<SkillMergeResponse> mergeSkills(@Valid @RequestBody SkillMergeRequest request,
+                                                          HttpServletRequest httpRequest) {
+        securityHelper.requireAdmin(httpRequest);
+        return ResponseEntity.ok(maintenanceService.mergeSkills(request.getSourceSkillId(), request.getTargetSkillId()));
     }
 }

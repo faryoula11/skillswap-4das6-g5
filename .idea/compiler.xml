@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <annotationProcessing>
+      <profile default="true" name="Default" enabled="true" />
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="config-server" />
+        <module name="credit-service" />
+        <module name="skill-service" />
+        <module name="ApiGatewayE" />
+        <module name="learning-service" />
+        <module name="eureka-server" />
+        <module name="discovery-service" />
+      </profile>
+      <profile name="Annotation profile for skillswap_4das6" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <processorPath useClasspath="false">
+          <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.48/lombok-1.18.48.jar" />
+        </processorPath>
+        <module name="exchange-service" />
+      </profile>
+    </annotationProcessing>
+    <bytecodeTargetLevel target="17">
+      <module name="skillswap-4das6-g5-integration-feriel-molka-amal-emna" target="" />
+    </bytecodeTargetLevel>
+  </component>
+  <component name="JavacSettings">
+    <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="ApiGatewayE" options="-parameters" />
+      <module name="config-server" options="-parameters" />
+      <module name="credit-service" options="-parameters" />
+      <module name="discovery-service" options="-parameters" />
+      <module name="eureka-server" options="-parameters" />
+      <module name="exchange-service" options="-parameters" />
+      <module name="learning-service" options="-parameters" />
+      <module name="skill-service" options="-parameters" />
+    </option>
+  </component>
+</project>

@@ -49,6 +49,7 @@ Client / Swagger Unifié
 | **`skill-service`** | Catalogue catégories/compétences, `user-skills`, soft-delete, OpenFeign, stats | **`8082`** | **MySQL** `skill_db` (`:3306`) | **Amal Jemli** | ✅ Intégré & testé |
 | **`exchange-service`** | Cycle de vie des échanges et séances de formation | **`8083`** | **PostgreSQL** `skillswap_exchange_db` (`:5432`) | **Feryel Bassem** | ✅ Intégré |
 | **`credit-service`** | Portefeuille de crédits-temps (solde, blocage, transfert, remboursement) | **`8084`** | **H2** (`dev`) / **MySQL** `credit_db` | **Molka Khlaifi** | ✅ Intégré & testé |
+| **`forum-service`** | Forum Q/R par compétence : sujets, réponses, votes, meilleure réponse, signalements, badge expert | **`8086`** | **MySQL** `forum_db` (`:3306`) | **Wiem Jlassi** | ✅ Intégré |
 | **`review-service`** | Avis et notes moyennes *(à intégrer ensuite)* | **`8085`** | H2 | Malek Massoudi | ⏳ Autre branche |
 | **`recommendation-service`** | Service commun de recommandation *(à intégrer ensuite)* | **`8087`** | Neo4j | Toute l'équipe | ⏳ À venir |
 
@@ -63,6 +64,7 @@ Client / Swagger Unifié
 | `SKILL-SERVICE` (`:8082`) | `/api/skills/**`, `/api/categories/**`, `/api/user-skills/**` | `/skill/v3/api-docs` | `GET /api/categories/**` et `GET /api/skills` publics ; écritures, `/api/skills/stats` (`ADMIN`) et `/api/user-skills/**` protégés JWT |
 | `EXCHANGE-SERVICE` (`:8083`) | `/api/exchanges/**`, `/api/training-sessions/**`, `/api/auth/**` | `/exchange/v3/api-docs` | Protégé JWT Keycloak |
 | `CREDIT-SERVICE` (`:8084`) | `/api/credits/**` | `/credit/v3/api-docs` | Protégé JWT Keycloak |
+| `FORUM-SERVICE` (`:8086`) | `/api/forum/**` | `/forum/v3/api-docs` | `GET /api/forum/topics/**` publics ; écritures et `/api/forum/admin/**` (`ADMIN`) protégés JWT |
 
 **Portail Swagger UI centralisé :** http://localhost:8090/swagger-ui.html
 *(Sélectionner **`Exchange Service`**, **`Credit Service`** ou **`Skill Service`** dans le menu déroulant en haut à droite, puis cliquer sur **Authorize** avec Keycloak OAuth2 PKCE.)*
@@ -99,6 +101,7 @@ Client / Swagger Unifié
    * **`skill-service`** (`Backend/skill-service` → `SkillServiceApplication`, port **`8082`**)
    * **`exchange-service`** (`Backend/exchange-service` → `tn.esprit.exchangeservice.Skillswap4das6Application`, port **`8083`**)
    * **`credit-service`** (`Backend/credit-service` → `CreditServiceApplication`, port **`8084`**, profil `dev` H2 par défaut ou `-Dspring-boot.run.profiles=mysql`)
+   * **`forum-service`** (`Backend/forum-service` → `ForumServiceApplication`, port **`8086`**, MySQL `forum_db` créée automatiquement ; appelle `skill-service` et `exchange-service` via OpenFeign, écoute `userskill.*`, publie `forum.*`)
 
 ---
 
@@ -110,6 +113,7 @@ Client / Swagger Unifié
 | **Eureka Dashboard** | http://localhost:8761 | `APIGATEWAYE`, `SKILL-SERVICE`, `EXCHANGE-SERVICE`, `CREDIT-SERVICE` en **`UP`** |
 | **Swagger unifié Gateway** | http://localhost:8090/swagger-ui.html | Menu avec `Exchange Service`, `Credit Service`, `Skill Service` + bouton **Authorize** Keycloak |
 | **Catalogue public via Gateway** | http://localhost:8090/api/skills | `200 OK` (14 compétences initiales) |
+| **Forum public via Gateway** | http://localhost:8090/api/forum/topics | `200 OK` (liste paginée des sujets) |
 | **Catégories via Gateway** | http://localhost:8090/api/categories | `200 OK` (5 catégories initiales) |
 | **Sécurité JWT sans token** | http://localhost:8090/api/user-skills/me | `401 Unauthorized` |
 | **Sécurité JWT sans token** | http://localhost:8090/api/credits/wallets/me | `401 Unauthorized` |
@@ -139,6 +143,7 @@ skillswap-4das6-g5/
 │   ├── skill-service/           # MS2 · Amal Jemli (:8082 · MySQL + RabbitMQ + Keycloak + Dockerfile)
 │   ├── exchange-service/        # MS3 · Feryel Bassem (:8083 · PostgreSQL + Keycloak)
 │   ├── credit-service/          # MS4 · Molka Khlaifi (:8084 · H2/MySQL + Keycloak)
+│   ├── forum-service/           # MS6 · Wiem Jlassi (:8086 · MySQL + RabbitMQ + OpenFeign + Keycloak + Dockerfile)
 │   ├── review-service/          # MS5 · Malek Massoudi (:8085)
 │   └── recommendation-service/  # MS7 · Service commun Neo4j (:8087)
 ├── Frontend/                    # Application Angular
@@ -160,4 +165,4 @@ skillswap-4das6-g5/
 | **Molka Khlaifi** | MS4 `credit-service` · RabbitMQ |
 | **Malek Massoudi** | MS5 `review-service` · Keycloak |
 | **Emna Trabelsi** | API Gateway |
-| **Wiem Jlassi** | Docker Compose · Documentation |
+| **Wiem Jlassi** | MS6 `forum-service` · Docker Compose · Documentation |

@@ -5,7 +5,10 @@ import { PRIMARY_NAV, SECONDARY_NAV } from './core/navigation/navigation';
 
 /** Pages métier déjà développées ; les autres routes gardent l'écran temporaire. */
 const FEATURES: Record<string, () => Promise<Type<unknown>>> = {
+  '/decouvrir': () => import('./features/skills/discover-page').then(m => m.DiscoverPage),
+  '/mes-competences': () => import('./features/skills/my-skills-page').then(m => m.MySkillsPage),
   '/mes-echanges': () => import('./features/exchange/exchange-page').then(m => m.ExchangePage),
+  '/recommandations': () => import('./features/recommendations/recommendations-page').then(m => m.RecommendationsPage),
 };
 const placeholder = () => import('./pages/feature-placeholder/feature-placeholder').then(m => m.FeaturePlaceholder);
 
