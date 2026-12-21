@@ -15,7 +15,7 @@ attribue un badge de réussite et suit la progression de chaque apprenant.
 ## Lancer
 
 ```bash
-mvn test              # 49 tests (6 unitaires, 2 RabbitMQ, 8 exchange-service, 3 skill-service, 4 JWT, 26 d'API)
+mvn test              # 50 tests (6 unitaires, 2 RabbitMQ, 9 exchange-service, 3 skill-service, 4 JWT, 26 d'API)
 mvn spring-boot:run   # http://localhost:8081
 ```
 
@@ -153,7 +153,7 @@ L'apprenant demande un certificat à partir d'une **tentative réussie liée à 
 | 2 | La tentative est réussie (score ≥ seuil du quiz) | local | 409 |
 | 3 | Pas déjà de certificat `VALID` pour cette compétence | local | 409 |
 | 4 | La tentative est liée à un échange (`exchangeId`) | local | 409 |
-| 5 | L'échange est terminé, porte sur la compétence du quiz et l'apprenant y participe | **exchange-service** (`ExchangeGateway`) | 409 |
+| 5 | L'échange est terminé, porte sur la compétence du quiz et l'utilisateur en est l'apprenant (le formateur ne peut pas se certifier) | **exchange-service** (`ExchangeGateway`) | 409 |
 | 6 | L'apprenant a laissé un avis sur la séance | **review-service** (`ReviewGateway`) | 409 |
 | 7 | La compétence existe, son nom va sur le certificat | **skill-service** (`SkillGateway`) | 404 |
 

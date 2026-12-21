@@ -89,9 +89,9 @@ public class AttemptService {
             throw new BusinessRuleException("Nombre maximal de tentatives atteint (" + maxAttempts + ").");
         }
         if (request.exchangeId() != null
-                && !exchangeGateway.isCompletedParticipant(request.exchangeId(), learnerId, quiz.getSkillId())) {
+                && !exchangeGateway.isCompletedByLearner(request.exchangeId(), learnerId, quiz.getSkillId())) {
             throw new BusinessRuleException(
-                    "L'echange " + request.exchangeId() + " n'est pas termine, ne porte pas sur cette competence ou vous n'y participez pas.");
+                    "L'echange " + request.exchangeId() + " n'est pas termine, ne porte pas sur cette competence ou vous n'en etes pas l'apprenant.");
         }
 
         Set<Long> quizQuestionIds = quiz.getQuestions().stream().map(Question::getId).collect(Collectors.toSet());

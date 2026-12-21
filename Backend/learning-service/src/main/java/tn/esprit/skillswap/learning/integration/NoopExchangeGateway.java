@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 public class NoopExchangeGateway implements ExchangeGateway {
 
     @Override
-    public boolean isCompletedParticipant(Long exchangeId, String learnerId, Long skillId) {
+    public boolean isCompletedByLearner(Long exchangeId, String learnerId, Long skillId) {
         return true;
     }
 }

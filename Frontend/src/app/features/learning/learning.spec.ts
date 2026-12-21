@@ -87,7 +87,7 @@ describe('écrans learning', () => {
       imports: [component],
       providers: [
         provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
-        { provide: AuthService, useValue: { user: () => ({ fullName: 'Lina Test', username: 'learner' }), hasRole: (role: string) => admin && role === 'ADMIN' } },
+        { provide: AuthService, useValue: { user: () => ({ id: 'me', fullName: 'Lina Test', username: 'learner' }), hasRole: (role: string) => admin && role === 'ADMIN' } },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap(code ? { code } : {}) } } },
       ],
     });
@@ -133,7 +133,10 @@ describe('écrans learning', () => {
       questions: [{ id: 3, content: 'Que signifie JVM ?', points: 1, options: [{ id: 5, label: 'Java Virtual Machine' }, { id: 6, label: 'Autre' }] }],
     });
     http.expectOne('/api/exchanges/my').flush([
-      { id: 9, skillId: 7, status: 'COMPLETED', completedAt: null }, { id: 10, skillId: 7, status: 'PENDING' }, { id: 11, skillId: 8, status: 'COMPLETED' },
+      { id: 9, skillId: 7, status: 'COMPLETED', completedAt: null, requesterKeycloakId: 'me' },
+      { id: 10, skillId: 7, status: 'PENDING', requesterKeycloakId: 'me' },
+      { id: 11, skillId: 8, status: 'COMPLETED', requesterKeycloakId: 'me' },
+      { id: 12, skillId: 7, status: 'COMPLETED', requesterKeycloakId: 'other', receiverKeycloakId: 'me' },
     ]);
     fixture.detectChanges();
     const select = page().querySelector<HTMLSelectElement>('#exchange')!;
