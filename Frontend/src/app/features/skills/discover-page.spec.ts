@@ -90,4 +90,92 @@ describe('DiscoverPage (/decouvrir)', () => {
     expect(el.textContent).toContain('4.8');
     expect(el.textContent).toContain('Développement Web');
   });
+
+  it('permet de basculer un parrainage (endorsement / retrait) dans Top Mentors', () => {
+    userSignal.set({
+      id: 'amal-uuid',
+      username: 'amal',
+      fullName: 'Amal Jemli',
+      email: 'amal@skillswap.local',
+      initials: 'AJ',
+      roles: ['USER', 'ADMIN'],
+    });
+
+    const fixture = TestBed.createComponent(DiscoverPage);
+    fixture.detectChanges();
+
+    http.expectOne('/api/categories').flush([]);
+    http.expectOne('/api/skills?page=0&size=9').flush({
+      content: [],
+      page: 0,
+      size: 9,
+      totalElements: 0,
+      totalPages: 0,
+      first: true,
+      last: true,
+    });
+    http.expectOne('/api/skills/market-radar').flush({
+      totalSkillsAnalyzed: 0,
+      criticalShortagesCount: 0,
+      highDemandCount: 0,
+      balancedCount: 0,
+      saturatedCount: 0,
+      skills: [],
+    });
+
+    fixture.componentInstance.selectTab('mentors');
+    fixture.detectChanges();
+
+    http.expectOne('/api/skills?page=0&size=100').flush({
+      content: [{ id: 1, name: 'Spring Boot', description: '', categoryId: 1, categoryName: 'Web' }],
+      page: 0,
+      size: 100,
+      totalElements: 1,
+      totalPages: 1,
+      first: true,
+      last: true,
+    });
+    http.expectOne('/api/user-skills/top-mentors?limit=15').flush([
+      {
+        userSkillId: 42,
+        mentorUserId: 'teacher-uuid',
+        skillId: 1,
+        skillName: 'Docker',
+        categoryName: 'Web',
+        level: 'EXPERT',
+        endorsementCount: 2,
+        mentorBadge: 'CONFIRME',
+        mentorBadgeLabel: 'Mentor confirmé',
+        endorsedByMe: true,
+      },
+    ]);
+
+    fixture.detectChanges();
+    expect(fixture.componentInstance.isEndorsed(42)).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Parrainé · Retirer');
+
+    // Clic pour retirer l'endorsement -> DELETE /api/user-skills/42/endorse
+    fixture.componentInstance.endorseMentor(42);
+    const delReq = http.expectOne('/api/user-skills/42/endorse');
+    expect(delReq.request.method).toBe('DELETE');
+    delReq.flush(null);
+
+    http.expectOne('/api/user-skills/top-mentors?limit=15').flush([
+      {
+        userSkillId: 42,
+        mentorUserId: 'teacher-uuid',
+        skillId: 1,
+        skillName: 'Docker',
+        categoryName: 'Web',
+        level: 'EXPERT',
+        endorsementCount: 1,
+        mentorBadge: 'CONFIRME',
+        mentorBadgeLabel: 'Mentor confirmé',
+        endorsedByMe: false,
+      },
+    ]);
+
+    fixture.detectChanges();
+    expect(fixture.componentInstance.isEndorsed(42)).toBe(false);
+  });
 });

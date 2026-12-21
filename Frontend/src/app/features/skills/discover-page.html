@@ -169,12 +169,14 @@
                           <div class="mentor-actions">
                             @if (m.userId !== currentUserId()) {
                               <button
-                                class="button button-secondary"
+                                class="button"
+                                [class.button-dark]="isEndorsed(m.id)"
+                                [class.button-secondary]="!isEndorsed(m.id)"
                                 type="button"
                                 [disabled]="endorsingId() === m.id"
                                 (click)="endorseMentor(m.id)"
                               >
-                                +1 Endorser
+                                {{ isEndorsed(m.id) ? '✓ Parrainé · Retirer' : '+1 Endorser' }}
                               </button>
                               <a class="button button-primary" routerLink="/mes-echanges">Demander un échange</a>
                             } @else {
@@ -261,10 +263,20 @@
             {{ opt.label }}
           </button>
         }
+        @if (radarStatusFilter() === null) {
+          <button
+            type="button"
+            class="pill-btn"
+            [attr.aria-pressed]="hideInactiveRadar()"
+            (click)="hideInactiveRadar.set(!hideInactiveRadar())"
+          >
+            {{ hideInactiveRadar() ? 'Afficher les inactives' : 'Masquer les inactives' }}
+          </button>
+        }
       </div>
 
       <div class="radar-grid">
-        @for (item of rState.value.skills; track item.skillId) {
+        @for (item of visibleRadarSkills(); track item.skillId) {
           <article class="card radar-card">
             <div class="skill-card-top">
               <span class="badge" [class]="marketMeta[item.marketStatus].tone">
@@ -314,11 +326,8 @@
         <label class="field-label" for="mentor-skill-select">Filtrer par compétence</label>
         <select id="mentor-skill-select" class="input" (change)="onMentorSkillChange($event)">
           <option value="">Toutes les compétences</option>
-          @let pageState = skillsPage();
-          @if (pageState.state === 'ready') {
-            @for (s of pageState.value.content; track s.id) {
-              <option [value]="s.id">{{ s.name }}</option>
-            }
+          @for (s of allCatalogSkills(); track s.id) {
+            <option [value]="s.id">{{ s.name }}</option>
           }
         </select>
       </div>
@@ -357,12 +366,14 @@
                 <div class="mentor-actions">
                   @if (m.mentorUserId !== currentUserId()) {
                     <button
-                      class="button button-secondary"
+                      class="button"
+                      [class.button-dark]="isEndorsed(m.userSkillId)"
+                      [class.button-secondary]="!isEndorsed(m.userSkillId)"
                       type="button"
                       [disabled]="endorsingId() === m.userSkillId"
                       (click)="endorseMentor(m.userSkillId)"
                     >
-                      +1 Endorser
+                      {{ isEndorsed(m.userSkillId) ? '✓ Parrainé · Retirer' : '+1 Endorser' }}
                     </button>
                     <a class="button button-primary" routerLink="/mes-echanges">Échanger</a>
                   } @else {
@@ -483,6 +494,40 @@
 
   @let adminCats = categories();
   @if (adminCats.state === 'ready') {
+    <section class="card admin-list" style="margin-bottom: 24px;">
+      <h2 class="section-title">Compétences du catalogue ({{ allCatalogSkills().length }})</h2>
+      <div class="admin-cat-rows">
+        @for (skill of allCatalogSkills(); track skill.id) {
+          @if (editingSkillId() === skill.id) {
+            <form class="admin-cat-row" (ngSubmit)="saveEditSkill()" style="flex-wrap: wrap; gap: 10px;">
+              <input class="input" name="editSkillName" required [ngModel]="editSkillName()" (ngModelChange)="editSkillName.set($event)" placeholder="Nom" style="flex: 1 1 180px;" />
+              <select class="input" name="editSkillCategoryId" [ngModel]="editSkillCategoryId()" (ngModelChange)="editSkillCategoryId.set(+$event)" style="flex: 1 1 160px;">
+                @for (c of adminCats.value; track c.id) {
+                  <option [value]="c.id">{{ c.name }}</option>
+                }
+              </select>
+              <input class="input" name="editSkillDesc" [ngModel]="editSkillDesc()" (ngModelChange)="editSkillDesc.set($event)" placeholder="Description" style="flex: 2 1 220px;" />
+              <div style="display: flex; gap: 8px;">
+                <button class="button button-primary" type="submit" [disabled]="adminSaving() || !editSkillName().trim()">Enregistrer</button>
+                <button class="button button-secondary" type="button" (click)="cancelEditSkill()">Annuler</button>
+              </div>
+            </form>
+          } @else {
+            <div class="admin-cat-row">
+              <div>
+                <strong>{{ skill.name }}</strong>
+                <span class="radar-cat"> · {{ skill.categoryName }}</span>
+              </div>
+              <div style="display: flex; gap: 8px;">
+                <button class="button button-secondary" type="button" [disabled]="adminSaving()" (click)="startEditSkill(skill)">Modifier</button>
+                <button class="button button-secondary" type="button" [disabled]="adminSaving()" (click)="deleteSkill(skill)">Supprimer</button>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    </section>
+
     <section class="card admin-list">
       <h2 class="section-title">Catégories existantes</h2>
       <div class="admin-cat-rows">
