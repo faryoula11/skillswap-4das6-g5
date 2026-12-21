@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -15,8 +16,8 @@ import { ExchangeRequest } from './exchange-request';
 import { ExchangeState } from './exchange-state';
 import { ExchangeWeek } from './exchange-week';
 import {
-  Direction, EXCHANGE_STATUS, Exchange, ExchangeAction, ExchangeStatistics, ExchangeStatus, Loadable, PartnerName, Skill, TrainingSession,
-  directionOf, formatDateTime, formatDuration, nextSession, partnerOf, skillLabel,
+  Direction, EXCHANGE_STATUS, Exchange, ExchangeAction, ExchangeStatistics, ExchangeStatus, Loadable, PREPARED_REQUEST, PartnerName, Skill,
+  SkillOffer, TrainingSession, directionOf, formatDateTime, formatDuration, isRequestable, nextSession, partnerOf, preparedRequestFrom, skillLabel,
 } from './exchange.models';
 import { ExchangeService, SessionStartedError, actionFailure, errorMessage } from './exchange.service';
 
@@ -45,6 +46,7 @@ export class ExchangePage {
   private readonly api = inject(ExchangeService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly location = inject(Location);
   private statisticsRequest?: Subscription;
   private exchangesRequest?: Subscription;
   private sessionsRequest?: Subscription;
@@ -76,6 +78,10 @@ export class ExchangePage {
 
   /** Vrai pendant la création d'une demande. */
   readonly creating = signal(false);
+  /** Offre vérifiée venant de « Pour toi » : le formulaire s'ouvre sur sa confirmation. */
+  readonly preparedOffer = signal<SkillOffer | null>(null);
+  /** Vrai pendant la vérification de cette offre auprès de skill-service. */
+  readonly checkingOffer = signal(false);
   private readonly createButton = viewChild.required<ElementRef<HTMLElement>>('createButton');
 
   readonly direction = signal<Direction | 'all'>('all');
@@ -127,6 +133,39 @@ export class ExchangePage {
     this.destroyRef.onDestroy(() => clearInterval(clock));
     this.loadStatistics();
     this.loadExchanges();
+    this.openPreparedRequest();
+  }
+
+  /**
+   * Demande préparée par « Pour toi » : l'offre est revérifiée avant d'ouvrir le formulaire, rien n'est envoyé.
+   * L'état est retiré de l'historique dès sa lecture : ni un rafraîchissement ni un retour ne rouvrent le formulaire.
+   */
+  private openPreparedRequest(): void {
+    const state = this.location.getState();
+    if (typeof state !== 'object' || state === null || !(PREPARED_REQUEST in state)) return;
+    const { [PREPARED_REQUEST]: value, ...rest } = state as Record<string, unknown>;
+    this.location.replaceState(this.location.path(true), '', rest);
+
+    const prepared = preparedRequestFrom(value);
+    if (!prepared) return;
+    this.checkingOffer.set(true);
+    this.api.findOffer(prepared.teacherId, prepared.skillId).pipe(
+      finalize(() => this.checkingOffer.set(false)),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe({
+      next: offer => {
+        const userId = this.auth.user()?.id;
+        if (offer && isRequestable(offer, userId)) {
+          this.preparedOffer.set(offer);
+          this.creating.set(true);
+        } else {
+          this.notice.set({ success: false, message: offer?.userId === userId || prepared.teacherId === userId
+            ? "C'est ta propre offre : tu ne peux pas la demander."
+            : 'Ce formateur ne propose plus cette compétence.' });
+        }
+      },
+      error: error => this.notice.set({ success: false, message: errorMessage(error) }),
+    });
   }
 
   /** `quiet` : garde les données affichées pendant l'actualisation. */
@@ -237,14 +276,17 @@ export class ExchangePage {
 
   openRequest(): void {
     this.notice.set(null);
+    this.preparedOffer.set(null);
     this.creating.set(true);
   }
   closeRequest(): void {
     this.creating.set(false);
+    this.preparedOffer.set(null);
     this.createButton().nativeElement.focus();
   }
   requestCreated(): void {
     this.creating.set(false);
+    this.preparedOffer.set(null);
     this.view.set('requests');
     // Un filtre actif pourrait masquer la nouvelle demande.
     this.resetFilters();
