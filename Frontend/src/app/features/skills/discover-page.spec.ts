@@ -39,7 +39,7 @@ describe('DiscoverPage (/decouvrir)', () => {
     fixture.detectChanges();
 
     http.expectOne('/api/categories').flush([
-      { id: 1, name: 'Développement Web', description: 'Web', skillCount: 2 },
+      { id: 1, name: 'Développement Web', description: 'Web', skillsCount: 2 },
     ]);
     http.expectOne('/api/skills?page=0&size=9').flush({
       content: [

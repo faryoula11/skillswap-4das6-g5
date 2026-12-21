@@ -7,7 +7,7 @@ export interface Category {
   readonly id: number;
   readonly name: string;
   readonly description: string | null;
-  readonly skillCount: number;
+  readonly skillsCount: number;
 }
 
 export interface CategoryRequest {

@@ -72,7 +72,7 @@
             [attr.aria-pressed]="selectedCategoryId() === cat.id"
             (click)="selectCategory(cat.id)"
           >
-            {{ cat.name }} <span class="pill-count">{{ cat.skillCount }}</span>
+            {{ cat.name }} <span class="pill-count">{{ cat.skillsCount }}</span>
           </button>
         }
       </div>
@@ -490,13 +490,13 @@
           <div class="admin-cat-row">
             <div>
               <strong>{{ cat.name }}</strong>
-              <span class="radar-cat"> · {{ cat.skillCount }} compétence(s)</span>
+              <span class="radar-cat"> · {{ cat.skillsCount }} compétence(s)</span>
             </div>
             <button
               class="button button-secondary"
               type="button"
-              [disabled]="adminSaving() || cat.skillCount > 0"
-              [title]="cat.skillCount > 0 ? 'Impossible de supprimer une catégorie non vide' : 'Supprimer'"
+              [disabled]="adminSaving() || cat.skillsCount > 0"
+              [title]="cat.skillsCount > 0 ? 'Impossible de supprimer une catégorie non vide' : 'Supprimer'"
               (click)="deleteCategory(cat)"
             >
               Supprimer
