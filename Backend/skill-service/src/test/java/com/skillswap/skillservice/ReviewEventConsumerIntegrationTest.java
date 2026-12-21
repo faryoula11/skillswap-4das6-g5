@@ -95,6 +95,29 @@ class ReviewEventConsumerIntegrationTest {
     }
 
     @Test
+    @DisplayName("Consommateur RabbitMQ - Doit ignorer un review.deleted arrivé hors ordre (avant son review.created)")
+    void shouldIgnoreOutOfOrderReviewDeleted() throws Exception {
+        Skill docker = skillRepository.findByNameIgnoreCase("Docker")
+            .orElseThrow(() -> new IllegalStateException("Compétence 'Docker' introuvable"));
+        Long skillId = docker.getId();
+
+        // Avis existant (rating = 5)
+        reviewEventListener.handleReviewEvent(new ReviewEvent(
+            "evt-order-1", "review.created", 301L, 70L, "u1", "mentor-1", skillId, 5, Instant.now()
+        ));
+
+        // review.deleted pour un reviewId=999 jamais appliqué -> doit être ignoré !
+        reviewEventListener.handleReviewEvent(new ReviewEvent(
+            "evt-order-orphan-del", "review.deleted", 999L, 71L, "u2", "mentor-1", skillId, 5, Instant.now()
+        ));
+
+        mockMvc.perform(get("/api/skills/{id}", skillId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.averageRating", is(5.0)))
+            .andExpect(jsonPath("$.ratingCount", is(1)));
+    }
+
+    @Test
     @DisplayName("Consommateur RabbitMQ - Doit ignorer proprement un événement invalide (note hors bornes ou skillId inexistant)")
     void shouldSafelyIgnoreInvalidReviewEvents() {
         reviewEventListener.handleReviewEvent(new ReviewEvent(

@@ -112,6 +112,15 @@ public class Skill {
         recalculateAverageRating();
     }
 
+    public void mergeRatingsFrom(Skill other) {
+        if (other == null || other.ratingCount <= 0) {
+            return;
+        }
+        this.ratingCount += other.ratingCount;
+        this.ratingSum += other.ratingSum;
+        recalculateAverageRating();
+    }
+
     private void recalculateAverageRating() {
         if (this.ratingCount <= 0) {
             this.averageRating = 0.0;
