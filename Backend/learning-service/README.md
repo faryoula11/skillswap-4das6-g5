@@ -55,7 +55,7 @@ La Gateway est un **OAuth2 Resource Server** (`SecurityConfig`) : toute requête
 
 ### Lancer Keycloak avec le realm
 
-Le fichier [`../learning-keycloak/skillswap-realm.json`](../learning-keycloak/skillswap-realm.json) crée le realm `skillswap` : rôles `USER` et `ADMIN`, client confidentiel `gateway`, client public `skillswap-swagger` (Swagger, PKCE), et deux comptes de test (`learner` = USER, `teacher` = ADMIN). Les mots de passe et le secret du client sont dans ce fichier (valeurs de développement uniquement).
+Le fichier [`../learning-keycloak/skillswap-realm.json`](../learning-keycloak/skillswap-realm.json) crée le realm `skillswap` : rôles `USER` et `ADMIN`, client confidentiel `gateway`, clients publics `skillswap-swagger` (Swagger, PKCE) et `skillswap-frontend` (Angular, PKCE), et deux comptes de test (`learner` = USER, `teacher` = ADMIN). Les mots de passe et le secret du client sont dans ce fichier (valeurs de développement uniquement).
 
 ```bash
 # dans le dossier de Keycloak 26
@@ -218,6 +218,26 @@ curl -s localhost:8081/api/badges/me -H 'X-User-Id: apprenant1'
 curl -s -X POST localhost:8081/api/certificates -H "$H" -H 'X-User-Id: apprenant1' -d '{"attemptId":1}'
 curl -s localhost:8081/api/certificates/verify/LRN-2026-XXXXXX
 ```
+
+## Interface Angular
+
+Le frontend commun du groupe est dans [`../../Frontend`](../../Frontend) (navbar, design system et connexion Keycloak partagés). Les écrans de ce module sont dans `Frontend/src/app/features/learning/`.
+
+| Route | Accès | Contenu |
+|---|---|---|
+| `/apprentissage` | connecté | quiz publiés, passage d'un quiz, progression, tentatives, badges, certificats, téléchargement PDF et partage LinkedIn |
+| `/apprentissage`, onglet Gestion | `ADMIN` | quiz et questions, publication, archivage, badges, révocation des certificats |
+| `/certificat` et `/certificat/:code` | public | vérification d'un certificat |
+
+```bash
+# Keycloak, Config Server, Eureka, learning-service et la Gateway (8090) doivent tourner
+cd Frontend
+npm install
+npm start        # http://localhost:4200
+npm test -- --watch=false
+```
+
+Le client Keycloak `skillswap-frontend` est dans `learning-keycloak/skillswap-realm.json`. Les noms de compétences et la liste des échanges terminés viennent de skill-service et d'exchange-service ; s'ils ne répondent pas, l'interface affiche ou demande le numéro.
 
 ## Docker
 

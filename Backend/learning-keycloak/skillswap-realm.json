@@ -37,6 +37,26 @@
       "protocol": "openid-connect"
     },
     {
+      "clientId": "skillswap-frontend",
+      "name": "Frontend Angular SkillSwap",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:4200/"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/"
+      }
+    },
+    {
       "clientId": "skillswap-swagger",
       "name": "Swagger UI (learning-service)",
       "enabled": true,
