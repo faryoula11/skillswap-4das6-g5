@@ -9,6 +9,8 @@ import {
   MarketStatus,
   PageResponse,
   Skill,
+  SkillDuplicateCandidate,
+  SkillMergeResponse,
   SkillRequest,
   SkillsStats,
   SkillType,
@@ -57,6 +59,15 @@ export class SkillsService {
 
   getStats(): Observable<SkillsStats> {
     return this.http.get<SkillsStats>('/api/skills/stats');
+  }
+
+  // --- Maintenance catalogue ADMIN : Détection & Fusion de doublons ---
+  detectDuplicates(): Observable<SkillDuplicateCandidate[]> {
+    return this.http.get<SkillDuplicateCandidate[]>('/api/skills/duplicates');
+  }
+
+  mergeSkills(sourceSkillId: number, targetSkillId: number): Observable<SkillMergeResponse> {
+    return this.http.post<SkillMergeResponse>('/api/skills/merge', { sourceSkillId, targetSkillId });
   }
 
   // --- Fonctionnalité avancée : Market Radar ---

@@ -66,7 +66,12 @@
 <!-- ==================== MEILLEURS ENSEIGNANTS ==================== -->
 <section class="rec-section" aria-labelledby="rec-teachers-title">
   <div class="section-head">
-    <h2 class="section-title" id="rec-teachers-title">Meilleurs enseignants</h2>
+    <div>
+      <h2 class="section-title" id="rec-teachers-title">Meilleurs résultats d'enseignement</h2>
+      <p style="margin: 4px 0 0; color: var(--color-muted); font-size: .9rem;">
+        Classement comportemental basé sur les avis réels (RATED) et le nombre d'échanges complétés (TAUGHT) dans Neo4j.
+      </p>
+    </div>
     <div class="field skill-picker">
       <label class="field-label" for="rec-skill-select">Compétence ciblée</label>
       <select id="rec-skill-select" class="input" [value]="selectedSkillId() ?? ''" (change)="onSkillSelectChange($event)">

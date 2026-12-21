@@ -80,9 +80,31 @@ export interface SkillMarketMetric {
   readonly wantedCount: number;
   readonly expertMentorsCount: number;
   readonly tensionIndex: number;
+  readonly pedagogicalRarityScore: number;
+  readonly pedagogicalRarityLabel: string;
   readonly marketStatus: MarketStatus;
   readonly suggestedCreditMultiplier: number;
   readonly recommendation: string;
+}
+
+export interface SkillDuplicateCandidate {
+  readonly sourceSkillId: number;
+  readonly sourceSkillName: string;
+  readonly targetSkillId: number;
+  readonly targetSkillName: string;
+  readonly similarityScore: number;
+  readonly reason: string;
+}
+
+export interface SkillMergeResponse {
+  readonly sourceSkillId: number;
+  readonly sourceSkillName: string;
+  readonly targetSkillId: number;
+  readonly targetSkillName: string;
+  readonly reassignedUserSkills: number;
+  readonly mergedUserSkills: number;
+  readonly migratedEndorsements: number;
+  readonly targetSkill: Skill;
 }
 
 export interface MarketRadarResponse {

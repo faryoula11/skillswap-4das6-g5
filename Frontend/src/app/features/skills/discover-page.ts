@@ -14,6 +14,7 @@ import {
   PageResponse,
   SKILL_LEVEL_LABELS,
   Skill,
+  SkillDuplicateCandidate,
   SkillsStats,
   TopMentor,
   UserSkill,
@@ -70,6 +71,8 @@ export class DiscoverPage {
 
   // --- Espace Admin ---
   readonly stats = signal<Loadable<SkillsStats>>({ state: 'loading' });
+  readonly duplicates = signal<Loadable<SkillDuplicateCandidate[]>>({ state: 'loading' });
+  readonly mergingSourceId = signal<number | null>(null);
   readonly statsByCategory = computed(() => {
     const s = this.stats();
     if (s.state !== 'ready') return [];
@@ -99,7 +102,10 @@ export class DiscoverPage {
     this.notice.set(null);
     if (tab === 'radar') this.loadRadar();
     if (tab === 'mentors' && this.authenticated()) this.loadTopMentors();
-    if (tab === 'admin' && this.isAdmin()) this.loadStats();
+    if (tab === 'admin' && this.isAdmin()) {
+      this.loadStats();
+      this.loadDuplicates();
+    }
   }
 
   login(): void {
@@ -262,6 +268,43 @@ export class DiscoverPage {
       .subscribe({
         next: value => this.stats.set({ state: 'ready', value }),
         error: err => this.stats.set({ state: 'error', message: extractApiError(err) }),
+      });
+  }
+
+  loadDuplicates(): void {
+    this.duplicates.set({ state: 'loading' });
+    this.api
+      .detectDuplicates()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: list => this.duplicates.set({ state: 'ready', value: list }),
+        error: err => this.duplicates.set({ state: 'error', message: extractApiError(err) }),
+      });
+  }
+
+  mergeDuplicate(candidate: SkillDuplicateCandidate): void {
+    if (this.mergingSourceId() !== null) return;
+    this.mergingSourceId.set(candidate.sourceSkillId);
+    this.notice.set(null);
+
+    this.api
+      .mergeSkills(candidate.sourceSkillId, candidate.targetSkillId)
+      .pipe(
+        finalize(() => this.mergingSourceId.set(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: result => {
+          this.notice.set({
+            success: true,
+            message: `Fusion réussie : « ${result.sourceSkillName} » → « ${result.targetSkillName} » (${result.reassignedUserSkills} réaffectation(s), ${result.mergedUserSkills} fusion(s)).`,
+          });
+          this.loadDuplicates();
+          this.loadCatalog();
+          this.loadCategories();
+          this.loadStats();
+        },
+        error: err => this.notice.set({ success: false, message: extractApiError(err) }),
       });
   }
 

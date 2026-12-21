@@ -21,7 +21,7 @@
     Radar Marché
   </button>
   <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'mentors'" (click)="selectTab('mentors')">
-    Top Mentors
+    Reconnus par la communauté
   </button>
   @if (isAdmin()) {
     <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'admin'" (click)="selectTab('admin')">
@@ -275,7 +275,10 @@
               }
             </div>
             <h3>{{ item.skillName }}</h3>
-            <p class="radar-cat">{{ item.categoryName }} · Indice tension : <strong>{{ item.tensionIndex }}</strong></p>
+            <p class="radar-cat">
+              {{ item.categoryName }} · Tension : <strong>{{ item.tensionIndex }}</strong> ·
+              Rareté pédagogique : <strong>{{ item.pedagogicalRarityScore }}/100</strong> ({{ item.pedagogicalRarityLabel }})
+            </p>
 
             <div class="ratio-bar" aria-hidden="true">
               <div class="ratio-demand" [style.width.%]="demandBarWidth(item.offeredCount, item.wantedCount)"></div>
@@ -304,6 +307,9 @@
     </div>
   } @else {
     <div class="card mentor-toolbar">
+      <p class="radar-cat" style="margin-bottom: 10px;">
+        Classement social basé sur les parrainages (endorsements) entre pairs et le niveau déclaré.
+      </p>
       <div class="field">
         <label class="field-label" for="mentor-skill-select">Filtrer par compétence</label>
         <select id="mentor-skill-select" class="input" (change)="onMentorSkillChange($event)">
@@ -434,6 +440,46 @@
       <button class="button button-primary" type="submit" [disabled]="adminSaving() || !newSkillName().trim()">Ajouter au catalogue</button>
     </form>
   </div>
+
+  @let dupState = duplicates();
+  <section class="card admin-list" style="margin-bottom: 24px;">
+    <div class="drawer-header">
+      <div>
+        <h2 class="section-title">Détection &amp; Fusion de doublons</h2>
+        <p class="radar-cat">Repère automatiquement les compétences similaires (ex. « SpringBoot » vs « Spring Boot ») et réaffecte les profils sans perte.</p>
+      </div>
+      <button class="button button-secondary" type="button" (click)="loadDuplicates()">Analyser</button>
+    </div>
+    @switch (dupState.state) {
+      @case ('loading') { <p role="status">Analyse lexicale du catalogue…</p> }
+      @case ('error') { <p class="field-error">{{ dupState.message }}</p> }
+      @case ('ready') {
+        @if (dupState.value.length === 0) {
+          <p class="radar-cat">Aucun doublon détecté : le catalogue est propre.</p>
+        } @else {
+          <div class="admin-cat-rows">
+            @for (dup of dupState.value; track dup.sourceSkillId + '-' + dup.targetSkillId) {
+              <div class="admin-cat-row">
+                <div>
+                  <strong>« {{ dup.sourceSkillName }} » → « {{ dup.targetSkillName }} »</strong>
+                  <span class="badge badge-warning" style="margin-left: 8px;">{{ dup.similarityScore }}%</span>
+                  <p class="radar-cat">{{ dup.reason }}</p>
+                </div>
+                <button
+                  class="button button-primary"
+                  type="button"
+                  [disabled]="mergingSourceId() === dup.sourceSkillId"
+                  (click)="mergeDuplicate(dup)"
+                >
+                  {{ mergingSourceId() === dup.sourceSkillId ? 'Fusion…' : 'Fusionner' }}
+                </button>
+              </div>
+            }
+          </div>
+        }
+      }
+    }
+  </section>
 
   @let adminCats = categories();
   @if (adminCats.state === 'ready') {

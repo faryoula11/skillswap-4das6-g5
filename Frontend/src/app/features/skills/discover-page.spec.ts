@@ -75,6 +75,8 @@ describe('DiscoverPage (/decouvrir)', () => {
           wantedCount: 3,
           expertMentorsCount: 0,
           tensionIndex: 6,
+          pedagogicalRarityScore: 100,
+          pedagogicalRarityLabel: 'Très rare',
           marketStatus: 'PENURIE_CRITIQUE',
           suggestedCreditMultiplier: 1.5,
           recommendation: 'Pénurie critique : bonus 1.5x suggéré.',
