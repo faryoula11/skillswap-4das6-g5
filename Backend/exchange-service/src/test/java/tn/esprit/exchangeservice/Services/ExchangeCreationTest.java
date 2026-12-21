@@ -28,7 +28,7 @@ import tn.esprit.exchangeservice.Repositories.ExchangeRepository;
 import tn.esprit.exchangeservice.Repositories.TrainingSessionRepository;
 import tn.esprit.exchangeservice.client.CreditClient;
 import tn.esprit.exchangeservice.client.SkillClient;
-import tn.esprit.exchangeservice.messaging.ExchangeEventPublisher;
+import tn.esprit.exchangeservice.messaging.outbox.ExchangeOutbox;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -62,7 +62,7 @@ class ExchangeCreationTest {
             .target(SkillClient.class, "http://skill-service");
     private final ExchangeService service = new ExchangeService(
             repository, mock(TrainingSessionRepository.class), skillClient,
-            mock(ExchangeEventPublisher.class), mock(CreditClient.class), new BigDecimal("1.00"));
+            mock(ExchangeOutbox.class), mock(CreditClient.class), new BigDecimal("1.00"));
 
     private Request sent;
 

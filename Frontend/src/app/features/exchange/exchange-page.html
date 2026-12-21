@@ -35,7 +35,7 @@
 </div>
 
 @if (view() === 'history') {
-  <app-exchange-history id="panel-history" role="tabpanel" aria-labelledby="tab-history" [skills]="skills()" [version]="detailsVersion()"
+  <app-exchange-history id="panel-history" role="tabpanel" aria-labelledby="tab-history" [skills]="skills()" [partners]="partners()" [version]="detailsVersion()"
     (loaded)="loadSkills($event)" (changed)="refresh()" />
 } @else {
   <div class="columns" id="panel-requests" role="tabpanel" aria-labelledby="tab-requests">
@@ -79,10 +79,10 @@
           @for (row of visibleRows(); track row.exchange.id) {
             @let exchange = row.exchange;
             @let open = openId() === exchange.id;
-            <app-exchange-card [exchange]="exchange" [direction]="row.direction" [skillName]="skillName(exchange.skillId)"
+            <app-exchange-card [exchange]="exchange" [direction]="row.direction" [partner]="row.partner" [skillName]="skillName(exchange.skillId)"
               [open]="open" (toggled)="toggleDetails(exchange.id)">
               @if (open) {
-                <app-exchange-details [exchangeId]="exchange.id" [skill]="skills().get(exchange.skillId)" [version]="detailsVersion()"
+                <app-exchange-details [exchangeId]="exchange.id" [partner]="row.partner" [skill]="skills().get(exchange.skillId)" [version]="detailsVersion()"
                   (changed)="refresh()" />
               }
               @if (row.actions.length) {
@@ -114,6 +114,7 @@
         <app-exchange-week [date]="row.session.scheduledAt" />
         <div class="next-info">
           <strong class="next-skill">{{ skillName(row.exchange.skillId) }}</strong>
+          <app-exchange-partner [partner]="row.partner" />
           <p class="next-date">{{ formatDateTime(row.session.scheduledAt) }}</p>
           <p>
             {{ formatDuration(row.session.durationMinutes) }}
@@ -122,9 +123,15 @@
               @case ('sent') { · Tu apprends }
             }
           </p>
-          @if (row.session.meetingLink; as link) {
-            <a class="button button-secondary" [href]="link" target="_blank" rel="noopener noreferrer">Ouvrir la visioconférence</a>
-          }
+          <app-exchange-countdown [session]="row.session" />
+          <div class="next-actions">
+            @if (row.session.meetingLink; as link) {
+              <a class="button button-secondary" [href]="link" target="_blank" rel="noopener noreferrer">Ouvrir la visioconférence</a>
+            }
+            <button class="button agenda" type="button" (click)="addToAgenda(row.session, row.exchange.skillId)">
+              <app-exchange-icon name="calendar" /> Ajouter à mon agenda
+            </button>
+          </div>
         </div>
       } @else if (next.state === 'loading') {
         <p role="status">Recherche de ta prochaine séance…</p>

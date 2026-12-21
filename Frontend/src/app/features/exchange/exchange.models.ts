@@ -14,6 +14,20 @@ export interface Exchange {
   readonly receiverKeycloakId: string | null;
 }
 
+/** PartnerResponse : nom d'un partenaire, retenu par exchange-service depuis le JWT de ce membre. */
+export interface PartnerName {
+  readonly keycloakId: string;
+  readonly firstName: string | null;
+  readonly lastName: string | null;
+}
+
+/** Autre participant d'un échange. `role` est son rôle dans l'échange, sans lien avec les rôles Keycloak. */
+export interface Partner {
+  readonly role: 'Formateur' | 'Apprenant' | 'Partenaire';
+  readonly name: string | null;
+  readonly initials: string;
+}
+
 /** ExchangeStatisticsResponse */
 export interface ExchangeStatistics {
   readonly totalExchanges: number;
@@ -146,6 +160,17 @@ export function directionOf(exchange: Exchange, userId: string | undefined): Dir
   return null;
 }
 
+export function partnerOf(exchange: Exchange, direction: Direction | null, names: ReadonlyMap<string, PartnerName>): Partner {
+  if (!direction) return { role: 'Partenaire', name: null, initials: '' };
+  const found = names.get((direction === 'sent' ? exchange.receiverKeycloakId : exchange.requesterKeycloakId) ?? '');
+  const parts = [found?.firstName, found?.lastName].map(part => part?.trim() ?? '').filter(Boolean);
+  return {
+    role: direction === 'sent' ? 'Formateur' : 'Apprenant',
+    name: parts.join(' ') || null,
+    initials: parts.map(part => [...part][0]).join('').toLocaleUpperCase('fr'),
+  };
+}
+
 export function hasConfirmed(session: TrainingSession, direction: Direction): boolean {
   return direction === 'sent' ? session.requesterConfirmed : session.receiverConfirmed;
 }
@@ -155,7 +180,7 @@ export function nextSessionAction(session: TrainingSession, direction: Direction
   if (!direction) return null;
   switch (session.status) {
     case 'SCHEDULED':
-      return session.meetingLink && new Date(session.scheduledAt) <= now ? 'start' : null;
+      return session.meetingLink && sessionStart(session) <= now.getTime() ? 'start' : null;
     case 'IN_PROGRESS':
       return 'finish';
     case 'AWAITING_CONFIRMATION':
@@ -167,42 +192,107 @@ export function nextSessionAction(session: TrainingSession, direction: Direction
 
 /** Séance programmée à venir la plus proche, ou `null`. */
 export function nextSession(sessions: readonly TrainingSession[], now = new Date()): TrainingSession | null {
-  return sessions
-    .filter(session => session.status === 'SCHEDULED' && new Date(session.scheduledAt) > now)
-    .reduce<TrainingSession | null>(
-      (next, session) => (!next || new Date(session.scheduledAt) < new Date(next.scheduledAt) ? session : next),
-      null,
-    );
+  const time = now.getTime();
+  const earliest = (list: readonly TrainingSession[]) => list.reduce<TrainingSession | null>(
+    (next, session) => (!next || sessionStart(session) < sessionStart(next) ? session : next), null);
+  // Annulées, terminées, en attente de confirmation ou créneau dépassé (même IN_PROGRESS) : exclues.
+  const open = sessions.filter(session =>
+    (session.status === 'SCHEDULED' || session.status === 'IN_PROGRESS') && sessionEnd(session) > time);
+  return earliest(open.filter(session => sessionStart(session) <= time)) ?? earliest(open);
 }
 
-const DATE = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' });
-const DATE_TIME = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeStyle: 'short' });
+/** Champs d'une date LocalDateTime (« 2027-01-06T14:30:00 »), lus comme UTC pour calculer sans changer de fuseau. */
+export function wallClock(value: string): Date {
+  const [year, month, day, hours = 0, minutes = 0, seconds = 0] = value.split(/\D/).map(Number);
+  return new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds));
+}
 
-const MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'short' });
-const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long' });
+/** Fuseau des LocalDateTime du backend. */
+export const BACKEND_TIME_ZONE = 'Africa/Tunis';
+const ZONE_PARTS = new Intl.DateTimeFormat('en-US', {
+  timeZone: BACKEND_TIME_ZONE, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+function zoneOffset(instant: number): number {
+  const part = Object.fromEntries(ZONE_PARTS.formatToParts(instant).map(({ type, value }) => [type, Number(value)]));
+  return Date.UTC(part['year'], part['month'] - 1, part['day'], part['hour'], part['minute'], part['second'])
+    - Math.floor(instant / 1000) * 1000;
+}
+/** Instant réel d'une heure du backend, quel que soit le fuseau du navigateur. */
+export function backendInstant(value: string): number {
+  const wall = wallClock(value).getTime();
+  return wall - zoneOffset(wall - zoneOffset(wall));
+}
+/** Date du jour à l'heure du backend, au format yyyy-MM-dd. */
+export function backendToday(now = new Date()): string {
+  return new Date(now.getTime() + zoneOffset(now.getTime())).toISOString().slice(0, 10);
+}
+export const sessionStart = (session: TrainingSession) => backendInstant(session.scheduledAt);
+export const sessionEnd = (session: TrainingSession) => sessionStart(session) + session.durationMinutes * 60_000;
+
+export type Countdown =
+  | { readonly phase: 'before'; readonly units: readonly { value: string; label: string }[]; readonly spoken: string }
+  | { readonly phase: 'now' }
+  | { readonly phase: 'none' };
+
+const UNITS = [
+  { seconds: 86_400, label: 'j', word: 'jour' },
+  { seconds: 3_600, label: 'h', word: 'heure' },
+  { seconds: 60, label: 'min', word: 'minute' },
+  { seconds: 1, label: 's', word: 'seconde' },
+];
+
+/** Temps restant ; à zéro, « C'est l'heure » tant que la séance est programmée ou en cours et pas finie. */
+export function countdown(session: TrainingSession, now: number): Countdown {
+  const start = sessionStart(session);
+  const open = session.status === 'SCHEDULED' || session.status === 'IN_PROGRESS';
+  if (!open || Number.isNaN(start) || now >= sessionEnd(session)) return { phase: 'none' };
+  let left = Math.ceil((start - now) / 1000);
+  if (left <= 0) return { phase: 'now' };
+
+  // Seules les unités utiles s'affichent : pas de « 0 j » à quelques heures de la séance.
+  const first = UNITS.findIndex(unit => left >= unit.seconds);
+  const values = UNITS.slice(first).map(unit => {
+    const value = Math.floor(left / unit.seconds);
+    left -= value * unit.seconds;
+    return { unit, value };
+  });
+  return {
+    phase: 'before',
+    units: values.map(({ unit, value }, index) => ({ value: index ? String(value).padStart(2, '0') : String(value), label: unit.label })),
+    spoken: values.filter(({ value }) => value).map(({ unit, value }) => `${value} ${unit.word}${value > 1 ? 's' : ''}`).join(' '),
+  };
+}
+
+// Les dates « murales » de wallClock se lisent en UTC : l'heure affichée est celle du backend.
+const DATE = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' });
+const DATE_TIME = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'UTC' });
+
+const MONTH = new Intl.DateTimeFormat('fr-FR', { month: 'short', timeZone: 'UTC' });
+const WEEKDAY = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: 'UTC' });
 
 /** Éléments de la vignette calendrier. */
 export function calendarParts(value: string): { month: string; day: number; weekday: string } {
-  const date = new Date(value);
-  return { month: MONTH.format(date), day: date.getDate(), weekday: WEEKDAY.format(date) };
+  const date = wallClock(value);
+  return { month: MONTH.format(date), day: date.getUTCDate(), weekday: WEEKDAY.format(date) };
 }
 
-const MONTH_YEAR = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
-const WEEKDAY_INITIAL = new Intl.DateTimeFormat('fr-FR', { weekday: 'narrow' });
+const MONTH_YEAR = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const WEEKDAY_INITIAL = new Intl.DateTimeFormat('fr-FR', { weekday: 'narrow', timeZone: 'UTC' });
 
-/** Semaine (du lundi au dimanche) contenant la date, en heure locale. */
+/** Semaine (du lundi au dimanche) contenant la date, à l'heure du backend. */
 export function weekOf(value: string): { month: string; days: { weekday: string; day: number; selected: boolean }[] } {
-  const date = new Date(value);
-  const monday = date.getDate() - ((date.getDay() + 6) % 7);
+  const date = wallClock(value);
+  const monday = date.getUTCDate() - ((date.getUTCDay() + 6) % 7);
   const days = Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(date.getFullYear(), date.getMonth(), monday + index);
-    return { weekday: WEEKDAY_INITIAL.format(day), day: day.getDate(), selected: day.getDay() === date.getDay() };
+    const day = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), monday + index));
+    return { weekday: WEEKDAY_INITIAL.format(day), day: day.getUTCDate(), selected: day.getUTCDay() === date.getUTCDay() };
   });
   return { month: MONTH_YEAR.format(date), days };
 }
 
-export const formatDate = (value: string) => DATE.format(new Date(value));
-export const formatDateTime = (value: string) => DATE_TIME.format(new Date(value));
+export const formatDate = (value: string) => DATE.format(wallClock(value));
+export const formatDateTime = (value: string) => DATE_TIME.format(wallClock(value));
 
 export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60);

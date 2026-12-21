@@ -1,9 +1,10 @@
 import { Component, DestroyRef, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, finalize, forkJoin, fromEvent, interval, merge } from 'rxjs';
+import { ExchangePartner } from './exchange-partner';
 import { ExchangeSessions } from './exchange-sessions';
 import { ExchangeState } from './exchange-state';
-import { EXCHANGE_STATUS, Exchange, Loadable, Skill, TrainingSession, formatDate } from './exchange.models';
+import { EXCHANGE_STATUS, Exchange, Loadable, Partner, Skill, TrainingSession, formatDate } from './exchange.models';
 import { ExchangeService, errorMessage } from './exchange.service';
 
 /** Intervalle de relecture, pour voir les actions de l'autre participant. */
@@ -17,7 +18,7 @@ interface Details {
 /** Détails d'un échange, chargés à l'ouverture puis à chaque changement de `version`. */
 @Component({
   selector: 'app-exchange-details',
-  imports: [ExchangeSessions, ExchangeState],
+  imports: [ExchangePartner, ExchangeSessions, ExchangeState],
   template: `
     @let current = details();
     @switch (current.state) {
@@ -29,6 +30,7 @@ interface Details {
       }
       @case ('ready') {
         <dl>
+          <div><dt>{{ partner().role }}</dt><dd><app-exchange-partner [partner]="partner()" fallback="Nom indisponible" /></dd></div>
           <div><dt>Statut</dt><dd>{{ statuses[current.value.exchange.status].label }}</dd></div>
           @if (skill()?.categoryName; as category) { <div><dt>Catégorie</dt><dd>{{ category }}</dd></div> }
           @if (current.value.exchange.createdAt; as date) { <div><dt>Demande créée le</dt><dd>{{ formatDate(date) }}</dd></div> }
@@ -56,6 +58,7 @@ export class ExchangeDetails {
   private request?: Subscription;
 
   readonly exchangeId = input.required<number>();
+  readonly partner = input.required<Partner>();
   readonly skill = input<Skill>();
   readonly version = input(0);
   /** L'échange ou sa séance a changé : la page doit s'actualiser. */

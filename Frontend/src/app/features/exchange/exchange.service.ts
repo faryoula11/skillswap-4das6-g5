@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Exchange, ExchangeAction, ExchangeStatistics, HistoryQuery, PageResponse, SessionAction, SessionSlot, Skill, SkillOffer, SpringPage, TrainingSession } from './exchange.models';
+import { Exchange, ExchangeAction, ExchangeStatistics, HistoryQuery, PageResponse, PartnerName, SessionAction, SessionSlot, Skill, SkillOffer, SpringPage, TrainingSession } from './exchange.models';
 
 /** Nombre d'offres par page. */
 const OFFERS_PAGE_SIZE = 10;
@@ -14,6 +14,10 @@ export class ExchangeService {
 
   getMine(): Observable<Exchange[]> {
     return this.http.get<Exchange[]>('/api/exchanges/my');
+  }
+  /** Noms connus des partenaires de l'utilisateur, en un seul appel. */
+  getPartners(): Observable<PartnerName[]> {
+    return this.http.get<PartnerName[]>('/api/exchanges/partners');
   }
   getMyStatistics(): Observable<ExchangeStatistics> {
     return this.http.get<ExchangeStatistics>('/api/exchanges/statistics/my');

@@ -63,6 +63,7 @@ describe('Actions de la page Mes échanges', () => {
       totalExchanges: 1, pending: +(current.status === 'PENDING'), accepted: +(current.status === 'ACCEPTED'),
       rejected: 0, cancelled: 0, completed: 0, completionRate: 0,
     });
+    http.expectOne('/api/exchanges/partners').flush([]);
     http.expectOne('/api/exchanges/my').flush([current]);
     if (current.status === 'ACCEPTED') http.expectOne('/api/training-sessions/exchange/1').flush(sessions);
     fixture.detectChanges();

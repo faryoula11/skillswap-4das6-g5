@@ -179,6 +179,7 @@ describe('Nouvelle demande depuis Mes échanges', () => {
     const load = (exchanges: Exchange[]) => {
       http.expectOne('/api/exchanges/statistics/my').flush({ totalExchanges: exchanges.length, pending: exchanges.length,
         accepted: 0, rejected: 0, cancelled: 0, completed: 0, completionRate: 0 });
+      http.expectOne('/api/exchanges/partners').flush([]);
       http.expectOne('/api/exchanges/my').flush(exchanges);
       fixture.detectChanges();
     };

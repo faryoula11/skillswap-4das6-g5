@@ -26,7 +26,7 @@ import tn.esprit.exchangeservice.Repositories.TrainingSessionRepository;
 import tn.esprit.exchangeservice.client.CreditClient;
 import tn.esprit.exchangeservice.client.SkillClient;
 import tn.esprit.exchangeservice.messaging.ExchangeCompletedEvent;
-import tn.esprit.exchangeservice.messaging.ExchangeEventPublisher;
+import tn.esprit.exchangeservice.messaging.outbox.ExchangeOutbox;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -46,9 +46,9 @@ class ExchangeCompletionTest {
 
     private final ExchangeRepository repository = mock(ExchangeRepository.class);
     private final TrainingSessionRepository sessions = mock(TrainingSessionRepository.class);
-    private final ExchangeEventPublisher publisher = mock(ExchangeEventPublisher.class);
+    private final ExchangeOutbox outbox = mock(ExchangeOutbox.class);
     private final ExchangeService service = new ExchangeService(
-            repository, sessions, mock(SkillClient.class), publisher,
+            repository, sessions, mock(SkillClient.class), outbox,
             mock(CreditClient.class), new BigDecimal("1.00"));
     private final TrainingSessionService sessionService =
             new TrainingSessionService(sessions, repository, service);
@@ -115,7 +115,10 @@ class ExchangeCompletionTest {
     void bothConfirmationsCompleteOnceEvenIfRepeated() {
         confirmBoth();
         assertEquals(ExchangeStatus.COMPLETED, exchange.getStatus());
-        verifyNoInteractions(publisher);
+        // Enregistré dans la transaction de la confirmation, avec le contrat attendu par les consommateurs
+        verify(outbox).exchangeCompleted(argThat(event -> event.eventId().equals("exchange-completed-7")
+                && event.exchangeId() == 7L && event.learnerId().equals("learner")
+                && event.teacherId().equals("teacher") && event.skillId() == 3L && event.skillName() == null));
         LocalDateTime completedAt = exchange.getCompletedAt();
 
         // Nouvelles tentatives : /complete est sans effet, la confirmation est refusée
@@ -125,8 +128,8 @@ class ExchangeCompletionTest {
                 () -> sessionService.confirmSessionSecure(9L, "teacher"));
 
         commit();
-        verify(publisher, times(1)).publishCompleted(any(ExchangeCompletedEvent.class));
-        verifyNoMoreInteractions(publisher);
+        verify(outbox, times(1)).exchangeCompleted(any(ExchangeCompletedEvent.class));
+        verifyNoMoreInteractions(outbox);
         assertEquals(completedAt, exchange.getCompletedAt());
     }
 
@@ -159,7 +162,8 @@ class ExchangeCompletionTest {
         confirmBoth();
         service.completeExchange(7L, 1L);
         commit();
-        verify(publisher, never()).publishCompleted(anyLong());
+        // Déjà terminé par la double confirmation : aucun second événement
+        verify(outbox, times(1)).exchangeCompleted(any(ExchangeCompletedEvent.class));
     }
 
     @Test
@@ -191,7 +195,7 @@ class ExchangeCompletionTest {
 
     private void assertNothingPublished() {
         commit();
-        verifyNoInteractions(publisher);
+        verifyNoInteractions(outbox);
     }
 
     private void confirmBoth() {

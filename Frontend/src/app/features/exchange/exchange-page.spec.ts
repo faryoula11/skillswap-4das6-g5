@@ -19,9 +19,9 @@ const statistics = { totalExchanges: 3, pending: 1, accepted: 1, rejected: 0, ca
 
 describe('nextSession', () => {
   it('choisit la séance programmée à venir la plus proche', () => {
-    const now = new Date('2026-05-01T12:00:00');
+    const now = new Date('2026-05-01T12:00:00+01:00');
     const sessions = [
-      session(1, '2026-05-01T11:00:00'),
+      session(1, '2026-05-01T10:00:00'),
       session(2, '2026-05-02T09:00:00', 'CANCELLED'),
       session(3, '2026-05-09T09:00:00'),
       session(4, '2026-05-04T09:00:00'),
@@ -61,6 +61,7 @@ describe('ExchangePage', () => {
 
   const loadThree = () => {
     http.expectOne('/api/exchanges/statistics/my').flush(statistics);
+    http.expectOne('/api/exchanges/partners').flush([]);
     http.expectOne('/api/exchanges/my').flush([exchange(1, 'PENDING', true), exchange(2, 'ACCEPTED', false), exchange(3, 'COMPLETED', true)]);
     http.expectOne('/api/skills/7').flush({ id: 7, name: 'Photographie', description: null, categoryName: 'Arts' });
   };
@@ -115,6 +116,7 @@ describe('ExchangePage', () => {
   });
 
   it('gère la liste vide', () => {
+    http.expectOne('/api/exchanges/partners').flush([]);
     http.expectOne('/api/exchanges/my').flush([]);
     fixture.detectChanges();
     expect(text('.list')).toContain("Tu n'as pas encore d'échange");
@@ -122,6 +124,7 @@ describe('ExchangePage', () => {
 
   it("gère l'erreur puis recharge", () => {
     http.expectOne('/api/exchanges/statistics/my').flush('', { status: 503, statusText: 'KO' });
+    http.expectOne('/api/exchanges/partners').flush([]);
     http.expectOne('/api/exchanges/my').flush('', { status: 503, statusText: 'KO' });
     fixture.detectChanges();
     expect(text('.list')).toContain('indisponible');

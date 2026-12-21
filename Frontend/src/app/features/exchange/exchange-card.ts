@@ -1,17 +1,19 @@
 import { Component, input, output } from '@angular/core';
 import { ExchangeIcon } from './exchange-icon';
-import { Direction, EXCHANGE_STATUS, Exchange, formatDate } from './exchange.models';
+import { ExchangePartner } from './exchange-partner';
+import { Direction, EXCHANGE_STATUS, Exchange, Partner, formatDate } from './exchange.models';
 
 /** Carte d'un échange, commune à Mes demandes et à l'Historique. Détails et actions sont projetés dessous. */
 @Component({
   selector: 'app-exchange-card',
-  imports: [ExchangeIcon],
+  imports: [ExchangeIcon, ExchangePartner],
   template: `
     <article class="card exchange" [class.open]="open()">
       <div class="summary">
         <app-exchange-icon class="icon" [name]="direction() ?? 'exchange'" />
         <div class="title">
           <h3>{{ skillName() }}</h3>
+          <app-exchange-partner [partner]="partner()" />
           <p>
             @switch (direction()) {
               @case ('received') { Demande reçue · Tu enseignes }
@@ -36,6 +38,7 @@ import { Direction, EXCHANGE_STATUS, Exchange, formatDate } from './exchange.mod
     .title { flex: 1; min-width: 0; }
     h3 { margin: 0; font-size: 1.3rem; line-height: 1.25; letter-spacing: -.04em; overflow-wrap: anywhere; }
     p { margin: var(--space-1) 0 0; color: var(--color-muted); font-size: .91rem; line-height: 1.5; }
+    app-exchange-partner { margin-top: var(--space-2); font-size: .95rem; }
     .date { white-space: nowrap; }
     @media (max-width: 640px) {
       .exchange { padding: var(--space-4); }
@@ -49,6 +52,7 @@ import { Direction, EXCHANGE_STATUS, Exchange, formatDate } from './exchange.mod
 export class ExchangeCard {
   readonly exchange = input.required<Exchange>();
   readonly direction = input.required<Direction | null>();
+  readonly partner = input.required<Partner>();
   readonly skillName = input.required<string>();
   readonly open = input(false);
   readonly toggled = output<void>();

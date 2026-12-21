@@ -46,10 +46,10 @@
         </p>
         @for (row of rows(); track row.exchange.id) {
           @let exchange = row.exchange;
-          <app-exchange-card [exchange]="exchange" [direction]="row.direction" [skillName]="skillName(exchange.skillId)"
+          <app-exchange-card [exchange]="exchange" [direction]="row.direction" [partner]="row.partner" [skillName]="skillName(exchange.skillId)"
             [open]="openId() === exchange.id" (toggled)="toggleDetails(exchange.id)">
             @if (openId() === exchange.id) {
-              <app-exchange-details [exchangeId]="exchange.id" [skill]="skills().get(exchange.skillId)" [version]="version()"
+              <app-exchange-details [exchangeId]="exchange.id" [partner]="row.partner" [skill]="skills().get(exchange.skillId)" [version]="version()"
                 (changed)="changed.emit()" />
             }
           </app-exchange-card>

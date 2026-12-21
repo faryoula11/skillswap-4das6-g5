@@ -166,6 +166,7 @@ describe('Onglets de Mes échanges', () => {
     http.expectOne('/api/exchanges/statistics/my').flush({
       totalExchanges: 1, pending: 0, accepted: 0, rejected: 0, cancelled: 0, completed: 1, completionRate: 100,
     });
+    http.expectOne('/api/exchanges/partners').flush([]);
     http.expectOne('/api/exchanges/my').flush([exchange(1)]);
     http.expectOne('/api/skills/7').flush(skill);
     fixture.detectChanges();

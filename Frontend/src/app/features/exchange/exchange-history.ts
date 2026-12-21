@@ -6,7 +6,7 @@ import { ExchangeCard } from './exchange-card';
 import { ExchangeDetails } from './exchange-details';
 import { ExchangeState } from './exchange-state';
 import {
-  EXCHANGE_STATUS, Exchange, ExchangeStatus, HistoryFilters, HistoryQuery, Loadable, Skill, SpringPage, directionOf, skillLabel,
+  EXCHANGE_STATUS, Exchange, ExchangeStatus, HistoryFilters, HistoryQuery, Loadable, PartnerName, Skill, SpringPage, directionOf, partnerOf, skillLabel,
 } from './exchange.models';
 import { ExchangeService, errorMessage } from './exchange.service';
 
@@ -28,6 +28,7 @@ export class ExchangeHistory {
   private focusSummary = false;
 
   readonly skills = input.required<ReadonlyMap<number, Skill>>();
+  readonly partners = input<ReadonlyMap<string, PartnerName>>(new Map());
   /** Change quand les échanges ont été modifiés : la page affichée est relue. */
   readonly version = input(0);
   /** Échanges reçus, dont la page parente doit connaître les compétences. */
@@ -51,7 +52,11 @@ export class ExchangeHistory {
   readonly rows = computed(() => {
     const result = this.result();
     const userId = this.auth.user()?.id;
-    return result.state !== 'ready' ? [] : result.value.content.map(exchange => ({ exchange, direction: directionOf(exchange, userId) }));
+    if (result.state !== 'ready') return [];
+    return result.value.content.map(exchange => {
+      const direction = directionOf(exchange, userId);
+      return { exchange, direction, partner: partnerOf(exchange, direction, this.partners()) };
+    });
   });
   readonly openId = signal<number | null>(null);
 

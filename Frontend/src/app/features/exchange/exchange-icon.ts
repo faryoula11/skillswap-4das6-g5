@@ -10,6 +10,7 @@ const PATHS = {
   received: 'M18 6 6 18M6 9v9h9',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4.5 4.5',
   sent: 'M6 18 18 6M9 6h9v9',
+  user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 20a7.5 7.5 0 0 1 15 0',
 };
 export type IconName = keyof typeof PATHS;
 

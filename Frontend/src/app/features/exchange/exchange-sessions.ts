@@ -5,7 +5,7 @@ import { Observable, finalize, interval } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import {
   Exchange, SESSION_STATUS, SessionAction, TrainingSession,
-  calendarParts, directionOf, formatDateTime, formatDuration, hasConfirmed, nextSessionAction,
+  backendInstant, backendToday, calendarParts, directionOf, formatDateTime, formatDuration, hasConfirmed, nextSessionAction,
 } from './exchange.models';
 import { ExchangeService, sessionFailure } from './exchange.service';
 
@@ -39,17 +39,14 @@ export function toLocalDateTime(date: string, time: string): string {
   return `${date}T${time.slice(0, 5)}:00`;
 }
 
-/** Date du jour au format d'un champ `date`, dans le fuseau de l'utilisateur. */
-export function localToday(now = new Date()): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
+/** Date du jour au format d'un champ `date`, à l'heure du backend. */
+export const localToday = backendToday;
 
 function futureDate(group: AbstractControl): ValidationErrors | null {
   const { date, time } = group.value as { date: string; time: string };
   if (!date || !time) return null;
-  // Sans suffixe de fuseau, la date est lue en heure locale.
-  return new Date(toLocalDateTime(date, time)) > new Date() ? null : { past: true };
+  // Le créneau saisi est une heure du backend (Africa/Tunis).
+  return backendInstant(toLocalDateTime(date, time)) > Date.now() ? null : { past: true };
 }
 
 /** Séance d'un échange : programmation, visioconférence, déroulement et double confirmation. */

@@ -289,6 +289,7 @@ describe('Programmation depuis la page Mes échanges', () => {
     };
     const sessionsUrl = '/api/training-sessions/exchange/1';
     fixture.detectChanges();
+    http.expectOne('/api/exchanges/partners').flush([]);
     http.expectOne('/api/exchanges/my').flush([exchange('ACCEPTED')]);
     http.expectOne(sessionsUrl).flush([]);
     fixture.detectChanges();
@@ -309,6 +310,7 @@ describe('Programmation depuis la page Mes échanges', () => {
     fixture.detectChanges();
     expect(page.querySelector('app-exchange-sessions')!.textContent).not.toContain('Programmer une séance');
 
+    http.expectOne('/api/exchanges/partners').flush([]);
     http.expectOne('/api/exchanges/my').flush([exchange('ACCEPTED')]);
     http.match(sessionsUrl).forEach(call => call.flush([session()]));
     http.expectOne('/api/exchanges/1').flush(exchange('ACCEPTED'));
@@ -334,6 +336,7 @@ describe('Cycle de vie depuis la page Mes échanges', () => {
   const refresh = (status: ExchangeStatus, current: TrainingSession) => {
     fixture.detectChanges();
     statistics(+(status === 'COMPLETED'));
+    http.expectOne('/api/exchanges/partners').flush([]);
     http.expectOne('/api/exchanges/my').flush([exchange(status)]);
     http.expectOne('/api/exchanges/1').flush(exchange(status));
     http.match(sessionsUrl).forEach(call => call.flush([current]));
@@ -353,6 +356,7 @@ describe('Cycle de vie depuis la page Mes échanges', () => {
     page = fixture.nativeElement;
     fixture.detectChanges();
     statistics(0);
+    http.expectOne('/api/exchanges/partners').flush([]);
     http.expectOne('/api/exchanges/my').flush([exchange('ACCEPTED')]);
     http.expectOne(sessionsUrl).flush([awaiting]);
     http.expectOne('/api/skills/7').flush({ id: 7, name: 'Photographie', description: null, categoryName: null });

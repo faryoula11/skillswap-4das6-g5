@@ -42,12 +42,12 @@ import static org.mockito.Mockito.when;
  */
 @EnabledIfEnvironmentVariable(named = "EXCHANGE_TEST_DB_URL", matches = ".+")
 @SpringBootTest(classes = ExchangeServiceApplication.class, properties = "eureka.client.enabled=false")
-class ExchangeConcurrencyTest {
+public class ExchangeConcurrencyTest {
 
     private static final int REQUESTS = 8;
 
     @DynamicPropertySource
-    static void testDatabase(DynamicPropertyRegistry registry) {
+    public static void testDatabase(DynamicPropertyRegistry registry) {
         String url = System.getenv("EXCHANGE_TEST_DB_URL");
         if (!url.matches("jdbc:postgresql://[^/]+/\\w*test\\w*(\\?.*)?")) {
             throw new IllegalStateException("Le nom de la base de EXCHANGE_TEST_DB_URL doit contenir « test »");

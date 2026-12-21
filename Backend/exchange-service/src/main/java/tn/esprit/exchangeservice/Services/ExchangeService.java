@@ -1,11 +1,8 @@
 package tn.esprit.exchangeservice.Services;
-import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import org.springframework.web.server.ResponseStatusException;
 import tn.esprit.exchangeservice.Entities.Exchange;
 import tn.esprit.exchangeservice.Entities.TrainingSession;
 import tn.esprit.exchangeservice.Repositories.ExchangeRepository;
@@ -26,7 +23,6 @@ import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 
 import java.util.List;
@@ -37,13 +33,10 @@ import tn.esprit.exchangeservice.Exceptions.CreditServiceUnavailableException;
 import tn.esprit.exchangeservice.Exceptions.InsufficientCreditsException;
 import tn.esprit.exchangeservice.Exceptions.SkillServiceUnavailableException;
 
-import tn.esprit.exchangeservice.messaging.ExchangeEventPublisher;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
+import tn.esprit.exchangeservice.messaging.outbox.ExchangeOutbox;
 
 import java.time.Instant;
 import feign.FeignException;
-import tn.esprit.exchangeservice.dto.SkillDetailsResponse;
 import tn.esprit.exchangeservice.dto.SkillOfferPage;
 import tn.esprit.exchangeservice.messaging.ExchangeCompletedEvent;
 
@@ -60,7 +53,7 @@ public class ExchangeService {
     private final ExchangeRepository exchangeRepository;
     private final TrainingSessionRepository sessionRepository;
     private final SkillClient skillClient;
-    private final ExchangeEventPublisher eventPublisher;
+    private final ExchangeOutbox outbox;
     private final CreditClient creditClient;
     private final BigDecimal creditAmount;
 
@@ -68,26 +61,16 @@ public class ExchangeService {
             ExchangeRepository exchangeRepository,
             TrainingSessionRepository sessionRepository,
             SkillClient skillClient,
-            ExchangeEventPublisher eventPublisher,
+            ExchangeOutbox outbox,
             CreditClient creditClient,
             @Value("${exchange.credit-amount:1.00}") BigDecimal creditAmount) {
 
         this.exchangeRepository = exchangeRepository;
         this.sessionRepository = sessionRepository;
         this.skillClient = skillClient;
-        this.eventPublisher = eventPublisher;
+        this.outbox = outbox;
         this.creditClient = creditClient;
         this.creditAmount = creditAmount;
-    }
-    private void publishAfterCommit(Runnable action) {
-        TransactionSynchronizationManager.registerSynchronization(
-                new TransactionSynchronization() {
-                    @Override
-                    public void afterCommit() {
-                        action.run();
-                    }
-                }
-        );
     }
 
     @Transactional
@@ -191,9 +174,7 @@ public class ExchangeService {
 
         Exchange saved = exchangeRepository.save(exchange);
 
-        publishAfterCommit(
-                () -> eventPublisher.publishCancelled(saved.getId())
-        );
+        outbox.exchangeCancelled(saved.getId());
 
         return saved;
     }
@@ -217,9 +198,7 @@ public class ExchangeService {
 
         Exchange saved = exchangeRepository.save(exchange);
 
-        publishAfterCommit(
-                () -> eventPublisher.publishCompleted(saved.getId())
-        );
+        outbox.exchangeCompleted(completedEvent(saved));
 
         return saved;
     }
@@ -449,9 +428,7 @@ public class ExchangeService {
 
         // Rembourse une éventuelle réservation laissée par une acceptation
         // interrompue (timeout) ; sans effet s'il n'y en a pas
-        publishAfterCommit(
-                () -> eventPublisher.publishCancelled(saved.getId())
-        );
+        outbox.exchangeCancelled(saved.getId());
 
         return saved;
     }
@@ -491,9 +468,7 @@ public class ExchangeService {
 
         Exchange saved = exchangeRepository.save(exchange);
 
-        publishAfterCommit(
-                () -> eventPublisher.publishCancelled(saved.getId())
-        );
+        outbox.exchangeCancelled(saved.getId());
 
         return saved;
     }
@@ -740,52 +715,28 @@ public class ExchangeService {
 
         Exchange saved = exchangeRepository.save(exchange);
 
-        Long exchangeId = saved.getId();
-        Long skillId = saved.getSkillId();
-
-        String learnerId = saved.getRequesterKeycloakId();
-        String teacherId = saved.getReceiverKeycloakId();
-
-        Instant occurredAt = Instant.now();
-
-        publishAfterCommit(() -> {
-
-            String skillName = resolveSkillName(skillId);
-
-            ExchangeCompletedEvent event = new ExchangeCompletedEvent(
-                    "exchange-completed-" + exchangeId,
-                    exchangeId,
-                    learnerId,
-                    teacherId,
-                    learnerId,
-                    teacherId,
-                    skillId,
-                    skillName,
-                    occurredAt
-            );
-
-            eventPublisher.publishCompleted(event);
-        });
+        // Enregistré dans la même transaction : publié par OutboxRelay après le commit
+        outbox.exchangeCompleted(completedEvent(saved));
 
         return saved;
     }
 
-    private String resolveSkillName(Long skillId) {
+    // Le nom de la compétence est ajouté par le relais, sans appel réseau pendant la transaction
+    private ExchangeCompletedEvent completedEvent(Exchange exchange) {
 
-        try {
-            SkillDetailsResponse skill =
-                    skillClient.getSkillById(skillId);
+        String learnerId = exchange.getRequesterKeycloakId();
+        String teacherId = exchange.getReceiverKeycloakId();
 
-            return skill != null ? skill.name() : null;
-
-        } catch (FeignException ex) {
-
-            System.err.println(
-                    "Impossible de récupérer le nom de la compétence "
-                            + skillId
-            );
-
-            return null;
-        }
+        return new ExchangeCompletedEvent(
+                "exchange-completed-" + exchange.getId(),
+                exchange.getId(),
+                learnerId,
+                teacherId,
+                learnerId,
+                teacherId,
+                exchange.getSkillId(),
+                null,
+                Instant.now()
+        );
     }
 }
