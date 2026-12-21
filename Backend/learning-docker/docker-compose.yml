@@ -77,6 +77,8 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://eureka:8761/eureka
       LEARNING_RABBITMQ_ENABLED: "true"
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/skillswap
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/skillswap/protocol/openid-connect/certs
       RABBITMQ_HOST: rabbitmq
     ports:
       - "8081:8081"
