@@ -1,0 +1,102 @@
+@let current = quiz();
+@switch (current.state) {
+  @case ('loading') { <app-exchange-state kind="loading" heading="Chargement du quiz…" /> }
+  @case ('error') {
+    <app-exchange-state kind="error" heading="Ce quiz n'a pas pu être ouvert" [message]="current.message">
+      <button class="button button-primary" type="button" (click)="load()">Réessayer</button>
+      <button class="button button-secondary" type="button" (click)="closed.emit()">Retour aux quiz</button>
+    </app-exchange-state>
+  }
+  @case ('ready') {
+    @let quiz = current.value;
+    @if (result(); as result) {
+      <section class="stack" aria-labelledby="result-title">
+        <div class="card result" [class.card-lime]="result.passed" [class.failed]="!result.passed">
+          <strong class="score">{{ result.score }} %</strong>
+          <div class="text">
+            <h2 #heading class="section-title" id="result-title" tabindex="-1">
+              {{ result.passed ? 'Quiz réussi !' : 'Pas encore, continue !' }}</h2>
+            <p>{{ quiz.title }} · {{ result.correctAnswers }} sur {{ result.totalQuestions }} · seuil {{ result.passingScore }} %</p>
+            @if (result.badge; as badge) {
+              <p class="won"><app-exchange-icon name="award" /> Nouveau badge : <strong>{{ badge.name }}</strong></p>
+            }
+          </div>
+          <div class="actions">
+            @if (result.passed && exchangeId()) {
+              <button class="button button-primary" type="button" (click)="certificateRequested.emit(result.attemptId)">Obtenir mon certificat</button>
+            } @else if (!result.passed) {
+              <button class="button button-primary" type="button" (click)="retry()">Recommencer</button>
+            }
+            <button class="button button-secondary" type="button" (click)="closed.emit()">Retour aux quiz</button>
+          </div>
+        </div>
+        @if (result.passed && !exchangeId()) {
+          <p class="muted">Ce quiz n'est lié à aucun échange : il valide ta compétence, mais ne donne pas droit à un certificat.</p>
+        }
+        <ol class="card corrections">
+          @for (question of quiz.questions; track question.id) {
+            @let correct = corrections().get(question.id);
+            <li>
+              <span>{{ question.content }}</span>
+              <span class="badge" [class.badge-success]="correct" [class.badge-danger]="!correct">{{ correct ? 'Juste' : 'Faux' }}</span>
+            </li>
+          }
+        </ol>
+      </section>
+    } @else {
+      <form class="stack" (submit)="$event.preventDefault(); submit()">
+        <div class="card stack">
+          <div class="toolbar">
+            <h2 #heading class="section-title" tabindex="-1">{{ quiz.title }}</h2>
+            <button class="button button-secondary" type="button" [disabled]="sending()" (click)="closed.emit()">Quitter le quiz</button>
+          </div>
+          <div class="actions">
+            <span class="badge badge-info">{{ skillName() }}</span>
+            <span class="badge">Seuil {{ quiz.passingScore }} %</span>
+          </div>
+          @if (quiz.description) { <p>{{ quiz.description }}</p> }
+          <div class="field exchange">
+            <label class="field-label" for="exchange">Échange terminé (facultatif)</label>
+            @if (exchanges() === null) {
+              <input class="input" id="exchange" type="number" min="1" placeholder="Numéro de l'échange"
+                aria-describedby="exchange-hint" (input)="chooseExchange($event)">
+            } @else {
+              <select class="input" id="exchange" aria-describedby="exchange-hint" (change)="chooseExchange($event)">
+                <option value="">{{ skillExchanges().length ? 'Aucun échange' : 'Aucun échange terminé pour cette compétence' }}</option>
+                @for (exchange of skillExchanges(); track exchange.id) {
+                  <option [value]="exchange.id" [selected]="exchange.id === exchangeId()">Échange n° {{ exchange.id }}
+                    @if (exchange.completedAt; as date) { · {{ formatDate(date) }} }</option>
+                }
+              </select>
+            }
+            <p class="field-hint" id="exchange-hint">Indispensable pour demander un certificat après ta réussite.</p>
+          </div>
+        </div>
+
+        @for (question of quiz.questions; track question.id; let index = $index) {
+          <fieldset class="card question">
+            <legend>Question {{ index + 1 }} sur {{ quiz.questions.length }}</legend>
+            <h3>{{ question.content }}</h3>
+            <p class="muted">{{ question.points }} {{ question.points > 1 ? 'points' : 'point' }} · une ou plusieurs réponses possibles</p>
+            <div class="options">
+              @for (option of question.options; track option.id) {
+                @let checked = selected().get(question.id)?.has(option.id) ?? false;
+                <label class="option" [class.checked]="checked">
+                  <input type="checkbox" [checked]="checked" [disabled]="sending()" (change)="toggle(question.id, option.id)">
+                  <span>{{ option.label }}</span>
+                </label>
+              }
+            </div>
+          </fieldset>
+        }
+
+        <div class="card submit">
+          <p aria-live="polite">{{ answered() }} sur {{ quiz.questions.length }} répondues</p>
+          <button class="button button-primary" type="submit" [disabled]="sending() || !complete()">
+            {{ sending() ? 'Correction en cours…' : 'Valider mes réponses' }}</button>
+          @if (error(); as message) { <p class="field-error" role="alert">{{ message }}</p> }
+        </div>
+      </form>
+    }
+  }
+}

@@ -33,58 +33,24 @@ public class FeignExchangeGateway implements ExchangeGateway {
         this.circuitBreakers = circuitBreakers;
     }
 
-
     @Override
     public boolean isCompletedParticipant(Long exchangeId, String learnerId) {
-
-        // Recuperer le JWT avant le changement de thread du Circuit Breaker
+        // Lu ici, sur le thread de la requete : le circuit breaker execute l'appel sur un autre thread.
         String authorization = currentAuthorization();
-
         return circuitBreakers.create(CIRCUIT).run(
                 () -> fetch(exchangeId, authorization, learnerId),
                 error -> {
-                    log.error(
-                            "Circuit breaker fallback - Exchange ID: {}",
-                            exchangeId,
-                            error
-                    );
+                    log.warn("exchange-service indisponible pour l'echange {} : {}", exchangeId, error.toString());
                     return false;
-                }
-        );
+                });
     }
 
-
     private boolean fetch(Long exchangeId, String authorization, String learnerId) {
-        log.info("=== EXCHANGE VERIFICATION ===");
-        log.info("Exchange ID: {}", exchangeId);
-        log.info("Learner ID: {}", learnerId);
-        log.info("Authorization present: {}",
-                authorization != null && authorization.startsWith("Bearer "));
-
         try {
             ExchangeView exchange = client.getById(exchangeId, authorization);
-
-            boolean result = exchange != null
-                    && exchange.isCompletedWith(learnerId);
-
-            log.info("Exchange status: {}",
-                    exchange != null ? exchange.status() : null);
-            log.info("Requester: {}",
-                    exchange != null ? exchange.requesterKeycloakId() : null);
-            log.info("Receiver: {}",
-                    exchange != null ? exchange.receiverKeycloakId() : null);
-            log.info("Verification result: {}", result);
-
-            return result;
-
-        } catch (FeignException e) {
-            log.error("Exchange-service HTTP error: {}", e.status(), e);
-
-            if (e.status() == 403 || e.status() == 404) {
-                return false;
-            }
-
-            throw e;
+            return exchange != null && exchange.isCompletedWith(learnerId);
+        } catch (FeignException.Forbidden | FeignException.NotFound e) {
+            return false;
         }
     }
 

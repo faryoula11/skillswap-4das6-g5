@@ -55,7 +55,7 @@ La Gateway est un **OAuth2 Resource Server** (`SecurityConfig`) : toute requête
 
 ### Lancer Keycloak avec le realm
 
-Le fichier [`../learning-keycloak/skillswap-realm.json`](../learning-keycloak/skillswap-realm.json) crée le realm `skillswap` : rôles `USER` et `ADMIN`, client confidentiel `gateway`, client public `skillswap-swagger` (Swagger, PKCE), et deux comptes de test (`learner` = USER, `teacher` = ADMIN). Les mots de passe et le secret du client sont dans ce fichier (valeurs de développement uniquement).
+Le fichier [`../learning-keycloak/skillswap-realm.json`](../learning-keycloak/skillswap-realm.json) crée le realm `skillswap` : rôles `USER` et `ADMIN`, client confidentiel `gateway`, clients publics `skillswap-swagger` (Swagger, PKCE) et `skillswap-frontend` (Angular, PKCE), et deux comptes de test (`learner` = USER, `teacher` = ADMIN). Les mots de passe et le secret du client sont dans ce fichier (valeurs de développement uniquement).
 
 ```bash
 # dans le dossier de Keycloak 26
@@ -218,6 +218,70 @@ curl -s localhost:8081/api/badges/me -H 'X-User-Id: apprenant1'
 curl -s -X POST localhost:8081/api/certificates -H "$H" -H 'X-User-Id: apprenant1' -d '{"attemptId":1}'
 curl -s localhost:8081/api/certificates/verify/LRN-2026-XXXXXX
 ```
+
+## Interface Angular
+
+Le frontend commun du groupe est dans [`../../Frontend`](../../Frontend) (navbar, design system et connexion Keycloak partagés). Les écrans de ce module sont dans `Frontend/src/app/features/learning/`.
+
+| Route | Accès | Contenu |
+|---|---|---|
+| `/apprentissage` | connecté | quiz publiés, passage d'un quiz, progression, tentatives, badges, certificats, téléchargement PDF et partage LinkedIn |
+| `/apprentissage`, onglet Gestion | `ADMIN` | quiz et questions, publication, archivage, badges, révocation des certificats |
+| `/certificat` et `/certificat/:code` | public | vérification d'un certificat |
+
+```bash
+# Keycloak, Config Server, Eureka, learning-service et la Gateway (8090) doivent tourner
+cd Frontend
+npm install
+npm start        # http://localhost:4200
+npm test -- --watch=false
+```
+
+Le client Keycloak `skillswap-frontend` est dans `learning-keycloak/skillswap-realm.json`. Les noms de compétences et la liste des échanges terminés viennent de skill-service et d'exchange-service ; s'ils ne répondent pas, l'interface affiche ou demande le numéro.
+
+## Docker
+
+Tout le module learning (Keycloak, RabbitMQ, Config Server, Eureka, learning-service, Gateway) démarre avec une commande. Il faut Docker Desktop, pas besoin de lancer Maven avant : chaque `Dockerfile` compile le module (build multi-étapes Maven puis JRE 17).
+
+```bash
+cd Backend/learning-docker
+docker compose up --build
+```
+
+| Conteneur | Port | Remarque |
+|---|---|---|
+| `keycloak` | 8180 | importe `learning-keycloak/skillswap-realm.json` (comptes `learner` / `teacher`) |
+| `rabbitmq` | 5673, 15673 | console http://localhost:15673 (`guest` / `guest`) ; ports décalés pour ne pas gêner un RabbitMQ installé sur Windows (dans Docker : `rabbitmq:5672`) |
+| `config-server` | 8888 | `learning-config-repo` est monté dans le conteneur |
+| `eureka` | 8761 | |
+| `learning-service` | 8081 | |
+| `learning-api-gateway` | 8090 | Swagger : http://localhost:8090/swagger-ui.html |
+
+Les 6 conteneurs du module dans Docker Desktop :
+
+![Conteneurs du module learning dans Docker Desktop](docs/images/docker-desktop-containers.png)
+
+Eureka dans Docker : les instances sont enregistrées avec le nom de leur conteneur (`learning-service:8081`, `learning-api-gateway:8090`).
+
+![Eureka dans Docker](docs/images/docker-eureka.png)
+
+RabbitMQ (http://localhost:15673) : l'exchange `skillswap.events` reçoit les événements publiés par learning-service et route `userskill.deleted` vers la file du service.
+
+![Exchange skillswap.events dans RabbitMQ](docs/images/docker-rabbitmq-exchange.png)
+
+La file `learning.userskill.deleted.queue` a 1 consommateur (learning-service) ; le pic « Consumer ack » est un `userskill.deleted` reçu, qui a révoqué le certificat correspondant.
+
+![File learning.userskill.deleted.queue dans RabbitMQ](docs/images/docker-rabbitmq-queue.png)
+
+Swagger servi par la Gateway du conteneur (http://localhost:8090/swagger-ui.html), bouton **Authorize** relié au Keycloak du conteneur :
+
+![Swagger à travers la Gateway dans Docker](docs/images/docker-swagger.png)
+
+L'ordre de démarrage est garanti par les `healthcheck` et `depends_on`. Les fichiers de `learning-config-repo` gardent `localhost` comme valeur par défaut (`${EUREKA_URL:http://localhost:8761/eureka}`) ; dans Docker, les variables d'environnement du `docker-compose.yml` les remplacent par le nom du conteneur. Le même code tourne donc avec ou sans Docker.
+
+Keycloak dans Docker : les tokens portent `iss = http://localhost:8180/...` (adresse vue par le navigateur, `KC_HOSTNAME`), et la Gateway télécharge les clés publiques par `http://keycloak:8180` (`KEYCLOAK_JWK_SET_URI`).
+
+À l'intégration du groupe, on ne garde qu'un seul Eureka, une seule Gateway et un seul Keycloak : le bloc `learning-service` se copie dans le compose commun en changeant seulement les variables d'environnement.
 
 ## Structure
 

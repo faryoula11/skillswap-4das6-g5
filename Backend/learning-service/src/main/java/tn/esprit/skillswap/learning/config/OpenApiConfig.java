@@ -28,15 +28,16 @@ public class OpenApiConfig {
 
     static final String SCHEME = "keycloak";
 
-
     @Bean
     OpenAPI learningOpenApi(
             @Value("${learning.keycloak.realm-url:http://localhost:8180/realms/skillswap}") String realmUrl,
             @Value("${server.port:8081}") String port) {
-
-        // Authentification Keycloak : Authorization Code + PKCE
         OAuthFlow authorizationCode = new OAuthFlow()
                 .authorizationUrl(realmUrl + "/protocol/openid-connect/auth")
+                .tokenUrl(realmUrl + "/protocol/openid-connect/token")
+                .scopes(new Scopes().addString("openid", "Authentification OpenID Connect"));
+        // Connexion directe username / mot de passe dans la fenetre Authorize (sans popup Keycloak)
+        OAuthFlow password = new OAuthFlow()
                 .tokenUrl(realmUrl + "/protocol/openid-connect/token")
                 .scopes(new Scopes().addString("openid", "Authentification OpenID Connect"));
 
@@ -45,25 +46,14 @@ public class OpenApiConfig {
                         .title("SkillSwap - Learning Service API")
                         .version("0.0.1")
                         .description("Quiz, tentatives, scores, badges et progression"))
-
-                .addServersItem(new Server()
-                        .url("http://localhost:8090")
-                        .description("API Gateway (token Keycloak)"))
-
-                .addServersItem(new Server()
-                        .url("http://localhost:" + port)
-                        .description("learning-service direct (headers X-User-Id / X-User-Roles manuels)"))
-
-                .components(new Components()
-                        .addSecuritySchemes(SCHEME, new SecurityScheme()
-                                .type(SecurityScheme.Type.OAUTH2)
-                                .description("Connexion avec un compte du realm skillswap (learner, teacher)")
-                                .flows(new OAuthFlows()
-                                        .authorizationCode(authorizationCode))))
-
-                .addSecurityItem(
-                        new SecurityRequirement().addList(SCHEME, "openid")
-                );
+                .addServersItem(new Server().url("http://localhost:8090").description("API Gateway (token Keycloak)"))
+                .addServersItem(new Server().url("http://localhost:" + port)
+                        .description("learning-service direct (en-tetes X-User-Id / X-User-Roles a la main)"))
+                .components(new Components().addSecuritySchemes(SCHEME, new SecurityScheme()
+                        .type(SecurityScheme.Type.OAUTH2)
+                        .description("Connexion avec un compte du realm skillswap (learner, teacher)")
+                        .flows(new OAuthFlows().authorizationCode(authorizationCode).password(password))))
+                .addSecurityItem(new SecurityRequirement().addList(SCHEME, "openid"));
     }
 
     /**
