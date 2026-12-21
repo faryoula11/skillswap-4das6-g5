@@ -20,12 +20,14 @@ public class SecurityConfig {
 
         CorsConfiguration cors = new CorsConfiguration();
 
+        // Swagger Exchange, Credit, Skill, Learning, Forum et Recommendation
         cors.setAllowedOrigins(List.of(
                 "http://localhost:4200",
                 "http://localhost:8081",
                 "http://localhost:8082",
                 "http://localhost:8083",
                 "http://localhost:8084",
+                "http://localhost:8086",
                 "http://localhost:8087",
                 "http://localhost:8090"
         ));
@@ -72,6 +74,7 @@ public class SecurityConfig {
                                 "/credit/v3/api-docs",
                                 "/skill/v3/api-docs",
                                 "/learning/v3/api-docs",
+                                "/forum/v3/api-docs",
                                 "/recommendation/v3/api-docs"
                         )
                         .permitAll()
@@ -85,6 +88,14 @@ public class SecurityConfig {
                         )
                         .permitAll()
 
+                        // Lecture publique des sujets du forum (Forum Service)
+                        .pathMatchers(HttpMethod.GET,
+                                "/api/forum/topics",
+                                "/api/forum/topics/**"
+                        )
+                        .permitAll()
+
+                        // Proteger toutes les API metier par JWT
                         .anyExchange()
                         .authenticated()
                 )

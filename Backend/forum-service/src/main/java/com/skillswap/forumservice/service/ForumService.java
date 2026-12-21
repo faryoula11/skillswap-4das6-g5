@@ -1,0 +1,354 @@
+package com.skillswap.forumservice.service;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.skillswap.forumservice.dto.*;
+import com.skillswap.forumservice.entity.*;
+import com.skillswap.forumservice.exception.ConflictException;
+import com.skillswap.forumservice.exception.ForbiddenException;
+import com.skillswap.forumservice.exception.NotFoundException;
+import com.skillswap.forumservice.messaging.ForumEventPublisher;
+import com.skillswap.forumservice.messaging.RoutingKeys;
+import com.skillswap.forumservice.repository.*;
+import com.skillswap.forumservice.security.AuthenticatedUser;
+
+import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Logique métier du forum.
+ * Règles :
+ *  R1  Un sujet porte sur une compétence qui existe (vérifiée auprès de skill-service).
+ *  R2  Seul l'auteur modifie son sujet ou sa réponse ; l'auteur ou un ADMIN peut supprimer.
+ *  R3  On ne répond pas, et on ne modifie pas, dans un sujet fermé.
+ *  R4  Seul l'auteur du sujet choisit la meilleure réponse, une seule par sujet,
+ *      et pas sa propre réponse.
+ *  R5  Un seul vote (+1 ou -1) par membre et par réponse ; on ne vote pas pour soi.
+ *  R6  Un membre ne signale le même contenu qu'une fois ; l'ADMIN traite les signalements.
+ *  R7  Une réponse porte le badge "expert" si son auteur offre la compétence du sujet
+ *      (liste locale remplie par les messages RabbitMQ de skill-service, voir ExpertService).
+ *  R8  Un sujet peut être lié à un échange : il doit exister, le membre doit y participer
+ *      et il doit porter sur la même compétence (vérifié auprès de exchange-service).
+ */
+@Service
+@Transactional
+public class ForumService {
+
+    private static final int MAX_PAGE_SIZE = 50;
+    private static final Logger log = LoggerFactory.getLogger(ForumService.class);
+
+    private final TopicRepository topics;
+    private final AnswerRepository answers;
+    private final VoteRepository votes;
+    private final ReportRepository reports;
+    private final SkillExpertRepository experts;
+    private final SkillVerifier skillVerifier;
+    private final ExchangeVerifier exchangeVerifier;
+    private final ForumEventPublisher publisher;
+
+    public ForumService(TopicRepository topics, AnswerRepository answers, VoteRepository votes,
+                        ReportRepository reports, SkillExpertRepository experts,
+                        SkillVerifier skillVerifier, ExchangeVerifier exchangeVerifier,
+                        ForumEventPublisher publisher) {
+        this.topics = topics;
+        this.answers = answers;
+        this.votes = votes;
+        this.reports = reports;
+        this.experts = experts;
+        this.skillVerifier = skillVerifier;
+        this.exchangeVerifier = exchangeVerifier;
+        this.publisher = publisher;
+    }
+
+    // ------------------------------------------------------------------ sujets
+
+    @Transactional(readOnly = true)
+    public PageResponse<TopicResponse> searchTopics(Long skillId, TopicStatus status, String q, int page, int size) {
+        String pattern = "%" + (q == null ? "" : q.trim().toLowerCase()) + "%";
+        Page<Topic> result = topics.search(skillId, status, pattern,
+                PageRequest.of(page, clamp(size), Sort.by(Sort.Direction.DESC, "createdAt")));
+        return PageResponse.of(result, TopicResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<TopicResponse> myTopics(AuthenticatedUser user, int page, int size) {
+        Page<Topic> result = topics.findByAuthorId(user.id(),
+                PageRequest.of(page, clamp(size), Sort.by(Sort.Direction.DESC, "createdAt")));
+        return PageResponse.of(result, TopicResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public TopicResponse getTopic(Long id) {
+        return TopicResponse.from(findTopic(id));
+    }
+
+    public TopicResponse createTopic(TopicRequest request, AuthenticatedUser user) {
+        skillVerifier.verifyExists(request.skillId());          // R1 (appel synchrone 1 : skill-service)
+        exchangeVerifier.verifyParticipant(request.exchangeId(), user.id(), request.skillId());   // R8 (synchrone 2)
+
+        Topic topic = new Topic();
+        topic.setTitle(request.title().trim());
+        topic.setContent(request.content().trim());
+        topic.setSkillId(request.skillId());
+        topic.setExchangeId(request.exchangeId());
+        topic.setAuthorId(user.id());
+        topic = topics.save(topic);
+
+        publisher.publish(RoutingKeys.TOPIC_CREATED, "ForumTopicCreated", payload(
+                "topicId", topic.getId(),
+                "skillId", topic.getSkillId(),
+                "exchangeId", topic.getExchangeId(),
+                "authorId", topic.getAuthorId(),
+                "title", topic.getTitle()));
+        return TopicResponse.from(topic);
+    }
+
+    public TopicResponse updateTopic(Long id, TopicUpdateRequest request, AuthenticatedUser user) {
+        Topic topic = findTopic(id);
+        requireAuthor(topic.getAuthorId(), user, "modifier ce sujet");   // R2
+        requireOpen(topic);                                               // R3
+        topic.setTitle(request.title().trim());
+        topic.setContent(request.content().trim());
+        return TopicResponse.from(topic);
+    }
+
+    public void deleteTopic(Long id, AuthenticatedUser user) {
+        Topic topic = findTopic(id);
+        requireAuthorOrAdmin(topic.getAuthorId(), user, "supprimer ce sujet");   // R2
+        removeTopic(topic);
+    }
+
+    public TopicResponse closeTopic(Long id, AuthenticatedUser user) {
+        Topic topic = findTopic(id);
+        requireAuthorOrAdmin(topic.getAuthorId(), user, "fermer ce sujet");
+        if (topic.isClosed()) {
+            throw new ConflictException("Le sujet " + id + " est déjà fermé.");
+        }
+        topic.close();
+        return TopicResponse.from(topic);
+    }
+
+    // ---------------------------------------------------------------- réponses
+
+    @Transactional(readOnly = true)
+    public PageResponse<AnswerResponse> listAnswers(Long topicId, int page, int size) {
+        Topic topic = findTopic(topicId);
+        Set<String> expertIds = new HashSet<>(experts.findUserIdsBySkillId(topic.getSkillId()));   // R7
+        return PageResponse.of(answers.findByTopicOrdered(topicId, PageRequest.of(page, clamp(size))),
+                a -> AnswerResponse.from(a, expertIds.contains(a.getAuthorId())));
+    }
+
+    public AnswerResponse addAnswer(Long topicId, AnswerRequest request, AuthenticatedUser user) {
+        Topic topic = findTopic(topicId);
+        requireOpen(topic);                                       // R3
+
+        Answer answer = new Answer();
+        answer.setTopic(topic);
+        answer.setAuthorId(user.id());
+        answer.setContent(request.content().trim());
+        answer = answers.save(answer);
+        topic.setAnswerCount(topic.getAnswerCount() + 1);
+
+        publisher.publish(RoutingKeys.ANSWER_CREATED, "ForumAnswerCreated", payload(
+                "answerId", answer.getId(),
+                "topicId", topic.getId(),
+                "skillId", topic.getSkillId(),
+                "authorId", answer.getAuthorId(),
+                "topicAuthorId", topic.getAuthorId()));
+        return toResponse(answer);
+    }
+
+    public AnswerResponse updateAnswer(Long answerId, AnswerRequest request, AuthenticatedUser user) {
+        Answer answer = findAnswer(answerId);
+        requireAuthor(answer.getAuthorId(), user, "modifier cette réponse");   // R2
+        requireOpen(answer.getTopic());                                        // R3
+        answer.setContent(request.content().trim());
+        return toResponse(answer);
+    }
+
+    public void deleteAnswer(Long answerId, AuthenticatedUser user) {
+        Answer answer = findAnswer(answerId);
+        requireAuthorOrAdmin(answer.getAuthorId(), user, "supprimer cette réponse");   // R2
+        removeAnswer(answer);
+    }
+
+    public AnswerResponse acceptAnswer(Long answerId, AuthenticatedUser user) {
+        Answer answer = findAnswer(answerId);
+        Topic topic = answer.getTopic();
+        if (!topic.getAuthorId().equals(user.id())) {                                  // R4
+            throw new ForbiddenException("Seul l'auteur du sujet peut choisir la meilleure réponse.");
+        }
+        if (answer.getAuthorId().equals(user.id())) {
+            throw new ConflictException("Vous ne pouvez pas choisir votre propre réponse.");
+        }
+        if (topic.getAcceptedAnswerId() != null) {
+            throw new ConflictException("Ce sujet a déjà une meilleure réponse.");
+        }
+        answer.setAccepted(true);
+        topic.setAcceptedAnswerId(answer.getId());
+
+        publisher.publish(RoutingKeys.ANSWER_ACCEPTED, "ForumAnswerAccepted", payload(
+                "answerId", answer.getId(),
+                "topicId", topic.getId(),
+                "skillId", topic.getSkillId(),
+                "answerAuthorId", answer.getAuthorId(),
+                "topicAuthorId", topic.getAuthorId()));
+        return toResponse(answer);
+    }
+
+    // ------------------------------------------------------------------- votes
+
+    public AnswerResponse vote(Long answerId, int value, AuthenticatedUser user) {
+        if (value != 1 && value != -1) {
+            throw new IllegalArgumentException("Le vote doit valoir 1 ou -1.");
+        }
+        Answer answer = findAnswer(answerId);
+        if (answer.getAuthorId().equals(user.id())) {                                  // R5
+            throw new ConflictException("Vous ne pouvez pas voter pour votre propre réponse.");
+        }
+        Vote vote = votes.findByAnswerIdAndVoterId(answerId, user.id()).orElseGet(() -> {
+            Vote v = new Vote();
+            v.setAnswer(answer);
+            v.setVoterId(user.id());
+            return v;
+        });
+        vote.setValue(value);
+        votes.saveAndFlush(vote);
+        answer.setScore(votes.sumByAnswerId(answerId));
+        return toResponse(answer);
+    }
+
+    public AnswerResponse removeVote(Long answerId, AuthenticatedUser user) {
+        Answer answer = findAnswer(answerId);
+        Vote vote = votes.findByAnswerIdAndVoterId(answerId, user.id())
+                .orElseThrow(() -> new NotFoundException("Vous n'avez pas voté pour la réponse " + answerId + "."));
+        votes.delete(vote);
+        votes.flush();
+        answer.setScore(votes.sumByAnswerId(answerId));
+        return toResponse(answer);
+    }
+
+    // ----------------------------------------------------------- signalements
+
+    public ReportResponse report(ReportRequest request, AuthenticatedUser user) {
+        if (request.targetType() == ReportTarget.TOPIC) {
+            findTopic(request.targetId());
+        } else {
+            findAnswer(request.targetId());
+        }
+        if (reports.existsByTargetTypeAndTargetIdAndReporterId(request.targetType(), request.targetId(), user.id())) {
+            throw new ConflictException("Vous avez déjà signalé ce contenu.");                // R6
+        }
+        Report report = new Report();
+        report.setTargetType(request.targetType());
+        report.setTargetId(request.targetId());
+        report.setReporterId(user.id());
+        report.setReason(request.reason().trim());
+        return ReportResponse.from(reports.save(report));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ReportResponse> listReports(ReportStatus status, int page, int size, AuthenticatedUser user) {
+        requireAdmin(user);
+        PageRequest pageable = PageRequest.of(page, clamp(size), Sort.by(Sort.Direction.ASC, "createdAt"));
+        Page<Report> result = status == null ? reports.findAll(pageable) : reports.findByStatus(status, pageable);
+        return PageResponse.of(result, ReportResponse::from);
+    }
+
+    public ReportResponse decideReport(Long reportId, ReportDecisionRequest decision, AuthenticatedUser user) {
+        requireAdmin(user);
+        Report report = reports.findById(reportId)
+                .orElseThrow(() -> new NotFoundException("Signalement " + reportId + " introuvable."));
+        if (report.getStatus() != ReportStatus.PENDING) {
+            throw new ConflictException("Ce signalement a déjà été traité.");
+        }
+        report.setStatus(Boolean.TRUE.equals(decision.accepted()) ? ReportStatus.RESOLVED : ReportStatus.REJECTED);
+        report.setResolvedAt(LocalDateTime.now());
+        if (Boolean.TRUE.equals(decision.accepted()) && decision.removeContent()) {
+            if (report.getTargetType() == ReportTarget.TOPIC) {
+                topics.findById(report.getTargetId()).ifPresent(this::removeTopic);
+            } else {
+                answers.findById(report.getTargetId()).ifPresent(this::removeAnswer);
+            }
+        }
+        return ReportResponse.from(report);
+    }
+
+    // ---------------------------------------------------------------- outils
+
+    /** Supprime un sujet, ses réponses (cascade) et les votes sur ces réponses. */
+    private void removeTopic(Topic topic) {
+        votes.deleteByTopicId(topic.getId());
+        topics.delete(topic);
+    }
+
+    /** Supprime une réponse et ses votes, et met à jour le sujet. */
+    private void removeAnswer(Answer answer) {
+        votes.deleteByAnswerId(answer.getId());
+        Topic topic = answer.getTopic();
+        if (answer.getId().equals(topic.getAcceptedAnswerId())) {
+            topic.setAcceptedAnswerId(null);
+        }
+        topic.setAnswerCount(Math.max(0, topic.getAnswerCount() - 1));
+        topic.getAnswers().remove(answer);
+        answers.delete(answer);
+    }
+
+    private AnswerResponse toResponse(Answer answer) {
+        boolean expert = experts.existsByUserIdAndSkillId(answer.getAuthorId(), answer.getTopic().getSkillId());
+        return AnswerResponse.from(answer, expert);
+    }
+
+    private Topic findTopic(Long id) {
+        return topics.findById(id).orElseThrow(() -> new NotFoundException("Sujet " + id + " introuvable."));
+    }
+
+    private Answer findAnswer(Long id) {
+        return answers.findById(id).orElseThrow(() -> new NotFoundException("Réponse " + id + " introuvable."));
+    }
+
+    private static void requireOpen(Topic topic) {
+        if (topic.isClosed()) {
+            throw new ConflictException("Le sujet " + topic.getId() + " est fermé.");
+        }
+    }
+
+    private static void requireAuthor(String authorId, AuthenticatedUser user, String action) {
+        if (!authorId.equals(user.id())) {
+            throw new ForbiddenException("Seul l'auteur peut " + action + ".");
+        }
+    }
+
+    private static void requireAuthorOrAdmin(String authorId, AuthenticatedUser user, String action) {
+        if (!authorId.equals(user.id()) && !user.isAdmin()) {
+            throw new ForbiddenException("Seul l'auteur ou un administrateur peut " + action + ".");
+        }
+    }
+
+    private static void requireAdmin(AuthenticatedUser user) {
+        if (!user.isAdmin()) {
+            throw new ForbiddenException("Action réservée aux administrateurs.");
+        }
+    }
+
+    private static int clamp(int size) {
+        return Math.max(1, Math.min(size, MAX_PAGE_SIZE));
+    }
+
+    private static Map<String, Object> payload(Object... keyValues) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int i = 0; i < keyValues.length; i += 2) {
+            map.put((String) keyValues[i], keyValues[i + 1]);
+        }
+        return map;
+    }
+
+}

@@ -1,7 +1,12 @@
 from datetime import datetime, timezone
 from typing import List
 
-from app.events import ExchangeCompletedEvent, ReviewCreatedEvent, UserSkillEvent
+from app.events import (
+    ExchangeCompletedEvent,
+    ForumTopicCreatedEvent,
+    ReviewCreatedEvent,
+    UserSkillEvent,
+)
 from app.schemas import (
     GraphStatsResponse,
     RecommendedSkillResponse,
@@ -131,6 +136,35 @@ async def record_review_created(driver, event: ReviewCreatedEvent):
     )
 
 
+async def record_forum_topic_created(driver, event: ForumTopicCreatedEvent):
+    """Crée la relation ASKED_ABOUT depuis forum.topic.created (forum-service) :
+    le membre a posé une question sur cette compétence = signal d'intérêt."""
+    cypher = """
+        MERGE (m:Member {userId: $authorId})
+        MERGE (s:Skill {skillId: $skillId})
+        ON CREATE SET s.name = $skillName
+
+        MERGE (m)-[q:ASKED_ABOUT {topicId: $topicId}]->(s)
+        ON CREATE SET q.title = $title,
+                      q.askedAt = datetime($occurredAt)
+    """
+
+    occurred_at = event.occurredAt or datetime.now(timezone.utc)
+
+    await driver.execute_query(
+        cypher,
+        parameters_={
+            "authorId": event.authorId,
+            "skillId": event.skillId,
+            "skillName": f"Skill #{event.skillId}",
+            "topicId": event.topicId,
+            "title": event.title or "",
+            "occurredAt": occurred_at.isoformat(),
+        },
+        database_="neo4j",
+    )
+
+
 # =============================================================================
 # 2. Requêtes Cypher de recommandation (Tableau 30 - Dossier Technique)
 # =============================================================================
@@ -143,7 +177,7 @@ async def recommend_skills_for_user(
     safe_limit = max(1, min(limit, 50))
 
     collaborative_cypher = """
-        MATCH (me:Member {userId: $userId})-[:LEARNED|OFFERS|WANTS]->(shared:Skill)<-[:LEARNED|OFFERS|WANTS]-(peer:Member)
+        MATCH (me:Member {userId: $userId})-[:LEARNED|OFFERS|WANTS|ASKED_ABOUT]->(shared:Skill)<-[:LEARNED|OFFERS|WANTS|ASKED_ABOUT]-(peer:Member)
         WHERE peer.userId <> $userId
         MATCH (peer)-[:LEARNED|OFFERS]->(rec:Skill)
         WHERE NOT (me)-[:OFFERS|LEARNED]->(rec)

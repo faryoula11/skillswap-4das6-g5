@@ -52,6 +52,18 @@ spring:
           filters:
             - SetPath=/v3/api-docs
 
+        - id: forum-service-route
+          uri: lb://FORUM-SERVICE
+          predicates:
+            - Path=/api/forum/**
+
+        - id: forum-openapi
+          uri: lb://FORUM-SERVICE
+          predicates:
+            - Path=/forum/v3/api-docs
+          filters:
+            - SetPath=/v3/api-docs
+
         - id: review-service-route
           uri: lb://REVIEW-SERVICE
           predicates:
@@ -72,6 +84,8 @@ springdoc:
         url: /credit/v3/api-docs
       - name: Skill Service
         url: /skill/v3/api-docs
+      - name: Forum Service
+        url: /forum/v3/api-docs
     oauth:
       client-id: skillswap-swagger
       use-pkce-with-authorization-code-grant: true
