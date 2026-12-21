@@ -15,7 +15,7 @@ attribue un badge de réussite et suit la progression de chaque apprenant.
 ## Lancer
 
 ```bash
-mvn test              # 41 tests (6 unitaires, 2 RabbitMQ, 7 exchange-service, 26 d'API)
+mvn test              # 48 tests (6 unitaires, 2 RabbitMQ, 7 exchange-service, 3 skill-service, 4 JWT, 26 d'API)
 mvn spring-boot:run   # http://localhost:8081
 ```
 
@@ -50,6 +50,8 @@ Dashboard Eureka (http://localhost:8761) : `LEARNING-SERVICE` en 2 instances (80
 ![Statut du serveur Eureka](docs/images/eureka-dashboard-status.png)
 
 ## Sécurité Keycloak
+
+learning-service vérifie lui-même le JWT (`JwtUserFilter`) et en tire l'utilisateur et ses rôles. Il fonctionne donc derrière `learning-api-gateway` comme derrière la Gateway commune `ApiGatewayE`, et un client ne peut pas falsifier `X-User-Id`.
 
 La Gateway est un **OAuth2 Resource Server** (`SecurityConfig`) : toute requête vers `/api/**` doit porter `Authorization: Bearer <JWT>` signé par le realm `skillswap`, sinon **401**. Seuls `/actuator/health`, `/actuator/info` et `/eureka/**` sont publics.
 
@@ -165,11 +167,11 @@ Chaque appel sortant est une interface (port) avec deux implémentations, choisi
 |---|---|---|
 | 5 exchange-service | `NoopExchangeGateway` (accepte) | `FeignExchangeGateway` : OpenFeign + Resilience4j, **prêt** |
 | 6 review-service | `NoopReviewGateway` (accepte) | à ajouter quand review-service exposera l'endpoint |
-| 7 skill-service | `NoopSkillGateway` (accepte) | à ajouter à l'intégration avec skill-service |
+| 7 skill-service | `NoopSkillGateway` (accepte) | `FeignSkillGateway` : OpenFeign + Resilience4j, **prêt** (skill-service en panne : nom générique) |
 
 ### Intégration avec exchange-service
 
-Activer : `learning.exchange.verify=true` dans `learning-config-repo/learning-service.properties`, puis redémarrer learning-service. Aucun changement dans `CertificateService`.
+Activer : `learning.exchange.verify=true` et `learning.skill.verify=true` dans `learning-config-repo/learning-service.properties`, puis redémarrer learning-service. Aucun changement dans `CertificateService`.
 
 - `ExchangeClient` (`@FeignClient(name = "exchange-service")`) appelle `GET /api/exchanges/{id}` ; l'adresse est trouvée par Eureka et le load balancer.
 - Le token de l'apprenant (`Authorization`) est transmis, car exchange-service lit l'utilisateur dans le JWT.
