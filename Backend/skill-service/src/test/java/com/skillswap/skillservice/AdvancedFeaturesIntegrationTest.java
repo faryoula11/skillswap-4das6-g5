@@ -2,6 +2,8 @@ package com.skillswap.skillservice;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.skillswap.skillservice.dto.EndorsementRequest;
+import com.skillswap.skillservice.dto.SkillMergeRequest;
+import com.skillswap.skillservice.dto.SkillRequest;
 import com.skillswap.skillservice.dto.UserSkillRequest;
 import com.skillswap.skillservice.model.Skill;
 import com.skillswap.skillservice.model.SkillLevel;
@@ -89,7 +91,57 @@ class AdvancedFeaturesIntegrationTest {
             .andExpect(jsonPath("$.criticalShortagesCount", greaterThanOrEqualTo(1)))
             .andExpect(jsonPath("$.skills[*].skillName", hasItem("Neo4j & Graphes")))
             .andExpect(jsonPath("$.skills[?(@.skillName == 'Neo4j & Graphes')].marketStatus", hasItem("PENURIE_CRITIQUE")))
-            .andExpect(jsonPath("$.skills[?(@.skillName == 'Neo4j & Graphes')].suggestedCreditMultiplier", hasItem(1.5)));
+            .andExpect(jsonPath("$.skills[?(@.skillName == 'Neo4j & Graphes')].suggestedCreditMultiplier", hasItem(1.5)))
+            .andExpect(jsonPath("$.skills[?(@.skillName == 'Neo4j & Graphes')].pedagogicalRarityScore", hasItem(100)))
+            .andExpect(jsonPath("$.skills[?(@.skillName == 'Neo4j & Graphes')].pedagogicalRarityLabel", hasItem("Très rare")));
+    }
+
+    @Test
+    @DisplayName("GET /api/skills/duplicates & POST /api/skills/merge (ADMIN) - Détection et fusion propre des doublons")
+    void shouldDetectAndMergeDuplicateSkills() throws Exception {
+        Skill officialSpring = findSkill("Spring Boot");
+        var adminJwt = jwt()
+            .jwt(j -> j.subject("admin-merge-1"))
+            .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+
+        // 1. Créer un doublon lexical "SpringBoot"
+        String createdJson = mockMvc.perform(post("/api/skills")
+                .with(adminJwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(
+                    new SkillRequest("SpringBoot", "Doublon sans espace", officialSpring.getCategory().getId())
+                )))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        Long duplicateSkillId = objectMapper.readTree(createdJson).get("id").asLong();
+
+        // Déclarer un UserSkill sur le doublon
+        declareSkill("user-on-dup", duplicateSkillId, SkillType.OFFERED, SkillLevel.EXPERT);
+
+        // 2. Non-ADMIN interdit sur /duplicates (403)
+        mockMvc.perform(get("/api/skills/duplicates").with(userJwt("simple-user")))
+            .andExpect(status().isForbidden());
+
+        // 3. ADMIN détecte "SpringBoot" <-> "Spring Boot" avec 100% de similarité
+        mockMvc.perform(get("/api/skills/duplicates").with(adminJwt))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[*].sourceSkillName", hasItem("SpringBoot")))
+            .andExpect(jsonPath("$[?(@.sourceSkillName == 'SpringBoot')].targetSkillName", hasItem("Spring Boot")))
+            .andExpect(jsonPath("$[?(@.sourceSkillName == 'SpringBoot')].similarityScore", hasItem(100)));
+
+        // 4. ADMIN fusionne SpringBoot -> Spring Boot (réaffecte le UserSkill + supprime SpringBoot)
+        mockMvc.perform(post("/api/skills/merge")
+                .with(adminJwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new SkillMergeRequest(duplicateSkillId, officialSpring.getId()))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.sourceSkillName", is("SpringBoot")))
+            .andExpect(jsonPath("$.targetSkillName", is("Spring Boot")))
+            .andExpect(jsonPath("$.reassignedUserSkills", is(1)));
+
+        // 5. La compétence doublon n'existe plus (404)
+        mockMvc.perform(get("/api/skills/{id}", duplicateSkillId))
+            .andExpect(status().isNotFound());
     }
 
     @Test

@@ -1,0 +1,283 @@
+<header class="intro">
+  <div>
+    <h1 class="page-title">Mes compétences</h1>
+    <p>Déclare ce que tu sais enseigner et ce que tu veux apprendre, puis débloque tes cercles d'échange 2-Way &amp; 3-Way.</p>
+  </div>
+  <button class="button button-primary" type="button" (click)="openCreateForm()">+ Déclarer une compétence</button>
+</header>
+
+<section class="statistics" aria-label="Synthèse de mes compétences">
+  <div class="card statistic card-lime">
+    <span>J'enseigne (Offres)</span>
+    <strong>{{ offeredCount() ?? '—' }}</strong>
+  </div>
+  <div class="card statistic card-lavender">
+    <span>Je recherche (Demandes)</span>
+    <strong>{{ wantedCount() ?? '—' }}</strong>
+  </div>
+  <div class="card statistic peach">
+    <span>Cercles d'échange trouvés</span>
+    <strong>{{ totalCirclesCount() ?? '—' }}</strong>
+  </div>
+</section>
+
+@if (notice(); as n) {
+  <div class="card notice" [class.card-lime]="n.success" [class.notice-error]="!n.success" [attr.role]="n.success ? 'status' : 'alert'">
+    <p>{{ n.message }}</p>
+    <button class="button button-secondary" type="button" (click)="notice.set(null)">Fermer</button>
+  </div>
+}
+
+@if (formOpen()) {
+  <form class="card declare-form" (ngSubmit)="submitForm()">
+    <div class="form-header">
+      <h2 class="section-title">{{ editingId() ? 'Modifier ma compétence' : 'Déclarer une compétence' }}</h2>
+      <button class="button button-secondary" type="button" (click)="closeForm()">Annuler</button>
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label class="field-label" for="declare-skill">Compétence du catalogue</label>
+        <select
+          id="declare-skill"
+          class="input"
+          name="selectedSkillId"
+          [disabled]="editingId() !== null"
+          [ngModel]="selectedSkillId()"
+          (ngModelChange)="selectedSkillId.set(+$event)"
+        >
+          @for (s of catalogSkills(); track s.id) {
+            <option [value]="s.id">{{ s.name }} ({{ s.categoryName }})</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="declare-type">Type</label>
+        <select
+          id="declare-type"
+          class="input"
+          name="selectedType"
+          [disabled]="editingId() !== null"
+          [ngModel]="selectedType()"
+          (ngModelChange)="selectedType.set($event)"
+        >
+          <option value="OFFERED">Je propose d'enseigner (OFFERED)</option>
+          <option value="WANTED">Je souhaite apprendre (WANTED)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="declare-level">Niveau</label>
+        <select
+          id="declare-level"
+          class="input"
+          name="selectedLevel"
+          [ngModel]="selectedLevel()"
+          (ngModelChange)="selectedLevel.set($event)"
+        >
+          @for (lvl of levels; track lvl) {
+            <option [value]="lvl">{{ levelLabels[lvl] }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="declare-desc">Description (optionnelle)</label>
+      <textarea
+        id="declare-desc"
+        class="input"
+        name="description"
+        [ngModel]="description()"
+        (ngModelChange)="description.set($event)"
+        placeholder="Précise ton expérience, tes disponibilités ou tes objectifs d'apprentissage…"
+      ></textarea>
+    </div>
+
+    <div class="form-actions">
+      <button class="button button-primary" type="submit" [disabled]="saving() || !selectedSkillId()">
+        {{ saving() ? 'Enregistrement…' : (editingId() ? 'Enregistrer les modifications' : 'Ajouter à mon profil') }}
+      </button>
+    </div>
+  </form>
+}
+
+<div class="tabs" role="tablist" aria-label="Mes compétences">
+  <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'profile'" (click)="selectTab('profile')">
+    Mon profil
+  </button>
+  <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'circles'" (click)="selectTab('circles')">
+    Cercles d'échange (2-Way &amp; 3-Way)
+  </button>
+</div>
+
+<!-- ==================== ONGLET 1 : MON PROFIL ==================== -->
+@if (activeTab() === 'profile') {
+  <div class="filter-bar" role="group" aria-label="Filtrer par type">
+    <button type="button" class="pill-btn" [attr.aria-pressed]="typeFilter() === 'ALL'" (click)="typeFilter.set('ALL')">Toutes</button>
+    <button type="button" class="pill-btn" [attr.aria-pressed]="typeFilter() === 'OFFERED'" (click)="typeFilter.set('OFFERED')">Offertes</button>
+    <button type="button" class="pill-btn" [attr.aria-pressed]="typeFilter() === 'WANTED'" (click)="typeFilter.set('WANTED')">Recherchées</button>
+  </div>
+
+  @let state = mySkills();
+  @switch (state.state) {
+    @case ('loading') {
+      <div class="card state-card" role="status">Chargement de tes compétences…</div>
+    }
+    @case ('error') {
+      <div class="card state-card notice-error" role="alert">
+        <p>{{ state.message }}</p>
+        <button class="button button-primary" type="button" (click)="loadMySkills()">Réessayer</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (visibleSkills().length === 0) {
+        <div class="card state-card">
+          <h3>Aucune compétence déclarée dans cette vue</h3>
+          <p>Déclare au moins une compétence que tu enseignes et une que tu recherches pour activer le matching automatique.</p>
+          <button class="button button-primary" type="button" (click)="openCreateForm()">+ Déclarer ma première compétence</button>
+        </div>
+      } @else {
+        <div class="skills-grid">
+          @for (item of visibleSkills(); track item.id) {
+            <article class="card skill-card">
+              <div class="card-top">
+                <span class="badge" [class.badge-success]="item.type === 'OFFERED'" [class.badge-info]="item.type === 'WANTED'">
+                  {{ typeLabels[item.type] }}
+                </span>
+                <span class="badge">{{ levelLabels[item.level] }}</span>
+              </div>
+              <h3>{{ item.skillName }}</h3>
+              <p class="meta">{{ item.categoryName }}</p>
+              @if (item.type === 'OFFERED' && item.mentorBadge; as b) {
+                <span class="badge" [class]="badgeMeta[b].tone">
+                  {{ badgeMeta[b].label }} · {{ item.endorsementCount ?? 0 }} parrainage(s)
+                </span>
+              }
+              <p class="desc">{{ item.description || 'Aucune description renseignée.' }}</p>
+
+              @if (confirmDeleteId() === item.id) {
+                <div class="confirm-box">
+                  <span>Retirer cette compétence ?</span>
+                  <div class="card-actions">
+                    <button
+                      class="button button-dark"
+                      type="button"
+                      [disabled]="deletingId() === item.id"
+                      (click)="confirmDelete(item)"
+                    >
+                      Confirmer
+                    </button>
+                    <button class="button button-secondary" type="button" (click)="confirmDeleteId.set(null)">Annuler</button>
+                  </div>
+                </div>
+              } @else {
+                <div class="card-actions">
+                  <button class="button button-secondary" type="button" (click)="openEditForm(item)">Modifier</button>
+                  <button class="button button-secondary" type="button" (click)="confirmDeleteId.set(item.id)">Retirer</button>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+    }
+  }
+}
+
+<!-- ==================== ONGLET 2 : CERCLES D'ÉCHANGE ==================== -->
+@if (activeTab() === 'circles') {
+  @let cState = swapCircles();
+  @switch (cState.state) {
+    @case ('loading') {
+      <div class="card state-card" role="status">Calcul des matchs mutuels et cercles triangulaires (A → B → C → A)…</div>
+    }
+    @case ('error') {
+      <div class="card state-card notice-error" role="alert">
+        <p>{{ cState.message }}</p>
+        <button class="button button-primary" type="button" (click)="loadSwapCircles()">Réessayer</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (cState.value.directMatchesCount === 0 && cState.value.triangularCirclesCount === 0) {
+        <div class="card state-card">
+          <h3>Aucun cercle d'échange détecté pour l'instant</h3>
+          <p>Assure-toi d'avoir déclaré au moins une compétence <strong>Proposée (OFFERED)</strong> et une compétence <strong>Recherchée (WANTED)</strong>.</p>
+          <button class="button button-primary" type="button" (click)="openCreateForm()">+ Compléter mon profil</button>
+        </div>
+      } @else {
+        @if (cState.value.triangularCircles.length > 0) {
+          <section class="circles-section">
+            <h2 class="section-title">Cercles triangulaires à 3 membres (A → B → C → A)</h2>
+            <p class="section-sub">Débloque des échanges impossibles en 1-à-1 : chacun enseigne ce qu'il maîtrise et reçoit ce qu'il cherche.</p>
+            <div class="circles-list">
+              @for (circle of cState.value.triangularCircles; track circle.summary) {
+                <article class="card card-lavender circle-card">
+                  <div class="circle-head">
+                    <span class="badge badge-warning">Cercle 3-Way</span>
+                    <span class="score-pill">Compatibilité {{ circle.compatibilityScore }}%</span>
+                  </div>
+                  <div class="hops-chain">
+                    @for (hop of circle.hops; track hop.skillId + hop.fromUserId) {
+                      <div class="card hop-box">
+                        <div class="hop-users">
+                          <strong>{{ shortMemberId(hop.fromUserId, currentUserId()) }}</strong>
+                          <span aria-hidden="true">→</span>
+                          <strong>{{ shortMemberId(hop.toUserId, currentUserId()) }}</strong>
+                        </div>
+                        <div class="hop-skill">{{ hop.skillName }}</div>
+                        <div class="hop-badges">
+                          <span class="badge badge-success">{{ levelLabels[hop.mentorLevel] }}</span>
+                          <span class="badge" [class]="badgeMeta[hop.mentorBadge].tone">{{ badgeMeta[hop.mentorBadge].label }}</span>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                  <div class="circle-footer">
+                    <a class="button button-primary" routerLink="/mes-echanges">Lancer un échange →</a>
+                  </div>
+                </article>
+              }
+            </div>
+          </section>
+        }
+
+        @if (cState.value.directMatches.length > 0) {
+          <section class="circles-section">
+            <h2 class="section-title">Matchs directs mutuels (A ↔ B)</h2>
+            <div class="circles-list">
+              @for (match of cState.value.directMatches; track match.summary) {
+                <article class="card card-lime circle-card">
+                  <div class="circle-head">
+                    <span class="badge badge-info">Double match 2-Way</span>
+                    <span class="score-pill">Compatibilité {{ match.compatibilityScore }}%</span>
+                  </div>
+                  <div class="hops-chain two-col">
+                    @for (hop of match.hops; track hop.skillId + hop.fromUserId) {
+                      <div class="card hop-box">
+                        <div class="hop-users">
+                          <strong>{{ shortMemberId(hop.fromUserId, currentUserId()) }}</strong>
+                          <span aria-hidden="true">→</span>
+                          <strong>{{ shortMemberId(hop.toUserId, currentUserId()) }}</strong>
+                        </div>
+                        <div class="hop-skill">{{ hop.skillName }}</div>
+                        <div class="hop-badges">
+                          <span class="badge badge-success">{{ levelLabels[hop.mentorLevel] }}</span>
+                          <span class="badge" [class]="badgeMeta[hop.mentorBadge].tone">{{ badgeMeta[hop.mentorBadge].label }}</span>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                  <div class="circle-footer">
+                    <a class="button button-dark" routerLink="/mes-echanges">Proposer l'échange →</a>
+                  </div>
+                </article>
+              }
+            </div>
+          </section>
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,509 @@
+<header class="intro">
+  <div>
+    <h1 class="page-title">Découvrir les compétences</h1>
+    <p>Explore le catalogue, repère les compétences en pénurie sur le Radar Marché et découvre nos meilleurs mentors.</p>
+  </div>
+  <a class="button button-primary" routerLink="/mes-competences">+ Déclarer une compétence</a>
+</header>
+
+@if (notice(); as n) {
+  <div class="card notice" [class.card-lime]="n.success" [class.notice-error]="!n.success" [attr.role]="n.success ? 'status' : 'alert'">
+    <p>{{ n.message }}</p>
+    <button class="button button-secondary" type="button" (click)="notice.set(null)">Fermer</button>
+  </div>
+}
+
+<div class="tabs" role="tablist" aria-label="Explorer SkillSwap">
+  <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'catalog'" (click)="selectTab('catalog')">
+    Catalogue
+  </button>
+  <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'radar'" (click)="selectTab('radar')">
+    Radar Marché
+  </button>
+  <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'mentors'" (click)="selectTab('mentors')">
+    Reconnus par la communauté
+  </button>
+  @if (isAdmin()) {
+    <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'admin'" (click)="selectTab('admin')">
+      Administration
+    </button>
+  }
+</div>
+
+<!-- ==================== ONGLET 1 : CATALOGUE ==================== -->
+@if (activeTab() === 'catalog') {
+  <section class="search-panel card">
+    <form class="search-row" (ngSubmit)="applySearch()">
+      <div class="field search-field">
+        <label class="field-label" for="skill-search">Rechercher une compétence</label>
+        <input
+          id="skill-search"
+          class="input"
+          type="search"
+          name="searchQuery"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="searchQuery.set($event)"
+          placeholder="Spring Boot, Angular, Figma, Docker…"
+        />
+      </div>
+      <div class="search-actions">
+        <button class="button button-primary" type="submit">Rechercher</button>
+        @if (searchQuery() || selectedCategoryId()) {
+          <button class="button button-secondary" type="button" (click)="resetCatalogFilters()">Réinitialiser</button>
+        }
+      </div>
+    </form>
+
+    @let cats = categories();
+    @if (cats.state === 'ready') {
+      <div class="category-pills" role="group" aria-label="Filtrer par catégorie">
+        <button
+          type="button"
+          class="pill-btn"
+          [attr.aria-pressed]="selectedCategoryId() === null"
+          (click)="selectCategory(null)"
+        >
+          Toutes
+        </button>
+        @for (cat of cats.value; track cat.id) {
+          <button
+            type="button"
+            class="pill-btn"
+            [attr.aria-pressed]="selectedCategoryId() === cat.id"
+            (click)="selectCategory(cat.id)"
+          >
+            {{ cat.name }} <span class="pill-count">{{ cat.skillCount }}</span>
+          </button>
+        }
+      </div>
+    }
+  </section>
+
+  @let pageState = skillsPage();
+  @switch (pageState.state) {
+    @case ('loading') {
+      <div class="card state-card" role="status">Chargement du catalogue de compétences…</div>
+    }
+    @case ('error') {
+      <div class="card state-card notice-error" role="alert">
+        <p>{{ pageState.message }}</p>
+        <button class="button button-primary" type="button" (click)="loadCatalog()">Réessayer</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (pageState.value.content.length === 0) {
+        <div class="card state-card">
+          <h3>Aucune compétence trouvée</h3>
+          <p>Essaie un autre mot-clé ou réinitialise la catégorie sélectionnée.</p>
+          <button class="button button-secondary" type="button" (click)="resetCatalogFilters()">Tout afficher</button>
+        </div>
+      } @else {
+        <div class="skills-grid">
+          @for (skill of pageState.value.content; track skill.id) {
+            <article class="card card-interactive skill-card" [class.skill-selected]="inspectedSkill()?.id === skill.id">
+              <div class="skill-card-top">
+                <span class="badge badge-info">{{ skill.categoryName }}</span>
+                <span class="rating-pill" [attr.aria-label]="'Note moyenne ' + (skill.averageRating ?? 0) + ' sur 5'">
+                  ★ {{ (skill.averageRating ?? 0).toFixed(1) }}
+                  @if ((skill.ratingCount ?? 0) > 0) {
+                    <small>({{ skill.ratingCount }})</small>
+                  }
+                </span>
+              </div>
+              <h3>{{ skill.name }}</h3>
+              <p class="skill-desc">{{ skill.description || 'Compétence disponible pour un échange 1h = 1 crédit.' }}</p>
+              <div class="skill-card-footer">
+                <button class="button button-secondary" type="button" (click)="inspectSkillMentors(skill)">
+                  {{ inspectedSkill()?.id === skill.id ? 'Masquer les mentors' : 'Voir les mentors' }}
+                </button>
+                <a class="button button-dark" routerLink="/mes-echanges">Échanger</a>
+              </div>
+            </article>
+          }
+        </div>
+
+        @if (inspectedSkill(); as selected) {
+          <section class="card card-lavender mentor-drawer" aria-live="polite">
+            <div class="drawer-header">
+              <div>
+                <h2 class="section-title">Mentors disponibles pour « {{ selected.name }} »</h2>
+                <p>Parraine (endorse) un mentor fiable ou lance directement une demande d'échange.</p>
+              </div>
+              <button class="button button-secondary" type="button" (click)="inspectedSkill.set(null)">Fermer</button>
+            </div>
+
+            @if (!authenticated()) {
+              <div class="card state-card">
+                <p>Connecte-toi avec Keycloak pour consulter la liste des mentors actifs et recommander tes pairs.</p>
+                <button class="button button-primary" type="button" (click)="login()">Se connecter</button>
+              </div>
+            } @else {
+              @let mState = skillMentors();
+              @switch (mState.state) {
+                @case ('loading') {
+                  <p role="status">Recherche des mentors actifs…</p>
+                }
+                @case ('error') {
+                  <p class="field-error">{{ mState.message }}</p>
+                }
+                @case ('ready') {
+                  @if (mState.value.length === 0) {
+                    <div class="card state-card">
+                      <p>Aucun mentor n'offre encore « {{ selected.name }} ». Tu maîtrises cette compétence ?</p>
+                      <a class="button button-primary" routerLink="/mes-competences">Devenir le premier mentor</a>
+                    </div>
+                  } @else {
+                    <div class="mentors-grid">
+                      @for (m of mState.value; track m.id) {
+                        <div class="card mentor-card">
+                          <div class="mentor-top">
+                            <strong>{{ shortMemberId(m.userId, currentUserId()) }}</strong>
+                            <span class="badge badge-success">{{ levelLabels[m.level] }}</span>
+                          </div>
+                          @if (m.mentorBadge; as b) {
+                            <span class="badge" [class]="badgeMeta[b].tone">
+                              {{ badgeMeta[b].label }} · {{ m.endorsementCount ?? 0 }} parrainage(s)
+                            </span>
+                          }
+                          <p class="skill-desc">{{ m.description || 'Disponible pour partager cette compétence.' }}</p>
+                          <div class="mentor-actions">
+                            @if (m.userId !== currentUserId()) {
+                              <button
+                                class="button button-secondary"
+                                type="button"
+                                [disabled]="endorsingId() === m.id"
+                                (click)="endorseMentor(m.id)"
+                              >
+                                +1 Endorser
+                              </button>
+                              <a class="button button-primary" routerLink="/mes-echanges">Demander un échange</a>
+                            } @else {
+                              <span class="badge badge-info">Ton offre</span>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
+                }
+              }
+            }
+          </section>
+        }
+
+        @if (pageState.value.totalPages > 1) {
+          <nav class="pagination" aria-label="Pagination du catalogue">
+            <button
+              class="button button-secondary"
+              type="button"
+              [disabled]="pageState.value.first"
+              (click)="goToPage(pageIndex() - 1)"
+            >
+              ← Précédent
+            </button>
+            <span>Page {{ pageState.value.page + 1 }} sur {{ pageState.value.totalPages }} ({{ pageState.value.totalElements }} compétences)</span>
+            <button
+              class="button button-secondary"
+              type="button"
+              [disabled]="pageState.value.last"
+              (click)="goToPage(pageIndex() + 1)"
+            >
+              Suivant →
+            </button>
+          </nav>
+        }
+      }
+    }
+  }
+}
+
+<!-- ==================== ONGLET 2 : RADAR MARCHÉ ==================== -->
+@if (activeTab() === 'radar') {
+  @let rState = radar();
+  @switch (rState.state) {
+    @case ('loading') {
+      <div class="card state-card" role="status">Analyse de l'offre et de la demande en cours…</div>
+    }
+    @case ('error') {
+      <div class="card state-card notice-error" role="alert">
+        <p>{{ rState.message }}</p>
+        <button class="button button-primary" type="button" (click)="loadRadar()">Réessayer</button>
+      </div>
+    }
+    @case ('ready') {
+      <section class="kpi-grid" aria-label="Synthèse du marché des compétences">
+        <div class="card kpi-card peach">
+          <span>Pénuries critiques</span>
+          <strong>{{ rState.value.criticalShortagesCount }}</strong>
+        </div>
+        <div class="card kpi-card card-lavender">
+          <span>Haute demande</span>
+          <strong>{{ rState.value.highDemandCount }}</strong>
+        </div>
+        <div class="card kpi-card card-lime">
+          <span>Marché équilibré</span>
+          <strong>{{ rState.value.balancedCount }}</strong>
+        </div>
+        <div class="card kpi-card">
+          <span>Offre abondante</span>
+          <strong>{{ rState.value.saturatedCount }}</strong>
+        </div>
+      </section>
+
+      <div class="category-pills radar-filters" role="group" aria-label="Filtrer par statut de marché">
+        @for (opt of radarStatuses; track opt.label) {
+          <button
+            type="button"
+            class="pill-btn"
+            [attr.aria-pressed]="radarStatusFilter() === opt.value"
+            (click)="selectRadarStatus(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        }
+      </div>
+
+      <div class="radar-grid">
+        @for (item of rState.value.skills; track item.skillId) {
+          <article class="card radar-card">
+            <div class="skill-card-top">
+              <span class="badge" [class]="marketMeta[item.marketStatus].tone">
+                {{ marketMeta[item.marketStatus].label }}
+              </span>
+              @if (item.suggestedCreditMultiplier > 1) {
+                <span class="badge badge-success">Bonus {{ item.suggestedCreditMultiplier }}x crédit</span>
+              }
+            </div>
+            <h3>{{ item.skillName }}</h3>
+            <p class="radar-cat">
+              {{ item.categoryName }} · Tension : <strong>{{ item.tensionIndex }}</strong> ·
+              Rareté pédagogique : <strong>{{ item.pedagogicalRarityScore }}/100</strong> ({{ item.pedagogicalRarityLabel }})
+            </p>
+
+            <div class="ratio-bar" aria-hidden="true">
+              <div class="ratio-demand" [style.width.%]="demandBarWidth(item.offeredCount, item.wantedCount)"></div>
+            </div>
+            <div class="ratio-legend">
+              <span>Demandes : <strong>{{ item.wantedCount }}</strong></span>
+              <span>Mentors : <strong>{{ item.offeredCount }}</strong> ({{ item.expertMentorsCount }} experts)</span>
+            </div>
+            <p class="radar-note">{{ item.recommendation }}</p>
+          </article>
+        } @empty {
+          <div class="card state-card">Aucune compétence ne correspond à ce statut de marché.</div>
+        }
+      </div>
+    }
+  }
+}
+
+<!-- ==================== ONGLET 3 : TOP MENTORS ==================== -->
+@if (activeTab() === 'mentors') {
+  @if (!authenticated()) {
+    <div class="card state-card">
+      <h3>Connecte-toi pour découvrir le classement des Top Mentors</h3>
+      <p>Le classement est basé sur les endorsements validés par la communauté et le niveau d'expertise.</p>
+      <button class="button button-primary" type="button" (click)="login()">Se connecter avec Keycloak</button>
+    </div>
+  } @else {
+    <div class="card mentor-toolbar">
+      <p class="radar-cat" style="margin-bottom: 10px;">
+        Classement social basé sur les parrainages (endorsements) entre pairs et le niveau déclaré.
+      </p>
+      <div class="field">
+        <label class="field-label" for="mentor-skill-select">Filtrer par compétence</label>
+        <select id="mentor-skill-select" class="input" (change)="onMentorSkillChange($event)">
+          <option value="">Toutes les compétences</option>
+          @let pageState = skillsPage();
+          @if (pageState.state === 'ready') {
+            @for (s of pageState.value.content; track s.id) {
+              <option [value]="s.id">{{ s.name }}</option>
+            }
+          }
+        </select>
+      </div>
+    </div>
+
+    @let tmState = topMentors();
+    @switch (tmState.state) {
+      @case ('loading') {
+        <div class="card state-card" role="status">Chargement du classement des mentors…</div>
+      }
+      @case ('error') {
+        <div class="card state-card notice-error" role="alert">
+          <p>{{ tmState.message }}</p>
+          <button class="button button-primary" type="button" (click)="loadTopMentors()">Réessayer</button>
+        </div>
+      }
+      @case ('ready') {
+        @if (tmState.value.length === 0) {
+          <div class="card state-card">
+            <h3>Aucun mentor classé pour l'instant</h3>
+            <p>Déclare une compétence en tant que mentor pour apparaître dans le classement !</p>
+            <a class="button button-primary" routerLink="/mes-competences">Déclarer une compétence</a>
+          </div>
+        } @else {
+          <div class="mentors-grid">
+            @for (m of tmState.value; track m.userSkillId; let idx = $index) {
+              <article class="card card-interactive mentor-card">
+                <div class="mentor-top">
+                  <span class="rank-pill">#{{ idx + 1 }}</span>
+                  <strong>{{ shortMemberId(m.mentorUserId, currentUserId()) }}</strong>
+                  <span class="badge" [class]="badgeMeta[m.mentorBadge].tone">{{ m.mentorBadgeLabel }}</span>
+                </div>
+                <h3>{{ m.skillName }}</h3>
+                <p class="radar-cat">{{ m.categoryName }} · {{ levelLabels[m.level] }}</p>
+                <p class="endorsement-line"><strong>{{ m.endorsementCount }}</strong> parrainage(s) vérifié(s)</p>
+                <div class="mentor-actions">
+                  @if (m.mentorUserId !== currentUserId()) {
+                    <button
+                      class="button button-secondary"
+                      type="button"
+                      [disabled]="endorsingId() === m.userSkillId"
+                      (click)="endorseMentor(m.userSkillId)"
+                    >
+                      +1 Endorser
+                    </button>
+                    <a class="button button-primary" routerLink="/mes-echanges">Échanger</a>
+                  } @else {
+                    <span class="badge badge-info">C'est ton profil</span>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+        }
+      }
+    }
+  }
+}
+
+<!-- ==================== ONGLET 4 : ADMINISTRATION (ADMIN) ==================== -->
+@if (activeTab() === 'admin' && isAdmin()) {
+  @let st = stats();
+  @if (st.state === 'ready') {
+    <section class="kpi-grid" aria-label="Statistiques globales du catalogue">
+      <div class="card kpi-card card-lavender">
+        <span>Catégories</span>
+        <strong>{{ st.value.totalCategories }}</strong>
+      </div>
+      <div class="card kpi-card card-lime">
+        <span>Compétences</span>
+        <strong>{{ st.value.totalSkills }}</strong>
+      </div>
+      <div class="card kpi-card peach">
+        <span>Offres actives</span>
+        <strong>{{ st.value.totalOffered }}</strong>
+      </div>
+      <div class="card kpi-card">
+        <span>Demandes actives</span>
+        <strong>{{ st.value.totalWanted }}</strong>
+      </div>
+    </section>
+  }
+
+  <div class="admin-grid">
+    <form class="card admin-form" (ngSubmit)="createCategory()">
+      <h2 class="section-title">Nouvelle catégorie</h2>
+      <div class="field">
+        <label class="field-label" for="cat-name">Nom de la catégorie</label>
+        <input id="cat-name" class="input" name="newCategoryName" required [ngModel]="newCategoryName()" (ngModelChange)="newCategoryName.set($event)" placeholder="ex. Cloud & DevOps" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="cat-desc">Description</label>
+        <input id="cat-desc" class="input" name="newCategoryDesc" [ngModel]="newCategoryDesc()" (ngModelChange)="newCategoryDesc.set($event)" placeholder="Courte description…" />
+      </div>
+      <button class="button button-primary" type="submit" [disabled]="adminSaving() || !newCategoryName().trim()">Créer la catégorie</button>
+    </form>
+
+    <form class="card admin-form" (ngSubmit)="createSkill()">
+      <h2 class="section-title">Nouvelle compétence</h2>
+      <div class="field">
+        <label class="field-label" for="sk-name">Nom de la compétence</label>
+        <input id="sk-name" class="input" name="newSkillName" required [ngModel]="newSkillName()" (ngModelChange)="newSkillName.set($event)" placeholder="ex. Kubernetes" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="sk-cat">Catégorie parente</label>
+        <select id="sk-cat" class="input" name="newSkillCategoryId" [ngModel]="newSkillCategoryId()" (ngModelChange)="newSkillCategoryId.set(+$event)">
+          @let formCats = categories();
+          @if (formCats.state === 'ready') {
+            @for (c of formCats.value; track c.id) {
+              <option [value]="c.id">{{ c.name }}</option>
+            }
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="sk-desc">Description</label>
+        <input id="sk-desc" class="input" name="newSkillDesc" [ngModel]="newSkillDesc()" (ngModelChange)="newSkillDesc.set($event)" placeholder="Ce qu'on apprend avec cette compétence…" />
+      </div>
+      <button class="button button-primary" type="submit" [disabled]="adminSaving() || !newSkillName().trim()">Ajouter au catalogue</button>
+    </form>
+  </div>
+
+  @let dupState = duplicates();
+  <section class="card admin-list" style="margin-bottom: 24px;">
+    <div class="drawer-header">
+      <div>
+        <h2 class="section-title">Détection &amp; Fusion de doublons</h2>
+        <p class="radar-cat">Repère automatiquement les compétences similaires (ex. « SpringBoot » vs « Spring Boot ») et réaffecte les profils sans perte.</p>
+      </div>
+      <button class="button button-secondary" type="button" (click)="loadDuplicates()">Analyser</button>
+    </div>
+    @switch (dupState.state) {
+      @case ('loading') { <p role="status">Analyse lexicale du catalogue…</p> }
+      @case ('error') { <p class="field-error">{{ dupState.message }}</p> }
+      @case ('ready') {
+        @if (dupState.value.length === 0) {
+          <p class="radar-cat">Aucun doublon détecté : le catalogue est propre.</p>
+        } @else {
+          <div class="admin-cat-rows">
+            @for (dup of dupState.value; track dup.sourceSkillId + '-' + dup.targetSkillId) {
+              <div class="admin-cat-row">
+                <div>
+                  <strong>« {{ dup.sourceSkillName }} » → « {{ dup.targetSkillName }} »</strong>
+                  <span class="badge badge-warning" style="margin-left: 8px;">{{ dup.similarityScore }}%</span>
+                  <p class="radar-cat">{{ dup.reason }}</p>
+                </div>
+                <button
+                  class="button button-primary"
+                  type="button"
+                  [disabled]="mergingSourceId() === dup.sourceSkillId"
+                  (click)="mergeDuplicate(dup)"
+                >
+                  {{ mergingSourceId() === dup.sourceSkillId ? 'Fusion…' : 'Fusionner' }}
+                </button>
+              </div>
+            }
+          </div>
+        }
+      }
+    }
+  </section>
+
+  @let adminCats = categories();
+  @if (adminCats.state === 'ready') {
+    <section class="card admin-list">
+      <h2 class="section-title">Catégories existantes</h2>
+      <div class="admin-cat-rows">
+        @for (cat of adminCats.value; track cat.id) {
+          <div class="admin-cat-row">
+            <div>
+              <strong>{{ cat.name }}</strong>
+              <span class="radar-cat"> · {{ cat.skillCount }} compétence(s)</span>
+            </div>
+            <button
+              class="button button-secondary"
+              type="button"
+              [disabled]="adminSaving() || cat.skillCount > 0"
+              [title]="cat.skillCount > 0 ? 'Impossible de supprimer une catégorie non vide' : 'Supprimer'"
+              (click)="deleteCategory(cat)"
+            >
+              Supprimer
+            </button>
+          </div>
+        }
+      </div>
+    </section>
+  }
+}

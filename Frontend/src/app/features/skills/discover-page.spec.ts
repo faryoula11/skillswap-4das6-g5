@@ -1,0 +1,93 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { AuthService, UserProfile } from '../../core/auth/auth.service';
+import { DiscoverPage } from './discover-page';
+
+describe('DiscoverPage (/decouvrir)', () => {
+  let http: HttpTestingController;
+  const userSignal = signal<UserProfile | null>(null);
+
+  beforeEach(async () => {
+    userSignal.set(null);
+    await TestBed.configureTestingModule({
+      imports: [DiscoverPage],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: AuthService,
+          useValue: {
+            user: userSignal.asReadonly(),
+            authenticated: () => userSignal() !== null,
+            hasRole: (role: string) => userSignal()?.roles.includes(role) ?? false,
+            login: () => Promise.resolve(),
+          },
+        },
+      ],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('charge le catalogue public, les catégories et le radar marché', () => {
+    const fixture = TestBed.createComponent(DiscoverPage);
+    fixture.detectChanges();
+
+    http.expectOne('/api/categories').flush([
+      { id: 1, name: 'Développement Web', description: 'Web', skillCount: 2 },
+    ]);
+    http.expectOne('/api/skills?page=0&size=9').flush({
+      content: [
+        {
+          id: 1,
+          name: 'Spring Boot',
+          description: 'Microservices Java',
+          categoryId: 1,
+          categoryName: 'Développement Web',
+          averageRating: 4.8,
+          ratingCount: 5,
+        },
+      ],
+      page: 0,
+      size: 9,
+      totalElements: 1,
+      totalPages: 1,
+      first: true,
+      last: true,
+    });
+    http.expectOne('/api/skills/market-radar').flush({
+      totalSkillsAnalyzed: 1,
+      criticalShortagesCount: 1,
+      highDemandCount: 0,
+      balancedCount: 0,
+      saturatedCount: 0,
+      skills: [
+        {
+          skillId: 1,
+          skillName: 'Spring Boot',
+          categoryName: 'Développement Web',
+          offeredCount: 0,
+          wantedCount: 3,
+          expertMentorsCount: 0,
+          tensionIndex: 6,
+          pedagogicalRarityScore: 100,
+          pedagogicalRarityLabel: 'Très rare',
+          marketStatus: 'PENURIE_CRITIQUE',
+          suggestedCreditMultiplier: 1.5,
+          recommendation: 'Pénurie critique : bonus 1.5x suggéré.',
+        },
+      ],
+    });
+
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Spring Boot');
+    expect(el.textContent).toContain('4.8');
+    expect(el.textContent).toContain('Développement Web');
+  });
+});
