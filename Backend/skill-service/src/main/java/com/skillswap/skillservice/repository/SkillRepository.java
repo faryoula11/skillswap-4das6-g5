@@ -29,4 +29,7 @@ public interface SkillRepository extends JpaRepository<Skill, Long> {
 
     @Query("SELECT s.category.name, COUNT(s) FROM Skill s GROUP BY s.category.name")
     List<Object[]> countSkillsGroupedByCategory();
+
+    @Query("SELECT s.category.id, COUNT(s) FROM Skill s GROUP BY s.category.id")
+    List<Object[]> countSkillsGroupedByCategoryId();
 }

@@ -53,26 +53,41 @@ export class DiscoverPage {
   readonly inspectedSkill = signal<Skill | null>(null);
   readonly skillMentors = signal<Loadable<UserSkill[]>>({ state: 'loading' });
   readonly endorsingId = signal<number | null>(null);
+  readonly endorsedIds = signal<ReadonlySet<number>>(new Set());
 
   // --- Market Radar ---
   readonly radar = signal<Loadable<MarketRadarResponse>>({ state: 'loading' });
   readonly radarStatusFilter = signal<MarketStatus | null>(null);
+  readonly hideInactiveRadar = signal(false);
+  readonly visibleRadarSkills = computed(() => {
+    const r = this.radar();
+    if (r.state !== 'ready') return [];
+    return this.hideInactiveRadar()
+      ? r.value.skills.filter(s => s.marketStatus !== 'INACTIF')
+      : r.value.skills;
+  });
   readonly radarStatuses: readonly { readonly value: MarketStatus | null; readonly label: string }[] = [
     { value: null, label: 'Tous' },
     { value: 'PENURIE_CRITIQUE', label: 'Pénurie critique' },
     { value: 'HAUTE_DEMANDE', label: 'Haute demande' },
     { value: 'EQUILIBRE', label: 'Équilibré' },
     { value: 'SATURE', label: 'Offre abondante' },
+    { value: 'INACTIF', label: 'Inactif' },
   ];
 
   // --- Top Mentors ---
   readonly topMentors = signal<Loadable<TopMentor[]>>({ state: 'loading' });
   readonly mentorSkillFilter = signal<number | null>(null);
+  readonly allCatalogSkills = signal<readonly Skill[]>([]);
 
   // --- Espace Admin ---
   readonly stats = signal<Loadable<SkillsStats>>({ state: 'loading' });
   readonly duplicates = signal<Loadable<SkillDuplicateCandidate[]>>({ state: 'loading' });
   readonly mergingSourceId = signal<number | null>(null);
+  readonly editingSkillId = signal<number | null>(null);
+  readonly editSkillName = signal('');
+  readonly editSkillDesc = signal('');
+  readonly editSkillCategoryId = signal<number | null>(null);
   readonly statsByCategory = computed(() => {
     const s = this.stats();
     if (s.state !== 'ready') return [];
@@ -101,8 +116,12 @@ export class DiscoverPage {
     this.activeTab.set(tab);
     this.notice.set(null);
     if (tab === 'radar') this.loadRadar();
-    if (tab === 'mentors' && this.authenticated()) this.loadTopMentors();
+    if (tab === 'mentors' && this.authenticated()) {
+      this.loadAllCatalogSkills();
+      this.loadTopMentors();
+    }
     if (tab === 'admin' && this.isAdmin()) {
+      this.loadAllCatalogSkills();
       this.loadStats();
       this.loadDuplicates();
     }
@@ -190,10 +209,46 @@ export class DiscoverPage {
       });
   }
 
+  loadAllCatalogSkills(): void {
+    this.api
+      .searchSkills({ page: 0, size: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: page => this.allCatalogSkills.set(page.content),
+        error: () => {
+          // Garde la liste précédente si le chargement complet échoue
+        },
+      });
+  }
+
+  isEndorsed(userSkillId: number): boolean {
+    return this.endorsedIds().has(userSkillId);
+  }
+
   endorseMentor(userSkillId: number): void {
     if (!this.authenticated() || this.endorsingId() !== null) return;
     this.endorsingId.set(userSkillId);
     this.notice.set(null);
+
+    if (this.isEndorsed(userSkillId)) {
+      this.api
+        .removeEndorsement(userSkillId)
+        .pipe(
+          finalize(() => this.endorsingId.set(null)),
+          takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe({
+          next: () => {
+            const next = new Set(this.endorsedIds());
+            next.delete(userSkillId);
+            this.endorsedIds.set(next);
+            this.notice.set({ success: true, message: 'Parrainage retiré avec succès.' });
+            this.refreshAfterEndorsementChange();
+          },
+          error: err => this.notice.set({ success: false, message: extractApiError(err) }),
+        });
+      return;
+    }
 
     this.api
       .endorseUserSkill(userSkillId, 'Mentor recommandé via SkillSwap')
@@ -203,19 +258,33 @@ export class DiscoverPage {
       )
       .subscribe({
         next: summary => {
+          const next = new Set(this.endorsedIds());
+          next.add(userSkillId);
+          this.endorsedIds.set(next);
           this.notice.set({
             success: true,
             message: `Recommandation ajoutée ! Badge mentor : ${summary.mentorBadgeLabel} (${summary.endorsementCount}).`,
           });
-          const inspected = this.inspectedSkill();
-          if (inspected) {
-            this.inspectedSkill.set(null);
-            this.inspectSkillMentors(inspected);
-          }
-          if (this.activeTab() === 'mentors') this.loadTopMentors();
+          this.refreshAfterEndorsementChange();
         },
-        error: err => this.notice.set({ success: false, message: extractApiError(err) }),
+        error: err => {
+          if ((err as { status?: number } | null)?.status === 409) {
+            const next = new Set(this.endorsedIds());
+            next.add(userSkillId);
+            this.endorsedIds.set(next);
+          }
+          this.notice.set({ success: false, message: extractApiError(err) });
+        },
       });
+  }
+
+  private refreshAfterEndorsementChange(): void {
+    const inspected = this.inspectedSkill();
+    if (inspected) {
+      this.inspectedSkill.set(null);
+      this.inspectSkillMentors(inspected);
+    }
+    if (this.activeTab() === 'mentors') this.loadTopMentors();
   }
 
   // --- Market Radar ---
@@ -248,7 +317,15 @@ export class DiscoverPage {
       .getTopMentors(this.mentorSkillFilter(), 15)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: list => this.topMentors.set({ state: 'ready', value: list }),
+        next: list => {
+          this.topMentors.set({ state: 'ready', value: list });
+          const endorsed = new Set(this.endorsedIds());
+          for (const item of list) {
+            if (item.endorsedByMe) endorsed.add(item.userSkillId);
+            else if (item.endorsedByMe === false) endorsed.delete(item.userSkillId);
+          }
+          this.endorsedIds.set(endorsed);
+        },
         error: err => this.topMentors.set({ state: 'error', message: extractApiError(err) }),
       });
   }
@@ -301,6 +378,7 @@ export class DiscoverPage {
           });
           this.loadDuplicates();
           this.loadCatalog();
+          this.loadAllCatalogSkills();
           this.loadCategories();
           this.loadStats();
         },
@@ -351,7 +429,74 @@ export class DiscoverPage {
           this.newSkillDesc.set('');
           this.notice.set({ success: true, message: `Compétence « ${created.name} » ajoutée au catalogue.` });
           this.loadCatalog();
+          this.loadAllCatalogSkills();
           this.loadCategories();
+          this.loadDuplicates();
+          this.loadStats();
+        },
+        error: err => this.notice.set({ success: false, message: extractApiError(err) }),
+      });
+  }
+
+  startEditSkill(skill: Skill): void {
+    this.editingSkillId.set(skill.id);
+    this.editSkillName.set(skill.name);
+    this.editSkillDesc.set(skill.description ?? '');
+    this.editSkillCategoryId.set(skill.categoryId);
+    this.notice.set(null);
+  }
+
+  cancelEditSkill(): void {
+    this.editingSkillId.set(null);
+  }
+
+  saveEditSkill(): void {
+    const id = this.editingSkillId();
+    const name = this.editSkillName().trim();
+    const categoryId = this.editSkillCategoryId();
+    if (!id || !name || !categoryId || this.adminSaving()) return;
+    this.adminSaving.set(true);
+    this.notice.set(null);
+
+    this.api
+      .updateSkill(id, { name, description: this.editSkillDesc().trim(), categoryId })
+      .pipe(
+        finalize(() => this.adminSaving.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: updated => {
+          this.editingSkillId.set(null);
+          this.notice.set({ success: true, message: `Compétence « ${updated.name} » mise à jour.` });
+          this.loadCatalog();
+          this.loadAllCatalogSkills();
+          this.loadCategories();
+          this.loadDuplicates();
+          this.loadStats();
+        },
+        error: err => this.notice.set({ success: false, message: extractApiError(err) }),
+      });
+  }
+
+  deleteSkill(skill: Skill): void {
+    if (this.adminSaving()) return;
+    this.adminSaving.set(true);
+    this.notice.set(null);
+
+    this.api
+      .deleteSkill(skill.id)
+      .pipe(
+        finalize(() => this.adminSaving.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          if (this.editingSkillId() === skill.id) this.editingSkillId.set(null);
+          this.notice.set({ success: true, message: `Compétence « ${skill.name} » supprimée du catalogue.` });
+          this.loadCatalog();
+          this.loadAllCatalogSkills();
+          this.loadCategories();
+          this.loadDuplicates();
           this.loadStats();
         },
         error: err => this.notice.set({ success: false, message: extractApiError(err) }),

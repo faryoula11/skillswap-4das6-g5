@@ -171,6 +171,7 @@ export interface TopMentor {
   readonly endorsementCount: number;
   readonly mentorBadge: MentorBadge;
   readonly mentorBadgeLabel: string;
+  readonly endorsedByMe?: boolean;
 }
 
 export type Loadable<T> =

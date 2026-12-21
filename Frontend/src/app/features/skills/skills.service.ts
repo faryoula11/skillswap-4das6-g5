@@ -53,6 +53,10 @@ export class SkillsService {
     return this.http.post<Skill>('/api/skills', request);
   }
 
+  updateSkill(id: number, request: SkillRequest): Observable<Skill> {
+    return this.http.put<Skill>(`/api/skills/${id}`, request);
+  }
+
   deleteSkill(id: number): Observable<void> {
     return this.http.delete<void>(`/api/skills/${id}`);
   }
