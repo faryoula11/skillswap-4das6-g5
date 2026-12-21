@@ -10,7 +10,9 @@ import com.skillswap.skillservice.repository.SkillRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
@@ -27,8 +29,17 @@ public class CategoryService {
 
     @Transactional(readOnly = true)
     public List<CategoryResponse> getAllCategories() {
+        Map<Long, Long> countsByCategoryId = new HashMap<>();
+        for (Object[] row : skillRepository.countSkillsGroupedByCategoryId()) {
+            countsByCategoryId.put((Long) row[0], (Long) row[1]);
+        }
         return categoryRepository.findAll().stream()
-            .map(this::mapToResponse)
+            .map(category -> new CategoryResponse(
+                category.getId(),
+                category.getName(),
+                category.getDescription(),
+                countsByCategoryId.getOrDefault(category.getId(), 0L)
+            ))
             .collect(Collectors.toList());
     }
 

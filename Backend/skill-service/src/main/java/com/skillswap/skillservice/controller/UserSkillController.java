@@ -243,8 +243,11 @@ public class UserSkillController {
         @RequestParam(required = false) Long skillId,
 
         @Parameter(description = "Nombre maximum de mentors à retourner (1 à 50)", example = "10")
-        @RequestParam(defaultValue = "10") int limit
+        @RequestParam(defaultValue = "10") int limit,
+
+        HttpServletRequest httpRequest
     ) {
-        return ResponseEntity.ok(endorsementService.getTopMentors(skillId, limit));
+        String currentUserId = securityHelper.getUserId(httpRequest);
+        return ResponseEntity.ok(endorsementService.getTopMentors(skillId, limit, currentUserId));
     }
 }

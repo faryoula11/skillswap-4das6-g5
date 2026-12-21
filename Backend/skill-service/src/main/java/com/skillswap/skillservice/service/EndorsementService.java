@@ -21,6 +21,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Service de parrainage / endorsements entre pairs et calcul dynamique des badges Mentor.
@@ -84,6 +85,11 @@ public class EndorsementService {
 
     @Transactional(readOnly = true)
     public List<TopMentorResponse> getTopMentors(Long skillId, int limit) {
+        return getTopMentors(skillId, limit, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TopMentorResponse> getTopMentors(Long skillId, int limit, String currentUserId) {
         int safeLimit = Math.max(1, Math.min(limit, 50));
 
         List<UserSkill> offeredSkills = (skillId != null)
@@ -91,6 +97,9 @@ public class EndorsementService {
             : userSkillRepository.findByTypeAndActiveTrue(SkillType.OFFERED);
 
         Map<Long, Long> countsByUserSkill = loadEndorsementCountsMap();
+        Set<Long> endorsedByCurrentUser = (currentUserId != null && !currentUserId.isBlank())
+            ? endorsementRepository.findEndorsedUserSkillIdsByEndorser(currentUserId)
+            : Set.of();
 
         return offeredSkills.stream()
             .map(us -> {
@@ -105,12 +114,13 @@ public class EndorsementService {
                     us.getLevel(),
                     count,
                     badge,
-                    badge.getLabel()
+                    badge.getLabel(),
+                    endorsedByCurrentUser.contains(us.getId())
                 );
             })
             .sorted(Comparator
                 .comparingLong(TopMentorResponse::endorsementCount).reversed()
-                .thenComparingInt(m -> levelRank(m.level())).reversed()
+                .thenComparingInt(m -> -levelRank(m.level()))
                 .thenComparing(TopMentorResponse::skillName))
             .limit(safeLimit)
             .toList();
