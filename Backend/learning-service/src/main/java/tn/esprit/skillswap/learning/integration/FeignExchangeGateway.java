@@ -34,21 +34,21 @@ public class FeignExchangeGateway implements ExchangeGateway {
     }
 
     @Override
-    public boolean isCompletedParticipant(Long exchangeId, String learnerId) {
+    public boolean isCompletedParticipant(Long exchangeId, String learnerId, Long skillId) {
         // Lu ici, sur le thread de la requete : le circuit breaker execute l'appel sur un autre thread.
         String authorization = currentAuthorization();
         return circuitBreakers.create(CIRCUIT).run(
-                () -> fetch(exchangeId, authorization, learnerId),
+                () -> fetch(exchangeId, authorization, learnerId, skillId),
                 error -> {
                     log.warn("exchange-service indisponible pour l'echange {} : {}", exchangeId, error.toString());
                     return false;
                 });
     }
 
-    private boolean fetch(Long exchangeId, String authorization, String learnerId) {
+    private boolean fetch(Long exchangeId, String authorization, String learnerId, Long skillId) {
         try {
             ExchangeView exchange = client.getById(exchangeId, authorization);
-            return exchange != null && exchange.isCompletedWith(learnerId);
+            return exchange != null && exchange.isCompletedWith(learnerId, skillId);
         } catch (FeignException.Forbidden | FeignException.NotFound e) {
             return false;
         }
