@@ -50,8 +50,8 @@
               <h3>{{ item.skillName }}</h3>
               <p class="rec-reason">{{ item.reason }}</p>
               <div class="rec-actions">
-                <button class="button button-secondary" type="button" (click)="selectSkillForTeachers(item.skillId)">
-                  Meilleurs mentors
+                <button class="button button-secondary" type="button" (click)="findTeachers(item.skillId)">
+                  Trouver un formateur
                 </button>
                 <a class="button button-dark" routerLink="/mes-competences">Ajouter</a>
               </div>
@@ -67,7 +67,7 @@
 <section class="rec-section" aria-labelledby="rec-teachers-title">
   <div class="section-head">
     <div>
-      <h2 class="section-title" id="rec-teachers-title">Meilleurs résultats d'enseignement</h2>
+      <h2 #teachersTitle class="section-title" id="rec-teachers-title" tabindex="-1">Meilleurs résultats d'enseignement</h2>
       <p style="margin: 4px 0 0; color: var(--color-muted); font-size: .9rem;">
         Classement comportemental basé sur les avis réels (RATED) et le nombre d'échanges complétés (TAUGHT) dans Neo4j.
       </p>
@@ -115,9 +115,11 @@
                 <span>★ <strong>{{ t.averageRating.toFixed(1) }}</strong> / 5</span>
                 <span><strong>{{ t.completedExchanges }}</strong> échange(s)</span>
               </div>
-              <div class="rec-actions">
-                <a class="button button-primary" routerLink="/mes-echanges">Demander un échange →</a>
-              </div>
+              @if (t.userId !== currentUserId()) {
+                <div class="rec-actions">
+                  <a class="button button-primary" routerLink="/mes-echanges" [state]="requestState(t.userId, t.skillId)">Demander un échange →</a>
+                </div>
+              }
             </article>
           }
         </div>

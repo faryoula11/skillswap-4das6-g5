@@ -123,6 +123,34 @@ export const SKILL_LEVEL: Record<SkillLevel, string> = {
   EXPERT: 'expert',
 };
 
+/**
+ * Demande préparée par une autre page (« Pour toi ») : formateur et compétence à présélectionner dans le formulaire.
+ * Transmise par l'état de navigation, jamais dans l'URL, pour ne pas exposer l'identifiant Keycloak.
+ * Elle ne vaut pas validation : l'offre est revérifiée, puis le backend refait tous ses contrôles à l'envoi.
+ */
+export interface PreparedRequest {
+  readonly teacherId: string;
+  readonly skillId: number;
+}
+
+/** Clé de la demande préparée dans l'état de navigation. */
+export const PREPARED_REQUEST = 'skillswapPreparedRequest';
+
+/** État de navigation à passer à « Mes échanges » (`[state]` d'un routerLink). */
+export function preparedRequestState(teacherId: string, skillId: number): Record<string, PreparedRequest> {
+  return { [PREPARED_REQUEST]: { teacherId, skillId } };
+}
+
+/** Lit une demande préparée ; toute valeur mal formée est ignorée. */
+export function preparedRequestFrom(value: unknown): PreparedRequest | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { teacherId, skillId } = value as Record<string, unknown>;
+  return typeof teacherId === 'string' && teacherId.trim() !== '' && teacherId.length <= 64
+    && typeof skillId === 'number' && Number.isSafeInteger(skillId) && skillId > 0
+    ? { teacherId, skillId }
+    : null;
+}
+
 /** Une offre se demande si elle est active et proposée par un autre membre. */
 export function isRequestable(offer: SkillOffer, userId: string | undefined): boolean {
   return !!userId && offer.userId !== userId && offer.active && offer.type === 'OFFERED';

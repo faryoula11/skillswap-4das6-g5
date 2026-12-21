@@ -8,7 +8,9 @@
 </header>
 
 @if (creating()) {
-  <app-exchange-request (created)="requestCreated()" (closed)="closeRequest()" (outdated)="refresh()" />
+  <app-exchange-request [offer]="preparedOffer()" (created)="requestCreated()" (closed)="closeRequest()" (outdated)="refresh()" />
+} @else if (checkingOffer()) {
+  <app-exchange-state kind="loading" heading="Vérification de l'offre du formateur…" [inline]="true" [rows]="1" />
 }
 
 <section class="statistics" aria-label="Statistiques de mes échanges" [attr.aria-busy]="statistics().state === 'loading'">

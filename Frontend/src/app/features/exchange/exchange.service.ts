@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { Exchange, ExchangeAction, ExchangeStatistics, HistoryQuery, PageResponse, PartnerName, SessionAction, SessionSlot, Skill, SkillOffer, SpringPage, TrainingSession } from './exchange.models';
 
 /** Nombre d'offres par page. */
@@ -41,6 +41,18 @@ export class ExchangeService {
     return this.http.get<PageResponse<SkillOffer>>('/api/user-skills', {
       params: { type: 'OFFERED', page, size: OFFERS_PAGE_SIZE },
     });
+  }
+  /**
+   * Offre d'un formateur pour une compétence, telle que skill-service la connaît maintenant ;
+   * l'offre active en priorité, sinon l'offre inactive, sinon `null`.
+   */
+  findOffer(teacherId: string, skillId: number): Observable<SkillOffer | null> {
+    return this.http.get<PageResponse<SkillOffer>>('/api/user-skills', {
+      params: { userId: teacherId, skillId, type: 'OFFERED', page: 0, size: OFFERS_PAGE_SIZE },
+    }).pipe(map(({ content }) => {
+      const matching = content.filter(offer => offer.userId === teacherId && offer.skillId === skillId && offer.type === 'OFFERED');
+      return matching.find(offer => offer.active) ?? matching[0] ?? null;
+    }));
   }
   createExchange(offer: SkillOffer): Observable<Exchange> {
     return this.http.post<Exchange>('/api/exchanges', { receiverKeycloakId: offer.userId, skillId: offer.skillId });

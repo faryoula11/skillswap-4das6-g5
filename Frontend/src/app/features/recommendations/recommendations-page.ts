@@ -1,7 +1,8 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { preparedRequestState } from '../exchange/exchange.models';
 import { Loadable, SKILL_LEVEL_LABELS, Skill, SkillLevel, shortMemberId } from '../skills/skills.models';
 import { SkillsService } from '../skills/skills.service';
 import {
@@ -34,6 +35,9 @@ export class RecommendationsPage {
   readonly graphStats = signal<Loadable<GraphStats>>({ state: 'loading' });
 
   readonly shortMemberId = shortMemberId;
+  /** Formateur et compétence transmis à « Mes échanges » sans les mettre dans l'URL. */
+  readonly requestState = preparedRequestState;
+  private readonly teachersTitle = viewChild<ElementRef<HTMLElement>>('teachersTitle');
 
   constructor() {
     this.loadAll();
@@ -75,6 +79,16 @@ export class RecommendationsPage {
         },
         error: () => undefined,
       });
+  }
+
+  /** « Trouver un formateur » : charge les formateurs de la compétence et amène l'utilisateur à leur liste. */
+  findTeachers(skillId: number): void {
+    this.selectSkillForTeachers(skillId);
+    const title = this.teachersTitle()?.nativeElement;
+    if (!title) return;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    title.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    title.focus({ preventScroll: true });
   }
 
   onSkillSelectChange(event: Event): void {
