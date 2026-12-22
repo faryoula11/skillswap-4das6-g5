@@ -1,5 +1,8 @@
 package tn.esprit.reviewservice.review.service;
 
+import tn.esprit.reviewservice.review.client.ExchangeClient;
+import tn.esprit.reviewservice.review.client.ExchangeDto;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tn.esprit.reviewservice.common.exception.ConflictException;
@@ -19,13 +22,25 @@ public class ReviewService {
 
     private final ReviewRepository repository;
     private final ReviewMapper mapper;
+    private final ExchangeClient exchangeClient;
 
     public ReviewResponse create(ReviewRequest request, String reviewerId) {
         if (reviewerId.equals(request.reviewedId()))
             throw new ConflictException("Tu ne peux pas t'évaluer toi-même");
         if (repository.existsByExchangeIdAndReviewerId(request.exchangeId(), reviewerId))
             throw new ConflictException("Tu as déjà donné un avis pour cet échange");
-        // TODO : vérifier via Feign que l'échange est terminé
+        ExchangeDto exchange = exchangeClient.getById(request.exchangeId());
+        if (!"COMPLETED".equals(exchange.status()))
+            throw new ConflictException("L'échange n'est pas encore terminé");
+        String other;
+        if (reviewerId.equals(exchange.requesterKeycloakId()))
+            other = exchange.receiverKeycloakId();
+        else if (reviewerId.equals(exchange.receiverKeycloakId()))
+            other = exchange.requesterKeycloakId();
+        else
+            throw new ConflictException("Tu n'as pas participé à cet échange");
+        if (!request.reviewedId().equals(other))
+            throw new ConflictException("Tu peux évaluer seulement l'autre participant de l'échange");
         return mapper.toResponse(repository.save(mapper.toEntity(request, reviewerId)));
     }
 
