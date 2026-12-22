@@ -61,7 +61,8 @@ L'identifiant du membre est le claim `sub` du jeton ; les rôles viennent de
 
 | Méthode | Endpoint | Rôle | Codes |
 |---|---|---|---|
-| GET | `/topics?skillId=&status=&q=&page=&size=` | Rechercher des sujets (public) | 200, 400 |
+| GET | `/topics?skillId=&q=&view=&author=&sort=&page=&size=` | Le fil (public). `view` = ALL, UNANSWERED, RESOLVED ; `author` = ANYONE, ME, ANSWERED_BY_ME (JWT requis) ; `sort` = RECENT, ANSWERS. Chaque sujet résolu contient `acceptedAnswer` | 200, 400, 401 |
+| GET | `/stats` | Chiffres de la page Forum (public) : compteurs, 4 compétences les plus actives, experts actifs | 200 |
 | GET | `/topics/{id}` | Consulter un sujet (public) | 200, 404 |
 | GET | `/me/topics` | Mes sujets | 200, 401 |
 | POST | `/topics` | Créer un sujet (vérifie la compétence) | 201, 400, 401, 404, 503 |
@@ -165,8 +166,8 @@ skill-service et RabbitMQ y sont simulés, et le membre connecté est un JWT de 
             - SetPath=/v3/api-docs
 ```
 
-**Config Server** : le fichier `config-server-forum-service.yml` fourni à la racine de ce dossier
-est à copier dans `Backend/config-server/src/main/resources/config/forum-service.yml`.
+**Config Server** : la configuration centralisée du forum est dans
+`Backend/config-server/src/main/resources/config/forum-service.yml`.
 
 ## À aligner avec l'équipe
 

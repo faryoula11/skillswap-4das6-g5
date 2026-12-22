@@ -32,9 +32,17 @@ public class Topic {
     @Column(nullable = false, length = 64)
     private String authorId;
 
+    /** Nom affiché de l'auteur (claim "name" ou "preferred_username" du JWT), copié à la création. */
+    @Column(name = "author_name", length = 120)
+    private String authorName;
+
     /** Compétence concernée, vérifiée auprès de skill-service à la création. */
     @Column(nullable = false)
     private Long skillId;
+
+    /** Nom de la compétence renvoyé par skill-service au moment de la création (affichage). */
+    @Column(name = "skill_name", length = 100)
+    private String skillName;
 
     /** Échange lié (optionnel) : question posée après une séance, vérifiée auprès de exchange-service. */
     @Column(name = "exchange_id")
@@ -84,6 +92,10 @@ public class Topic {
     public void setContent(String content) { this.content = content; }
     public String getAuthorId() { return authorId; }
     public void setAuthorId(String authorId) { this.authorId = authorId; }
+    public String getAuthorName() { return authorName; }
+    public void setAuthorName(String authorName) { this.authorName = authorName; }
+    public String getSkillName() { return skillName; }
+    public void setSkillName(String skillName) { this.skillName = skillName; }
     public Long getSkillId() { return skillId; }
     public void setSkillId(Long skillId) { this.skillId = skillId; }
     public Long getExchangeId() { return exchangeId; }

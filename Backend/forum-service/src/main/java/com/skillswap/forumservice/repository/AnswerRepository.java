@@ -1,5 +1,7 @@
 package com.skillswap.forumservice.repository;
 
+import java.util.List;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -17,6 +19,26 @@ public interface AnswerRepository extends JpaRepository<Answer, Long> {
             order by a.accepted desc, a.score desc, a.createdAt asc
             """)
     Page<Answer> findByTopicOrdered(@Param("topicId") Long topicId, Pageable pageable);
+
+    /** Membres qui répondent le plus : [authorId, authorName, réponses, meilleures réponses]. */
+    @Query("""
+            select a.authorId, max(a.authorName), count(a), sum(case when a.accepted = true then 1 else 0 end)
+            from Answer a
+            where a.authorId <> 'deleted-user'
+            group by a.authorId
+            order by sum(case when a.accepted = true then 1 else 0 end) desc, count(a) desc
+            """)
+    List<Object[]> activeAuthors(Pageable pageable);
+
+    /** Compétences où un membre répond le plus : [skillId, skillName]. */
+    @Query("""
+            select t.skillId, max(t.skillName)
+            from Answer a join a.topic t
+            where a.authorId = :authorId
+            group by t.skillId
+            order by count(a) desc
+            """)
+    List<Object[]> topSkillsOf(@Param("authorId") String authorId, Pageable pageable);
 
     @Modifying
     @Query("update Answer a set a.authorId = :anonymous where a.authorId = :authorId")

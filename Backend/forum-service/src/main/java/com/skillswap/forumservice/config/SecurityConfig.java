@@ -36,7 +36,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/forum/topics", "/api/forum/topics/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/forum/topics", "/api/forum/topics/**", "/api/forum/stats").permitAll()
                         .requestMatchers("/api/forum/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex

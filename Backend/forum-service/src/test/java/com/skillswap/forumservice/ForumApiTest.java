@@ -264,6 +264,49 @@ class ForumApiTest {
     }
 
     @Test
+    void feedFiltersPreviewAndStats() throws Exception {
+        // Deux sujets d'alice sur la compétence 77 (isolée des autres tests)
+        String body = "{\"title\":\"Question fil %s\",\"content\":\"Contenu de la question %s\",\"skillId\":77}";
+        long first = json.readTree(mvc.perform(post("/api/forum/topics").with(as("alice"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body.formatted("un", "un")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.authorName").value("alice"))
+                .andExpect(jsonPath("$.skillName").value("Python"))
+                .andReturn().getResponse().getContentAsString()).get("id").asLong();
+        mvc.perform(post("/api/forum/topics").with(as("alice"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body.formatted("deux", "deux")))
+                .andExpect(status().isCreated());
+
+        // bob répond au premier, alice choisit sa réponse : le premier devient "résolu"
+        long answerId = addAnswer(first, "bob");
+        mvc.perform(patch("/api/forum/answers/" + answerId + "/accept").with(as("alice"))).andExpect(status().isOk());
+
+        mvc.perform(get("/api/forum/topics").param("skillId", "77").param("view", "UNANSWERED"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/forum/topics").param("skillId", "77").param("view", "RESOLVED"))
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].acceptedAnswer.authorName").value("bob"))
+                .andExpect(jsonPath("$.content[0].acceptedAnswer.accepted").value(true));
+        mvc.perform(get("/api/forum/topics").param("skillId", "77").param("sort", "ANSWERS"))
+                .andExpect(jsonPath("$.content[0].id").value(first));
+
+        // Vues personnelles
+        mvc.perform(get("/api/forum/topics").param("skillId", "77").param("author", "ME").with(as("alice")))
+                .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/api/forum/topics").param("skillId", "77").param("author", "ANSWERED_BY_ME").with(as("bob")))
+                .andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/forum/topics").param("author", "ME"))
+                .andExpect(status().isUnauthorized());
+
+        // Statistiques publiques
+        mvc.perform(get("/api/forum/stats"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalTopics").isNumber())
+                .andExpect(jsonPath("$.skills").isArray())
+                .andExpect(jsonPath("$.experts[?(@.userId == 'bob')].acceptedAnswers").exists());
+    }
+
+    @Test
     void searchFindsByKeyword() throws Exception {
         createTopic("alice");
         mvc.perform(get("/api/forum/topics").param("q", "python"))

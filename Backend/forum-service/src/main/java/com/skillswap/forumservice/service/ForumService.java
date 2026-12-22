@@ -1,10 +1,9 @@
 package com.skillswap.forumservice.service;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.skillswap.forumservice.dto.*;
@@ -12,14 +11,17 @@ import com.skillswap.forumservice.entity.*;
 import com.skillswap.forumservice.exception.ConflictException;
 import com.skillswap.forumservice.exception.ForbiddenException;
 import com.skillswap.forumservice.exception.NotFoundException;
+import com.skillswap.forumservice.exception.UnauthorizedException;
 import com.skillswap.forumservice.messaging.ForumEventPublisher;
 import com.skillswap.forumservice.messaging.RoutingKeys;
 import com.skillswap.forumservice.repository.*;
 import com.skillswap.forumservice.security.AuthenticatedUser;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -43,7 +45,11 @@ import java.util.Set;
 public class ForumService {
 
     private static final int MAX_PAGE_SIZE = 50;
-    private static final Logger log = LoggerFactory.getLogger(ForumService.class);
+    /** Noms répétés (champ de tri, clés des événements, fin des messages d'erreur). */
+    private static final String CREATED_AT = "createdAt";
+    private static final String TOPIC_ID = "topicId";
+    private static final String SKILL_ID = "skillId";
+    private static final String NOT_FOUND = " introuvable.";
 
     private final TopicRepository topics;
     private final AnswerRepository answers;
@@ -70,45 +76,88 @@ public class ForumService {
 
     // ------------------------------------------------------------------ sujets
 
+    /**
+     * Le fil du forum : filtres combinables (compétence, statut, mot-clé, état, auteur) et tri.
+     * Les filtres "mes questions" et "mes réponses" demandent un membre connecté (sinon 401).
+     */
     @Transactional(readOnly = true)
-    public PageResponse<TopicResponse> searchTopics(Long skillId, TopicStatus status, String q, int page, int size) {
-        String pattern = "%" + (q == null ? "" : q.trim().toLowerCase()) + "%";
-        Page<Topic> result = topics.search(skillId, status, pattern,
-                PageRequest.of(page, clamp(size), Sort.by(Sort.Direction.DESC, "createdAt")));
-        return PageResponse.of(result, TopicResponse::from);
+    public PageResponse<TopicResponse> searchTopics(Long skillId, TopicStatus status, String q, TopicView view,
+                                                    TopicAuthor author, TopicSort sort, AuthenticatedUser user,
+                                                    int page, int size) {
+        TopicView v = view == null ? TopicView.ALL : view;
+        TopicAuthor who = author == null ? TopicAuthor.ANYONE : author;
+        if (who != TopicAuthor.ANYONE && user == null) {
+            throw new UnauthorizedException("Connecte-toi pour voir tes questions et tes réponses.");
+        }
+        String pattern = (q == null || q.isBlank()) ? null : "%" + q.trim().toLowerCase() + "%";
+        Specification<Topic> statusSpec = (root, query, cb) -> status == null ? null : cb.equal(root.get("status"), status);
+        Specification<Topic> spec = Specification.allOf(
+                TopicSpecifications.skill(skillId),
+                statusSpec,
+                TopicSpecifications.keyword(pattern),
+                TopicSpecifications.view(v),
+                TopicSpecifications.author(who, user == null ? null : user.id()));
+        Sort order = sort == TopicSort.ANSWERS
+                ? Sort.by(Sort.Order.desc("answerCount"), Sort.Order.desc(CREATED_AT))
+                : Sort.by(Sort.Direction.DESC, CREATED_AT);
+        Page<Topic> result = topics.findAll(spec, PageRequest.of(page, clamp(size), order));
+        return PageResponse.of(result, this::toTopicResponse);
+    }
+
+    /** Chiffres du haut de la page : compteurs, tuiles par compétence, experts actifs. */
+    @Transactional(readOnly = true)
+    public ForumStatsResponse stats() {
+        List<ForumStatsResponse.SkillStat> skills = topics.skillStats(PageRequest.of(0, 4)).stream()
+                .map(row -> new ForumStatsResponse.SkillStat((Long) row[0], (String) row[1],
+                        number(row[2]), number(row[3])))
+                .toList();
+        List<ForumStatsResponse.ActiveExpert> active = answers.activeAuthors(PageRequest.of(0, 6)).stream()
+                .map(row -> {
+                    String userId = (String) row[0];
+                    List<String> topSkills = answers.topSkillsOf(userId, PageRequest.of(0, 2)).stream()
+                            .map(s -> s[1] != null ? (String) s[1] : "Compétence #" + s[0])
+                            .toList();
+                    return new ForumStatsResponse.ActiveExpert(userId, (String) row[1],
+                            number(row[2]), number(row[3]), topSkills);
+                })
+                .toList();
+        return new ForumStatsResponse(topics.count(), topics.countByAnswerCount(0),
+                topics.countByAcceptedAnswerIdIsNotNull(), skills, active);
     }
 
     @Transactional(readOnly = true)
     public PageResponse<TopicResponse> myTopics(AuthenticatedUser user, int page, int size) {
         Page<Topic> result = topics.findByAuthorId(user.id(),
-                PageRequest.of(page, clamp(size), Sort.by(Sort.Direction.DESC, "createdAt")));
-        return PageResponse.of(result, TopicResponse::from);
+                PageRequest.of(page, clamp(size), Sort.by(Sort.Direction.DESC, CREATED_AT)));
+        return PageResponse.of(result, this::toTopicResponse);
     }
 
     @Transactional(readOnly = true)
     public TopicResponse getTopic(Long id) {
-        return TopicResponse.from(findTopic(id));
+        return toTopicResponse(findTopic(id));
     }
 
     public TopicResponse createTopic(TopicRequest request, AuthenticatedUser user) {
-        skillVerifier.verifyExists(request.skillId());          // R1 (appel synchrone 1 : skill-service)
+        String skillName = skillVerifier.verifyExists(request.skillId());   // R1 (appel synchrone 1 : skill-service)
         exchangeVerifier.verifyParticipant(request.exchangeId(), user.id(), request.skillId());   // R8 (synchrone 2)
 
         Topic topic = new Topic();
         topic.setTitle(request.title().trim());
         topic.setContent(request.content().trim());
         topic.setSkillId(request.skillId());
+        topic.setSkillName(skillName);
+        topic.setAuthorName(user.name());
         topic.setExchangeId(request.exchangeId());
         topic.setAuthorId(user.id());
         topic = topics.save(topic);
 
         publisher.publish(RoutingKeys.TOPIC_CREATED, "ForumTopicCreated", payload(
-                "topicId", topic.getId(),
-                "skillId", topic.getSkillId(),
+                TOPIC_ID, topic.getId(),
+                SKILL_ID, topic.getSkillId(),
                 "exchangeId", topic.getExchangeId(),
                 "authorId", topic.getAuthorId(),
                 "title", topic.getTitle()));
-        return TopicResponse.from(topic);
+        return toTopicResponse(topic);
     }
 
     public TopicResponse updateTopic(Long id, TopicUpdateRequest request, AuthenticatedUser user) {
@@ -117,7 +166,7 @@ public class ForumService {
         requireOpen(topic);                                               // R3
         topic.setTitle(request.title().trim());
         topic.setContent(request.content().trim());
-        return TopicResponse.from(topic);
+        return toTopicResponse(topic);
     }
 
     public void deleteTopic(Long id, AuthenticatedUser user) {
@@ -133,7 +182,7 @@ public class ForumService {
             throw new ConflictException("Le sujet " + id + " est déjà fermé.");
         }
         topic.close();
-        return TopicResponse.from(topic);
+        return toTopicResponse(topic);
     }
 
     // ---------------------------------------------------------------- réponses
@@ -153,14 +202,15 @@ public class ForumService {
         Answer answer = new Answer();
         answer.setTopic(topic);
         answer.setAuthorId(user.id());
+        answer.setAuthorName(user.name());
         answer.setContent(request.content().trim());
         answer = answers.save(answer);
         topic.setAnswerCount(topic.getAnswerCount() + 1);
 
         publisher.publish(RoutingKeys.ANSWER_CREATED, "ForumAnswerCreated", payload(
                 "answerId", answer.getId(),
-                "topicId", topic.getId(),
-                "skillId", topic.getSkillId(),
+                TOPIC_ID, topic.getId(),
+                SKILL_ID, topic.getSkillId(),
                 "authorId", answer.getAuthorId(),
                 "topicAuthorId", topic.getAuthorId()));
         return toResponse(answer);
@@ -197,8 +247,8 @@ public class ForumService {
 
         publisher.publish(RoutingKeys.ANSWER_ACCEPTED, "ForumAnswerAccepted", payload(
                 "answerId", answer.getId(),
-                "topicId", topic.getId(),
-                "skillId", topic.getSkillId(),
+                TOPIC_ID, topic.getId(),
+                SKILL_ID, topic.getSkillId(),
                 "answerAuthorId", answer.getAuthorId(),
                 "topicAuthorId", topic.getAuthorId()));
         return toResponse(answer);
@@ -258,7 +308,7 @@ public class ForumService {
     @Transactional(readOnly = true)
     public PageResponse<ReportResponse> listReports(ReportStatus status, int page, int size, AuthenticatedUser user) {
         requireAdmin(user);
-        PageRequest pageable = PageRequest.of(page, clamp(size), Sort.by(Sort.Direction.ASC, "createdAt"));
+        PageRequest pageable = PageRequest.of(page, clamp(size), Sort.by(Sort.Direction.ASC, CREATED_AT));
         Page<Report> result = status == null ? reports.findAll(pageable) : reports.findByStatus(status, pageable);
         return PageResponse.of(result, ReportResponse::from);
     }
@@ -266,12 +316,12 @@ public class ForumService {
     public ReportResponse decideReport(Long reportId, ReportDecisionRequest decision, AuthenticatedUser user) {
         requireAdmin(user);
         Report report = reports.findById(reportId)
-                .orElseThrow(() -> new NotFoundException("Signalement " + reportId + " introuvable."));
+                .orElseThrow(() -> new NotFoundException("Signalement " + reportId + NOT_FOUND));
         if (report.getStatus() != ReportStatus.PENDING) {
             throw new ConflictException("Ce signalement a déjà été traité.");
         }
         report.setStatus(Boolean.TRUE.equals(decision.accepted()) ? ReportStatus.RESOLVED : ReportStatus.REJECTED);
-        report.setResolvedAt(LocalDateTime.now());
+        report.setResolvedAt(LocalDateTime.now(ZoneId.systemDefault()));
         if (Boolean.TRUE.equals(decision.accepted()) && decision.removeContent()) {
             if (report.getTargetType() == ReportTarget.TOPIC) {
                 topics.findById(report.getTargetId()).ifPresent(this::removeTopic);
@@ -302,17 +352,28 @@ public class ForumService {
         answers.delete(answer);
     }
 
+    /** Sujet + aperçu de sa meilleure réponse (affichée directement dans le fil). */
+    private TopicResponse toTopicResponse(Topic topic) {
+        AnswerResponse best = topic.getAcceptedAnswerId() == null ? null
+                : answers.findById(topic.getAcceptedAnswerId()).map(this::toResponse).orElse(null);
+        return TopicResponse.from(topic, best);
+    }
+
+    private static long number(Object value) {
+        return value == null ? 0 : ((Number) value).longValue();
+    }
+
     private AnswerResponse toResponse(Answer answer) {
         boolean expert = experts.existsByUserIdAndSkillId(answer.getAuthorId(), answer.getTopic().getSkillId());
         return AnswerResponse.from(answer, expert);
     }
 
     private Topic findTopic(Long id) {
-        return topics.findById(id).orElseThrow(() -> new NotFoundException("Sujet " + id + " introuvable."));
+        return topics.findById(id).orElseThrow(() -> new NotFoundException("Sujet " + id + NOT_FOUND));
     }
 
     private Answer findAnswer(Long id) {
-        return answers.findById(id).orElseThrow(() -> new NotFoundException("Réponse " + id + " introuvable."));
+        return answers.findById(id).orElseThrow(() -> new NotFoundException("Réponse " + id + NOT_FOUND));
     }
 
     private static void requireOpen(Topic topic) {

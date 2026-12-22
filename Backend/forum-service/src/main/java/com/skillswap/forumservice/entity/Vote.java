@@ -24,8 +24,8 @@ public class Vote {
     @Column(nullable = false, length = 64)
     private String voterId;
 
-    /** +1 (utile) ou -1 (pas utile). */
-    @Column(nullable = false)
+    /** +1 (utile) ou -1 (pas utile). Colonne "vote_value" : "value" est un mot réservé en SQL (H2). */
+    @Column(name = "vote_value", nullable = false)
     private int value;
 
     @Column(nullable = false)
