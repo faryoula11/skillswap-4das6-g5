@@ -9,6 +9,7 @@ const FEATURES: Record<string, () => Promise<Type<unknown>>> = {
   '/mes-competences': () => import('./features/skills/my-skills-page').then(m => m.MySkillsPage),
   '/mes-echanges': () => import('./features/exchange/exchange-page').then(m => m.ExchangePage),
   '/apprentissage': () => import('./features/learning/learning-page').then(m => m.LearningPage),
+  '/forum': () => import('./features/forum/forum-page').then(m => m.ForumPage),
   '/recommandations': () => import('./features/recommendations/recommendations-page').then(m => m.RecommendationsPage),
 };
 const placeholder = () => import('./pages/feature-placeholder/feature-placeholder').then(m => m.FeaturePlaceholder);
@@ -28,5 +29,8 @@ export const routes: Routes = [
     path, title: 'SkillSwap | Vérifier un certificat',
     loadComponent: () => import('./features/learning/certificate-verify').then(m => m.CertificateVerify),
   })),
+  // Page d'un sujet du forum (lecture publique ; répondre demande d'être connecté).
+  { path: 'forum/:id', title: 'SkillSwap | Forum',
+    loadComponent: () => import('./features/forum/forum-topic-page').then(m => m.ForumTopicPage) },
   { path: '**', redirectTo: '' },
 ];

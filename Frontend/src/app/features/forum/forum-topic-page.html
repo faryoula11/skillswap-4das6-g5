@@ -1,0 +1,122 @@
+<a routerLink="/forum" class="back">← Retour au forum</a>
+
+@switch (data().state) {
+  @case ('loading') {
+    <p role="status" class="visually-hidden">Chargement du sujet…</p>
+    <div class="card skeleton big" aria-hidden="true"></div>
+    <div class="card skeleton" aria-hidden="true"></div>
+  }
+  @case ('error') {
+    @if (data(); as d) { @if (d.state === 'error') {
+      <div class="card state" role="alert"><p>{{ d.message }}</p>
+        <button type="button" class="button button-secondary" (click)="load()">Réessayer</button></div>
+    } }
+  }
+  @default {
+    @if (data(); as d) { @if (d.state === 'ready') {
+      @let t = d.value.topic;
+      @let author = displayName(t.authorName, t.authorId);
+
+      <!-- La question -->
+      <article class="card question">
+        <div class="meta">
+          <span class="badge badge-info">{{ skillLabel(t) }}</span>
+          @if (t.acceptedAnswerId) { <span class="badge badge-success">Résolu</span> }
+          @if (t.status === 'CLOSED') { <span class="badge">Fermé</span> }
+          <span class="who"><span class="avatar small {{ avatarTone(t.authorId) }}" aria-hidden="true">{{ initials(author) }}</span>
+            {{ author }} · {{ timeAgo(t.createdAt) }}</span>
+        </div>
+        <h1>{{ t.title }}</h1>
+        <p class="content">{{ t.content }}</p>
+        @if (t.exchangeId) { <p class="linked">🔗 Question liée à l'échange n° {{ t.exchangeId }}</p> }
+        <div class="tools">
+          @if (auth.authenticated() && !isAuthor()) {
+            <button type="button" class="button button-secondary" (click)="openReport({ type: 'TOPIC', id: t.id })">Signaler</button>
+          }
+          @if (canModerate() && t.status === 'OPEN') {
+            <button type="button" class="button button-secondary" [attr.aria-disabled]="busy() || null" (click)="closeTopic()">Fermer le sujet</button>
+          }
+          @if (canModerate()) {
+            <button type="button" class="button button-secondary danger" [attr.aria-disabled]="busy() || null" (click)="deleteTopic()">Supprimer</button>
+          }
+        </div>
+      </article>
+
+      @if (message(); as m) {
+        <div class="card notice" [class.failure]="!m.success" role="status"><p>{{ m.success ? '✓' : '⚠' }} {{ m.text }}</p>
+          <button type="button" class="close" aria-label="Fermer le message" (click)="message.set(null)">×</button></div>
+      }
+
+      @if (reporting(); as r) {
+        <div class="card report">
+          <label class="field-label" for="report-reason">Pourquoi signales-tu {{ r.type === 'TOPIC' ? 'ce sujet' : 'cette réponse' }} ?</label>
+          <textarea id="report-reason" class="input" maxlength="500" placeholder="Contenu hors sujet, propos déplacés…"
+            [value]="reportReason()" (input)="reportReason.set($any($event.target).value)"></textarea>
+          <div class="tools">
+            <button type="button" class="button button-secondary" (click)="reporting.set(null)">Annuler</button>
+            <button type="button" class="button button-dark" [attr.aria-disabled]="busy() || null" (click)="sendReport()">Envoyer le signalement</button>
+          </div>
+        </div>
+      }
+
+      <!-- Les réponses -->
+      <h2 class="section-title answers-title">
+        {{ d.value.answers.length }} {{ d.value.answers.length > 1 ? 'réponses' : 'réponse' }}
+      </h2>
+
+      @for (a of d.value.answers; track a.id) {
+        @let name = displayName(a.authorName, a.authorId);
+        @let mine = a.authorId === me();
+        <article class="card answer" [class.best]="a.accepted">
+          <div class="vote" role="group" [attr.aria-label]="'Score de la réponse : ' + a.score">
+            <button type="button" aria-label="Réponse utile" [attr.aria-disabled]="mine || busy() || null"
+              [title]="mine ? 'Tu ne peux pas voter pour ta réponse' : 'Utile'" (click)="!mine && vote(a, 1)">▲</button>
+            <b>{{ a.score }}</b>
+            <button type="button" aria-label="Réponse pas utile" [attr.aria-disabled]="mine || busy() || null"
+              [title]="mine ? 'Tu ne peux pas voter pour ta réponse' : 'Pas utile'" (click)="!mine && vote(a, -1)">▼</button>
+          </div>
+          <div class="body">
+            <div class="meta">
+              <span class="avatar small {{ a.accepted ? 'ink' : avatarTone(a.authorId) }}" aria-hidden="true">{{ initials(name) }}</span>
+              <b>{{ name }}</b>
+              @if (a.expert) { <span class="badge expert" title="Ce membre propose d'enseigner cette compétence">★ Expert {{ skillLabel(t) }}</span> }
+              @if (a.accepted) { <span class="badge best-badge">✓ Meilleure réponse</span> }
+              <span class="muted">{{ timeAgo(a.createdAt) }}</span>
+            </div>
+            <p class="content">{{ a.content }}</p>
+            <div class="tools small">
+              @if (isAuthor() && !t.acceptedAnswerId && !mine) {
+                <button type="button" class="button button-primary" [attr.aria-disabled]="busy() || null" (click)="accept(a)">✓ Choisir comme meilleure réponse</button>
+              }
+              @if (auth.authenticated() && !mine) {
+                <button type="button" class="link" (click)="openReport({ type: 'ANSWER', id: a.id })">Signaler</button>
+              }
+              @if (mine || isAdmin()) {
+                <button type="button" class="link danger" (click)="deleteAnswer(a)">Supprimer</button>
+              }
+            </div>
+          </div>
+        </article>
+      } @empty {
+        <div class="card state" role="status"><p>Personne n'a encore répondu. Sois la première personne à aider !</p></div>
+      }
+
+      <!-- Répondre -->
+      @if (t.status === 'CLOSED') {
+        <div class="card state" role="status"><p>Ce sujet est fermé : on ne peut plus y répondre.</p></div>
+      } @else if (!auth.authenticated()) {
+        <div class="card state"><p>Connecte-toi pour répondre à cette question.</p>
+          <button type="button" class="button button-primary" (click)="auth.login('/forum/' + t.id)">Se connecter</button></div>
+      } @else {
+        <form class="card reply" (submit)="$event.preventDefault(); sendReply()">
+          <label class="field-label" for="reply">Ta réponse</label>
+          <textarea id="reply" class="input" maxlength="5000" placeholder="Partage ton expérience…"
+            [value]="reply()" (input)="reply.set($any($event.target).value)"></textarea>
+          <p class="field-hint">Sois bienveillant·e : l'auteur peut choisir ta réponse comme meilleure réponse.</p>
+          <div><button type="submit" class="button button-primary" [attr.aria-disabled]="sending() || null">
+            {{ sending() ? 'Publication…' : 'Publier ma réponse' }}</button></div>
+        </form>
+      }
+    } }
+  }
+}

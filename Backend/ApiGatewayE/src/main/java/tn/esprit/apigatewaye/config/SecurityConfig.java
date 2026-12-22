@@ -91,7 +91,8 @@ public class SecurityConfig {
                         // Lecture publique des sujets du forum (Forum Service)
                         .pathMatchers(HttpMethod.GET,
                                 "/api/forum/topics",
-                                "/api/forum/topics/**"
+                                "/api/forum/topics/**",
+                                "/api/forum/stats"
                         )
                         .permitAll()
 

@@ -20,6 +20,10 @@ public class Answer {
     @Column(nullable = false, length = 64)
     private String authorId;
 
+    /** Nom affiché de l'auteur, copié depuis le JWT à la création. */
+    @Column(name = "author_name", length = 120)
+    private String authorName;
+
     @Column(nullable = false, length = 5000)
     private String content;
 
@@ -49,6 +53,8 @@ public class Answer {
     public void setTopic(Topic topic) { this.topic = topic; }
     public String getAuthorId() { return authorId; }
     public void setAuthorId(String authorId) { this.authorId = authorId; }
+    public String getAuthorName() { return authorName; }
+    public void setAuthorName(String authorName) { this.authorName = authorName; }
     public String getContent() { return content; }
     public void setContent(String content) { this.content = content; }
     public boolean isAccepted() { return accepted; }

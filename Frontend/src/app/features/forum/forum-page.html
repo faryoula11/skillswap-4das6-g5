@@ -1,0 +1,168 @@
+<!-- ① Haut de page : recherche + tuiles par compétence -->
+<section class="hero">
+  <div class="card ask">
+    <h1>Bloqué·e ?<br>Demande à la communauté.</h1>
+    <p>Les membres qui enseignent une compétence répondent à tes questions — les meilleures réponses sont mises en avant.</p>
+    <form class="searchbar" role="search" (submit)="submitSearch($event)">
+      <label class="visually-hidden" for="forum-search">Rechercher une question</label>
+      <input id="forum-search" placeholder="Cherche une question : jointure SQL, Spring Security…"
+        [value]="search()" (input)="search.set($any($event.target).value)">
+      <button class="button button-dark" type="submit">Rechercher</button>
+    </form>
+    <div><button class="button lime" type="button" (click)="openComposer()">+ Poser une question</button></div>
+  </div>
+
+  <div class="bento" aria-label="Compétences les plus actives">
+    @switch (stats().state) {
+      @case ('loading') { @for (i of [1, 2, 3, 4]; track i) { <div class="card tile skeleton" aria-hidden="true"></div> } }
+      @case ('error') { <div class="card tile empty">Les chiffres du forum sont indisponibles.</div> }
+      @default {
+        @if (stats(); as s) { @if (s.state === 'ready') {
+          @for (skill of s.value.skills; track skill.skillId; let i = $index) {
+            <button type="button" class="card card-interactive tile {{ tileTones[i % 4] }}" (click)="pickSkill(skill.skillId)"
+              [attr.aria-label]="'Voir les sujets ' + (skill.skillName ?? 'Compétence #' + skill.skillId)">
+              <b>{{ skill.skillName ?? 'Compétence #' + skill.skillId }}</b>
+              <span><strong>{{ skill.topics }}</strong>{{ skill.topics > 1 ? 'sujets' : 'sujet' }} ·
+                {{ skill.open === 0 ? 'tous résolus' : skill.open + (skill.open > 1 ? ' ouverts' : ' ouvert') }}</span>
+            </button>
+          } @empty {
+            <div class="card tile empty">Aucun sujet pour l'instant : pose la première question !</div>
+          }
+        } }
+      }
+    }
+  </div>
+</section>
+
+<!-- ② Bandeau des experts actifs -->
+@if (stats(); as s) { @if (s.state === 'ready' && s.value.experts.length > 0) {
+  <section class="card experts" aria-label="Experts actifs">
+    <span class="experts-label">Experts actifs</span>
+    @for (expert of s.value.experts; track expert.userId) {
+      @let name = displayName(expert.name, expert.userId);
+      <div class="expert" [title]="expert.answers + ' réponse(s), ' + expert.acceptedAnswers + ' meilleure(s) réponse(s)'">
+        <span class="ring"><span class="avatar {{ avatarTone(expert.userId) }}" aria-hidden="true">{{ initials(name) }}</span></span>
+        <div><b>{{ name }}</b><small>{{ expert.skills.length ? expert.skills.join(' · ') : expert.answers + ' réponses' }}</small></div>
+      </div>
+    }
+  </section>
+} }
+
+<!-- ③ Le fil -->
+<section class="feed" #feedTop>
+  @if (composing()) {
+    <app-forum-new-topic [skills]="skills()" [initialSkillId]="query().skillId" (created)="topicCreated($event)" (closed)="composing.set(false)" />
+  } @else {
+    <div class="card composer">
+      <span class="avatar" aria-hidden="true">{{ auth.user()?.initials ?? '?' }}</span>
+      <button type="button" class="fake-input" (click)="openComposer()">
+        {{ auth.authenticated() ? 'Quelle est ta question, ' + firstName() + ' ?' : 'Connecte-toi pour poser une question' }}
+      </button>
+      <button type="button" class="button button-primary" (click)="openComposer()">Publier</button>
+    </div>
+  }
+
+  @if (notice()) {
+    <div class="card notice" role="status"><p>✓ {{ notice() }}</p>
+      <button type="button" class="button button-secondary" (click)="notice.set('')">OK</button></div>
+  }
+
+  <div class="filterbar">
+    <div class="segments" role="group" aria-label="État des sujets">
+      @for (option of views; track option.value) {
+        <button type="button" [attr.aria-pressed]="query().view === option.value" (click)="setView(option.value)">
+          {{ option.label }}
+          @if (stats(); as s) { @if (s.state === 'ready') {
+            <small>{{ option.value === 'ALL' ? s.value.totalTopics : option.value === 'UNANSWERED' ? s.value.unansweredTopics : s.value.resolvedTopics }}</small>
+          } }
+        </button>
+      }
+    </div>
+    <form class="search" role="search" (submit)="submitSearch($event)">
+      <span aria-hidden="true">⌕</span>
+      <input aria-label="Rechercher dans le forum" placeholder="Rechercher dans le forum…"
+        [value]="search()" (input)="search.set($any($event.target).value)">
+    </form>
+    <div class="filters">
+      <button type="button" class="filters-button" aria-haspopup="true" [attr.aria-expanded]="filtersOpen()"
+        aria-controls="forum-filters" (click)="toggleFilters()">
+        ☰ Filtres @if (activeCount()) { <span class="dot">{{ activeCount() }}</span> } ▾
+      </button>
+      @if (filtersOpen()) {
+        <div class="dropdown" id="forum-filters" role="dialog" aria-label="Filtres du fil">
+          <div class="field">
+            <label class="group-title" for="filter-skill">Compétence</label>
+            <select id="filter-skill" class="input" [value]="draft().skillId ?? ''" (change)="selectDraftSkill($event)">
+              <option value="">Toutes les compétences</option>
+              @for (skill of skills(); track skill.id) { <option [value]="skill.id">{{ skill.name }}</option> }
+            </select>
+          </div>
+          <div>
+            <p class="group-title">Afficher</p>
+            <div class="options">
+              @for (option of authors; track option[0]) {
+                <button type="button" [attr.aria-pressed]="draft().author === option[0]" (click)="setDraft({ author: option[0] })">{{ option[1] }}</button>
+              }
+            </div>
+          </div>
+          <div>
+            <p class="group-title">Trier par</p>
+            <div class="options">
+              @for (option of sorts; track option[0]) {
+                <button type="button" [attr.aria-pressed]="draft().sort === option[0]" (click)="setDraft({ sort: option[0] })">{{ option[1] }}</button>
+              }
+            </div>
+          </div>
+          <div class="dropdown-foot">
+            <button type="button" class="link" (click)="resetFilters()">Réinitialiser</button>
+            <button type="button" class="button button-primary" (click)="applyFilters()">Appliquer</button>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+
+  @if (activeTags().length) {
+    <div class="active-filters">
+      Filtres actifs :
+      @for (tag of activeTags(); track tag.key) {
+        <span class="tag">{{ tag.label }}<button type="button" [attr.aria-label]="'Retirer le filtre ' + tag.label" (click)="removeTag(tag.key)">×</button></span>
+      }
+    </div>
+  }
+
+  <div class="posts" [attr.aria-busy]="feedState() === 'loading'">
+    @switch (feedState()) {
+      @case ('loading') { @for (i of [1, 2, 3]; track i) { <div class="card post-skeleton skeleton" aria-hidden="true"></div> } }
+      @case ('error') {
+        <div class="card state" role="alert"><p>{{ feedError() }}</p>
+          <button type="button" class="button button-secondary" (click)="loadFeed()">Réessayer</button></div>
+      }
+      @default {
+        @for (topic of topics(); track topic.id) {
+          <app-forum-post [topic]="topic" />
+        } @empty {
+          <div class="card state" role="status">
+            <p>{{ activeTags().length || query().view !== 'ALL' ? 'Aucun sujet ne correspond à ces filtres.' : 'Aucune question pour le moment.' }}</p>
+            @if (activeTags().length || query().view !== 'ALL') {
+              <button type="button" class="button button-secondary" (click)="resetFilters()">Voir tous les sujets</button>
+            } @else {
+              <button type="button" class="button button-primary" (click)="openComposer()">Poser la première question</button>
+            }
+          </div>
+        }
+      }
+    }
+  </div>
+
+  @if (topics().length && feedState() !== 'loading' && feedState() !== 'error') {
+    <div class="more">
+      @if (hasMore()) {
+        <button type="button" class="button button-secondary" [attr.aria-disabled]="feedState() === 'more' || null" (click)="loadMore()">
+          {{ feedState() === 'more' ? 'Chargement…' : 'Charger plus de sujets' }}
+        </button>
+      }
+      <small>{{ topics().length }} {{ topics().length > 1 ? 'sujets affichés' : 'sujet affiché' }} sur {{ total() }}</small>
+    </div>
+  }
+</section>

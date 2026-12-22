@@ -6,6 +6,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import com.skillswap.forumservice.client.SkillClient;
+import com.skillswap.forumservice.dto.SkillDto;
 import com.skillswap.forumservice.exception.NotFoundException;
 import com.skillswap.forumservice.exception.ServiceUnavailableException;
 
@@ -28,12 +29,17 @@ public class SkillVerifier {
         this.enabled = enabled;
     }
 
-    public void verifyExists(Long skillId) {
+    /**
+     * Vérifie que la compétence existe et renvoie son nom (pour l'affichage dans le forum).
+     * Renvoie null si la vérification est désactivée.
+     */
+    public String verifyExists(Long skillId) {
         if (!enabled) {
-            return;
+            return null;
         }
         try {
-            skillClient.getSkill(skillId);
+            SkillDto skill = skillClient.getSkill(skillId);
+            return skill == null ? null : skill.name();
         } catch (FeignException.NotFound e) {
             throw new NotFoundException("La compétence " + skillId + " n'existe pas.");
         } catch (FeignException e) {

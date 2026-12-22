@@ -22,9 +22,9 @@ describe('Identité Keycloak', () => {
 });
 
 describe('Routes', () => {
-  it('ne laisse publics que l’accueil, Découvrir et la vérification d’un certificat', () => {
+  it('ne laisse publics que l’accueil, Découvrir, le Forum (lecture) et la vérification d’un certificat', () => {
     const open = routes.filter(r => r.loadComponent && !r.canActivate?.includes(authGuard)).map(r => r.path);
-    expect(open).toEqual(['', 'decouvrir', 'certificat', 'certificat/:code']);
+    expect(open).toEqual(['', 'decouvrir', 'forum', 'certificat', 'certificat/:code', 'forum/:id']);
   });
 });
 

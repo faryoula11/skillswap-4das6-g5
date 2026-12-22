@@ -8,6 +8,7 @@ public record AnswerResponse(
         Long id,
         Long topicId,
         String authorId,
+        String authorName,
         String content,
         boolean accepted,
         int score,
@@ -17,7 +18,7 @@ public record AnswerResponse(
 
     /** expert = l'auteur offre la compétence du sujet (liste tenue à jour par RabbitMQ). */
     public static AnswerResponse from(Answer a, boolean expert) {
-        return new AnswerResponse(a.getId(), a.getTopic().getId(), a.getAuthorId(), a.getContent(),
+        return new AnswerResponse(a.getId(), a.getTopic().getId(), a.getAuthorId(), a.getAuthorName(), a.getContent(),
                 a.isAccepted(), a.getScore(), expert, a.getCreatedAt(), a.getUpdatedAt());
     }
 }

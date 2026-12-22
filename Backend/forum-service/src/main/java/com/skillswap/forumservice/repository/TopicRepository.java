@@ -1,15 +1,32 @@
 package com.skillswap.forumservice.repository;
 
+import java.util.List;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import com.skillswap.forumservice.entity.Topic;
 import com.skillswap.forumservice.entity.TopicStatus;
 
-public interface TopicRepository extends JpaRepository<Topic, Long> {
+public interface TopicRepository extends JpaRepository<Topic, Long>, JpaSpecificationExecutor<Topic> {
+
+    long countByAnswerCount(int answerCount);
+
+    long countByAcceptedAnswerIdIsNotNull();
+
+    /** Tuiles par compétence : [skillId, skillName, nombre de sujets, sujets sans meilleure réponse]. */
+    @Query("""
+            select t.skillId, max(t.skillName), count(t), sum(case when t.acceptedAnswerId is null then 1 else 0 end)
+            from Topic t
+            group by t.skillId
+            order by count(t) desc
+            """)
+    List<Object[]> skillStats(Pageable pageable);
+
 
     /**
      * Recherche paginée. skillId et status sont optionnels (null = pas de filtre).

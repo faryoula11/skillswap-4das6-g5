@@ -17,6 +17,8 @@ export const PRIMARY_NAV: readonly NavItem[] = [
     description: 'Retrouve tes demandes et tes séances de partage.' },
   { label: 'Apprentissage', path: '/apprentissage', title: 'Mon apprentissage',
     description: 'Retrouve tes quiz, ta progression et tes badges.' },
+  { label: 'Forum', path: '/forum', title: 'Forum', isPublic: true,
+    description: 'Pose tes questions sur une compétence et aide la communauté.' },
   { label: 'Pour toi', path: '/recommandations', title: 'Recommandations',
     description: 'Découvre des compétences et des membres adaptés à tes intérêts.' },
   { label: 'Avis', path: '/avis', title: 'Mes avis',

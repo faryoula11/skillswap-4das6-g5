@@ -28,13 +28,27 @@ public class TopicController {
     }
 
     @GetMapping("/topics")
-    @Operation(summary = "Rechercher des sujets (paginé)", description = "Filtres optionnels : skillId, status (OPEN, CLOSED), q (mot-clé).")
+    @Operation(summary = "Le fil des sujets (paginé)",
+            description = "Filtres optionnels : skillId, status (OPEN, CLOSED), q (mot-clé), "
+                    + "view (ALL, UNANSWERED, RESOLVED), author (ANYONE, ME, ANSWERED_BY_ME ; les deux derniers demandent un JWT), "
+                    + "sort (RECENT, ANSWERS). Chaque sujet résolu contient l'aperçu de sa meilleure réponse.")
     public PageResponse<TopicResponse> search(@RequestParam(required = false) Long skillId,
                                               @RequestParam(required = false) TopicStatus status,
                                               @RequestParam(required = false) String q,
+                                              @RequestParam(defaultValue = "ALL") TopicView view,
+                                              @RequestParam(defaultValue = "ANYONE") TopicAuthor author,
+                                              @RequestParam(defaultValue = "RECENT") TopicSort sort,
                                               @RequestParam(defaultValue = "0") int page,
                                               @RequestParam(defaultValue = "10") int size) {
-        return forumService.searchTopics(skillId, status, q, page, size);
+        return forumService.searchTopics(skillId, status, q, view, author, sort,
+                currentUser.optional().orElse(null), page, size);
+    }
+
+    @GetMapping("/stats")
+    @Operation(summary = "Chiffres de la page Forum (public)",
+            description = "Nombre de sujets, sans réponse et résolus ; 4 compétences les plus actives ; experts actifs.")
+    public ForumStatsResponse stats() {
+        return forumService.stats();
     }
 
     @GetMapping("/topics/{id}")
