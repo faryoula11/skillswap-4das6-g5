@@ -4,6 +4,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import tn.esprit.reviewservice.review.dto.ReviewRequest;
 import tn.esprit.reviewservice.review.dto.ReviewResponse;
@@ -21,8 +23,8 @@ public class ReviewController {
 
     @PostMapping
     public ResponseEntity<ReviewResponse> create(@Valid @RequestBody ReviewRequest request,
-                                                 @RequestHeader("X-User-Id") String userId) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request, userId));
+                                                 @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request, jwt.getSubject()));
     }
 
     @GetMapping("/{id}")
@@ -48,14 +50,14 @@ public class ReviewController {
     @PutMapping("/{id}")
     public ReviewResponse update(@PathVariable Long id,
                                  @Valid @RequestBody UpdateReviewRequest request,
-                                 @RequestHeader("X-User-Id") String userId) {
-        return service.update(id, request, userId);
+                                 @AuthenticationPrincipal Jwt jwt) {
+        return service.update(id, request, jwt.getSubject());
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id,
-                                       @RequestHeader("X-User-Id") String userId) {
-        service.delete(id, userId);
+                                       @AuthenticationPrincipal Jwt jwt) {
+        service.delete(id, jwt.getSubject());
         return ResponseEntity.noContent().build();
     }
 }
