@@ -1,0 +1,65 @@
+<section class="card request" aria-labelledby="request-title">
+  <div class="heading">
+    <h2 class="section-title" id="request-title">Nouvelle demande</h2>
+    <button class="button button-secondary" type="button" [disabled]="sending()" (click)="closed.emit()">Fermer</button>
+  </div>
+
+  @if (selected(); as offer) {
+    <div class="offer">
+      <h3 #step tabindex="-1">{{ offer.skillName }}</h3>
+      <div class="tags">
+        @if (offer.categoryName) { <span class="badge">{{ offer.categoryName }}</span> }
+        <span class="badge badge-info">Niveau {{ levels[offer.level] }}</span>
+      </div>
+      <p class="description">{{ offer.description?.trim() || 'Aucune description fournie.' }}</p>
+    </div>
+
+    @if (requestable()) {
+      <p><strong>Envoyer cette demande ?</strong> Le formateur pourra l'accepter ou la refuser. Tes crédits ne seront réservés que s'il l'accepte.</p>
+    } @else {
+      <p role="alert">{{ own() ? "C'est ta propre offre : tu ne peux pas la demander." : "Cette offre n'est plus disponible." }}</p>
+    }
+    @if (sendError(); as message) { <p class="field-error" role="alert">{{ message }}</p> }
+    <div class="actions">
+      @if (requestable()) {
+        <button class="button button-primary" type="button" [disabled]="sending()" (click)="send()">
+          {{ sending() ? 'Envoi en cours…' : 'Envoyer la demande' }}
+        </button>
+      }
+      @if (!this.offer()) {
+        <button class="button button-secondary" type="button" [disabled]="sending()" (click)="select(null)">Choisir une autre offre</button>
+      }
+    </div>
+  } @else {
+    <p #step class="muted" tabindex="-1">Choisis une compétence proposée par un autre membre.</p>
+    @if (offers().length) {
+      <ul>
+        @for (offer of offers(); track offer.id) {
+          <li>
+            <div class="offer">
+              <h3>{{ offer.skillName }}</h3>
+              <div class="tags">
+                @if (offer.categoryName) { <span class="badge">{{ offer.categoryName }}</span> }
+                <span class="badge badge-info">Niveau {{ levels[offer.level] }}</span>
+              </div>
+              @if (offer.description?.trim(); as description) { <p class="muted excerpt">{{ description }}</p> }
+            </div>
+            <button class="button button-secondary" type="button" [attr.aria-label]="'Voir l\'offre : ' + offer.skillName" (click)="select(offer)">Voir l'offre</button>
+          </li>
+        }
+      </ul>
+    }
+    @if (loading()) {
+      <app-exchange-state kind="loading" heading="Chargement des offres…" [rows]="offers().length ? 1 : 3" />
+    } @else if (loadError(); as message) {
+      <app-exchange-state kind="error" heading="Les offres n'ont pas pu être chargées" [message]="message" [inline]="true">
+        <button class="button button-primary" type="button" (click)="loadMore()">Réessayer</button>
+      </app-exchange-state>
+    } @else if (hasMore()) {
+      <button class="button button-secondary more" type="button" (click)="loadMore()">Voir plus d'offres</button>
+    } @else if (!offers().length) {
+      <app-exchange-state kind="empty" icon="search" heading="Aucune offre disponible" [inline]="true"
+        message="Aucun autre membre ne propose de compétence pour le moment." />
+    }
+  }
+</section>

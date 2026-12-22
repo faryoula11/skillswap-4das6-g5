@@ -1,0 +1,153 @@
+<header class="intro">
+  <div>
+    <h1 class="page-title">Recommandations pour toi</h1>
+    <p>Suggestions personnalisées calculées en temps réel par notre graphe Neo4j à partir des profils, échanges et avis.</p>
+  </div>
+  <div class="intro-actions">
+    <button class="button button-secondary" type="button" (click)="loadAll()">Actualiser</button>
+    <a class="button button-primary" routerLink="/mes-competences">Voir mes cercles d'échange</a>
+  </div>
+</header>
+
+<!-- ==================== COMPÉTENCES RECOMMANDÉES ==================== -->
+<section class="rec-section" aria-labelledby="rec-skills-title">
+  <div class="section-head">
+    <h2 class="section-title" id="rec-skills-title">Compétences à apprendre</h2>
+    <span class="badge badge-info">Filtrage collaboratif Neo4j</span>
+  </div>
+
+  @let sState = recommendedSkills();
+  @switch (sState.state) {
+    @case ('loading') {
+      <div class="card state-card" role="status">Calcul de tes recommandations dans le graphe Neo4j…</div>
+    }
+    @case ('error') {
+      <div class="card state-card notice-error" role="alert">
+        <p>{{ sState.message }}</p>
+        <div class="state-actions">
+          <button class="button button-primary" type="button" (click)="loadRecommendedSkills()">Réessayer</button>
+          <a class="button button-secondary" routerLink="/decouvrir">Explorer le catalogue</a>
+        </div>
+      </div>
+    }
+    @case ('ready') {
+      @if (sState.value.length === 0) {
+        <div class="card state-card">
+          <h3>Pas encore assez d'historique dans le graphe</h3>
+          <p>Déclare tes compétences ou complète un premier échange pour activer les suggestions collaboratives.</p>
+          <a class="button button-primary" routerLink="/mes-competences">Déclarer mes compétences</a>
+        </div>
+      } @else {
+        <div class="cards-grid">
+          @for (item of sState.value; track item.skillId) {
+            <article class="card card-interactive rec-card" [class.rec-active]="selectedSkillId() === item.skillId">
+              <div class="rec-top">
+                <span class="badge badge-success">{{ item.availableMentorsCount }} mentor(s)</span>
+                @if (item.similarPeersCount > 0) {
+                  <span class="badge badge-info">{{ item.similarPeersCount }} pair(s) similaire(s)</span>
+                }
+              </div>
+              <h3>{{ item.skillName }}</h3>
+              <p class="rec-reason">{{ item.reason }}</p>
+              <div class="rec-actions">
+                <button class="button button-secondary" type="button" (click)="findTeachers(item.skillId)">
+                  Trouver un formateur
+                </button>
+                <a class="button button-dark" routerLink="/mes-competences">Ajouter</a>
+              </div>
+            </article>
+          }
+        </div>
+      }
+    }
+  }
+</section>
+
+<!-- ==================== MEILLEURS ENSEIGNANTS ==================== -->
+<section class="rec-section" aria-labelledby="rec-teachers-title">
+  <div class="section-head">
+    <div>
+      <h2 #teachersTitle class="section-title" id="rec-teachers-title" tabindex="-1">Meilleurs résultats d'enseignement</h2>
+      <p style="margin: 4px 0 0; color: var(--color-muted); font-size: .9rem;">
+        Classement comportemental basé sur les avis réels (RATED) et le nombre d'échanges complétés (TAUGHT) dans Neo4j.
+      </p>
+    </div>
+    <div class="field skill-picker">
+      <label class="field-label" for="rec-skill-select">Compétence ciblée</label>
+      <select id="rec-skill-select" class="input" [value]="selectedSkillId() ?? ''" (change)="onSkillSelectChange($event)">
+        @for (s of catalogSkills(); track s.id) {
+          <option [value]="s.id">{{ s.name }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @let tState = teachers();
+  @switch (tState.state) {
+    @case ('loading') {
+      <div class="card state-card" role="status">Classement des mentors dans Neo4j…</div>
+    }
+    @case ('error') {
+      <div class="card state-card notice-error" role="alert">
+        <p>{{ tState.message }}</p>
+        @if (selectedSkillId(); as sid) {
+          <button class="button button-primary" type="button" (click)="selectSkillForTeachers(sid)">Réessayer</button>
+        }
+      </div>
+    }
+    @case ('ready') {
+      @if (tState.value.length === 0) {
+        <div class="card state-card">
+          <p>Aucun mentor référencé dans Neo4j pour cette compétence pour le moment.</p>
+          <a class="button button-secondary" routerLink="/decouvrir">Voir dans le catalogue</a>
+        </div>
+      } @else {
+        <div class="cards-grid">
+          @for (t of tState.value; track t.userId + t.skillId; let idx = $index) {
+            <article class="card card-lavender rec-card">
+              <div class="rec-top">
+                <span class="rank-pill">#{{ idx + 1 }}</span>
+                <span class="badge badge-success">{{ formatLevel(t.level) }}</span>
+              </div>
+              <h3>{{ shortMemberId(t.userId, currentUserId()) }}</h3>
+              <p class="teacher-skill">{{ t.skillName }}</p>
+              <div class="teacher-metrics">
+                <span>★ <strong>{{ t.averageRating.toFixed(1) }}</strong> / 5</span>
+                <span><strong>{{ t.completedExchanges }}</strong> échange(s)</span>
+              </div>
+              @if (t.userId !== currentUserId()) {
+                <div class="rec-actions">
+                  <a class="button button-primary" routerLink="/mes-echanges" [state]="requestState(t.userId, t.skillId)">Demander un échange →</a>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+    }
+  }
+</section>
+
+<!-- ==================== STATS GRAPHE NEO4J (ADMIN) ==================== -->
+@if (isAdmin()) {
+  <section class="rec-section" aria-labelledby="rec-stats-title">
+    <div class="section-head">
+      <h2 class="section-title" id="rec-stats-title">Statistiques du graphe Neo4j</h2>
+      <span class="badge badge-warning">ADMIN</span>
+    </div>
+
+    @let gState = graphStats();
+    @if (gState.state === 'ready') {
+      <div class="stats-grid">
+        <div class="card stat-tile card-lavender"><span>Membres</span><strong>{{ gState.value.totalMembers }}</strong></div>
+        <div class="card stat-tile card-lime"><span>Compétences</span><strong>{{ gState.value.totalSkills }}</strong></div>
+        <div class="card stat-tile"><span>OFFERS</span><strong>{{ gState.value.totalOffersRelations }}</strong></div>
+        <div class="card stat-tile"><span>WANTS</span><strong>{{ gState.value.totalWantsRelations }}</strong></div>
+        <div class="card stat-tile peach"><span>LEARNED</span><strong>{{ gState.value.totalLearnedRelations }}</strong></div>
+        <div class="card stat-tile"><span>RATED</span><strong>{{ gState.value.totalRatedRelations }}</strong></div>
+      </div>
+    } @else if (gState.state === 'error') {
+      <div class="card state-card notice-error"><p>{{ gState.message }}</p></div>
+    }
+  </section>
+}

@@ -14,7 +14,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * Implementation reelle de ExchangeGateway (learning.exchange.verify=true) :
  * GET /api/exchanges/{id} sur exchange-service via OpenFeign + Eureka, protege par un circuit breaker Resilience4j.
  *
- * - 403 / 404 de exchange-service : l'apprenant n'est pas participant ou l'echange n'existe pas, reponse "non".
+ * - 403 / 404 de exchange-service : l'utilisateur ne participe pas ou l'echange n'existe pas, reponse "non".
  *   Ce n'est pas une panne, donc ces cas ne comptent pas comme des echecs pour le circuit breaker.
  * - Panne, timeout ou circuit ouvert : fallback "non". On ne delivre jamais un certificat sans verification.
  */
@@ -33,58 +33,24 @@ public class FeignExchangeGateway implements ExchangeGateway {
         this.circuitBreakers = circuitBreakers;
     }
 
-
     @Override
-    public boolean isCompletedParticipant(Long exchangeId, String learnerId) {
-
-        // Recuperer le JWT avant le changement de thread du Circuit Breaker
+    public boolean isCompletedByLearner(Long exchangeId, String learnerId, Long skillId) {
+        // Lu ici, sur le thread de la requete : le circuit breaker execute l'appel sur un autre thread.
         String authorization = currentAuthorization();
-
         return circuitBreakers.create(CIRCUIT).run(
-                () -> fetch(exchangeId, authorization, learnerId),
+                () -> fetch(exchangeId, authorization, learnerId, skillId),
                 error -> {
-                    log.error(
-                            "Circuit breaker fallback - Exchange ID: {}",
-                            exchangeId,
-                            error
-                    );
+                    log.warn("exchange-service indisponible pour l'echange {} : {}", exchangeId, error.toString());
                     return false;
-                }
-        );
+                });
     }
 
-
-    private boolean fetch(Long exchangeId, String authorization, String learnerId) {
-        log.info("=== EXCHANGE VERIFICATION ===");
-        log.info("Exchange ID: {}", exchangeId);
-        log.info("Learner ID: {}", learnerId);
-        log.info("Authorization present: {}",
-                authorization != null && authorization.startsWith("Bearer "));
-
+    private boolean fetch(Long exchangeId, String authorization, String learnerId, Long skillId) {
         try {
             ExchangeView exchange = client.getById(exchangeId, authorization);
-
-            boolean result = exchange != null
-                    && exchange.isCompletedWith(learnerId);
-
-            log.info("Exchange status: {}",
-                    exchange != null ? exchange.status() : null);
-            log.info("Requester: {}",
-                    exchange != null ? exchange.requesterKeycloakId() : null);
-            log.info("Receiver: {}",
-                    exchange != null ? exchange.receiverKeycloakId() : null);
-            log.info("Verification result: {}", result);
-
-            return result;
-
-        } catch (FeignException e) {
-            log.error("Exchange-service HTTP error: {}", e.status(), e);
-
-            if (e.status() == 403 || e.status() == 404) {
-                return false;
-            }
-
-            throw e;
+            return exchange != null && exchange.isCompletedWith(learnerId, skillId);
+        } catch (FeignException.Forbidden | FeignException.NotFound e) {
+            return false;
         }
     }
 

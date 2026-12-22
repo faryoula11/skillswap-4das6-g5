@@ -1,4 +1,3 @@
-
 package tn.esprit.apigatewaye.config;
 
 import org.springframework.context.annotation.Bean;
@@ -20,13 +19,15 @@ public class SecurityConfig {
 
         CorsConfiguration cors = new CorsConfiguration();
 
-        // Swagger Exchange, Credit, Skill, Learning et Recommendation
+        // Swagger Exchange, Credit, Skill, Learning, Forum et Recommendation
         cors.setAllowedOrigins(List.of(
+                "http://localhost:4200",
                 "http://localhost:8081",
                 "http://localhost:8082",
                 "http://localhost:8083",
                 "http://localhost:8084",
                 "http://localhost:8085",
+                "http://localhost:8086",
                 "http://localhost:8087",
                 "http://localhost:8090"
 
@@ -74,16 +75,25 @@ public class SecurityConfig {
                                 "/credit/v3/api-docs",
                                 "/skill/v3/api-docs",
                                 "/learning/v3/api-docs",
+                                "/forum/v3/api-docs",
                                 "/recommendation/v3/api-docs",
                                 "/review/v3/api-docs"
                         )
                         .permitAll()
 
-                        // Lecture publique du catalogue de competences (Skill Service)
                         .pathMatchers(HttpMethod.GET,
                                 "/api/categories",
                                 "/api/categories/**",
-                                "/api/skills"
+                                "/api/skills",
+                                "/api/skills/{id:[0-9]+}",
+                                "/api/skills/market-radar"
+                        )
+                        .permitAll()
+
+                        // Lecture publique des sujets du forum (Forum Service)
+                        .pathMatchers(HttpMethod.GET,
+                                "/api/forum/topics",
+                                "/api/forum/topics/**"
                         )
                         .permitAll()
 
@@ -92,7 +102,6 @@ public class SecurityConfig {
                         .authenticated()
                 )
 
-                // Validation des tokens Keycloak
                 .oauth2ResourceServer(oauth2 ->
                         oauth2.jwt(jwt -> {})
                 )

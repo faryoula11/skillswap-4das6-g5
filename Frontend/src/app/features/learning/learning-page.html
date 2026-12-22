@@ -1,0 +1,223 @@
+<header class="intro">
+  <div>
+    <h1 class="page-title">Mon apprentissage</h1>
+    <p class="muted">Teste tes connaissances, suis ta progression et fais certifier tes compétences.</p>
+  </div>
+  <a class="button button-secondary" routerLink="/certificat">Vérifier un certificat</a>
+</header>
+
+@if (taking(); as quiz) {
+  <app-quiz-take [quizId]="quiz.id" [skillName]="skillName(quiz.skillId)" (closed)="taking.set(null)"
+    (submitted)="loadResults()" (certificateRequested)="requestCertificate($event)" />
+} @else {
+  <section class="statistics" aria-label="Mes résultats">
+    @for (card of statisticCards(); track card.label) {
+      <div class="card statistic {{ card.tone }}">
+        <app-exchange-icon class="icon" [name]="card.icon" />
+        <span>{{ card.label }}</span>
+        <strong [class.unknown]="card.value === undefined">{{ card.value ?? '—' }}</strong>
+      </div>
+    }
+  </section>
+
+  <div #tabs class="tabs" role="tablist" aria-label="Mon apprentissage" (keydown.arrowLeft)="moveTab($event, -1)" (keydown.arrowRight)="moveTab($event, 1)">
+    @for (tab of views; track tab.value) {
+      <button type="button" role="tab" [id]="'tab-' + tab.value" [attr.aria-selected]="view() === tab.value"
+        [attr.aria-controls]="view() === tab.value ? 'panel' : null" [tabindex]="view() === tab.value ? 0 : -1"
+        (click)="showView(tab.value)">{{ tab.label }}</button>
+    }
+  </div>
+
+  <div id="panel" role="tabpanel" class="stack" [attr.aria-labelledby]="'tab-' + view()">
+    @if (notice(); as message) { <app-learning-notice [notice]="message" (closed)="notice.set(null)" /> }
+
+    @switch (view()) {
+      @case ('quizzes') {
+        @let current = quizzes();
+        <div class="columns">
+          <section class="stack" aria-label="Quiz disponibles">
+            @switch (current.state) {
+              @case ('loading') { <app-exchange-state kind="loading" heading="Chargement des quiz…" /> }
+              @case ('error') {
+                <app-exchange-state kind="error" heading="Les quiz n'ont pas pu être chargés" [message]="current.message">
+                  <button class="button button-primary" type="button" (click)="loadQuizzes()">Réessayer</button>
+                </app-exchange-state>
+              }
+              @case ('ready') {
+                <div class="grid">
+                  @for (quiz of current.value.items; track quiz.id) {
+                    <article class="card quiz">
+                      <div class="actions">
+                        <span class="badge badge-info">{{ skillName(quiz.skillId) }}</span>
+                        @if (isValidated(quiz.skillId)) { <span class="badge badge-success">Validée</span> }
+                      </div>
+                      <h3>{{ quiz.title }}</h3>
+                      <p class="muted">{{ countLabel(quiz.questionCount, 'question') }} · seuil {{ quiz.passingScore }} %</p>
+                      <button class="button button-primary" type="button" [attr.aria-label]="'Passer le quiz : ' + quiz.title"
+                        (click)="startQuiz(quiz)">Passer le quiz</button>
+                    </article>
+                  }
+                </div>
+                @if (!current.value.items.length) {
+                  <app-exchange-state kind="empty" icon="search" heading="Aucun quiz disponible" message="Les quiz publiés par les formateurs apparaîtront ici." />
+                }
+                @if (current.value.hasMore) {
+                  <button class="button button-secondary more" type="button" [disabled]="loadingMore()" (click)="moreQuizzes()">Voir plus de quiz</button>
+                }
+              }
+            }
+          </section>
+          @if (levels().length) {
+            <aside class="card levels" aria-labelledby="levels-title">
+              <h2 id="levels-title"><app-exchange-icon name="award" /> Badges à gagner</h2>
+              <ol>
+                @for (level of levels(); track level.id) {
+                  <li><strong>{{ level.name }}</strong><span>dès {{ level.minScore }} %</span></li>
+                }
+              </ol>
+              <p>Ton meilleur palier est attribué à la fin du quiz, si tu atteins son seuil.</p>
+            </aside>
+          }
+        </div>
+      }
+
+      @case ('progress') {
+        @let current = progress();
+        <h2 class="section-title">Mes compétences évaluées</h2>
+        @switch (current.state) {
+          @case ('loading') { <app-exchange-state kind="loading" heading="Chargement de ta progression…" /> }
+          @case ('error') {
+            <app-exchange-state kind="error" heading="Ta progression n'a pas pu être chargée" [message]="current.message">
+              <button class="button button-primary" type="button" (click)="loadProgress()">Réessayer</button>
+            </app-exchange-state>
+          }
+          @case ('ready') {
+            <div class="grid">
+              @for (item of current.value; track item.skillId) {
+                <article class="card progress">
+                  <div class="toolbar">
+                    <h3>{{ skillName(item.skillId) }}</h3>
+                    <span class="badge {{ progressStatus[item.status].badge }}">{{ progressStatus[item.status].label }}</span>
+                  </div>
+                  <progress [value]="item.bestScore" max="100" [attr.aria-label]="'Meilleur score : ' + skillName(item.skillId)">{{ item.bestScore }} %</progress>
+                  <p class="muted">Meilleur score {{ item.bestScore }} % · {{ countLabel(item.attemptsCount, 'tentative') }}
+                    @if (item.validatedAt; as date) { · validée le {{ formatDate(date) }} }</p>
+                </article>
+              }
+            </div>
+            @if (!current.value.length) {
+              <app-exchange-state kind="empty" icon="award" heading="Aucune compétence évaluée" message="Passe un premier quiz pour lancer ta progression.">
+                <button class="button button-primary" type="button" (click)="showView('quizzes')">Voir les quiz</button>
+              </app-exchange-state>
+            }
+          }
+        }
+
+        @let history = attempts();
+        <h2 class="section-title">Mes tentatives</h2>
+        @switch (history.state) {
+          @case ('loading') { <app-exchange-state kind="loading" heading="Chargement de tes tentatives…" [rows]="2" /> }
+          @case ('error') {
+            <app-exchange-state kind="error" heading="Tes tentatives n'ont pas pu être chargées" [message]="history.message">
+              <button class="button button-primary" type="button" (click)="loadAttempts()">Réessayer</button>
+            </app-exchange-state>
+          }
+          @case ('ready') {
+            @for (attempt of history.value.items; track attempt.id) {
+              <article class="card row attempt">
+                <strong class="score">{{ attempt.score }} %</strong>
+                <div class="text">
+                  <h3>{{ quizTitle(attempt.quizId) }}</h3>
+                  <p class="muted">{{ skillName(attempt.skillId) }} · {{ formatDate(attempt.takenAt) }}</p>
+                </div>
+                <span class="badge" [class.badge-success]="attempt.passed" [class.badge-warning]="!attempt.passed">{{ attempt.passed ? 'Réussi' : 'Non réussi' }}</span>
+                @if (canRequest(attempt)) {
+                  <button class="button button-secondary" type="button" [disabled]="requesting() !== null"
+                    [attr.aria-label]="'Demander le certificat : ' + quizTitle(attempt.quizId)" (click)="requestCertificate(attempt.id)">
+                    {{ requesting() === attempt.id ? 'Demande en cours…' : 'Demander le certificat' }}</button>
+                }
+              </article>
+            } @empty { <p class="muted">Tu n'as pas encore passé de quiz.</p> }
+            @if (history.value.hasMore) {
+              <button class="button button-secondary more" type="button" [disabled]="loadingMore()" (click)="moreAttempts()">Voir plus de tentatives</button>
+            }
+          }
+        }
+      }
+
+      @case ('certificates') {
+        @let earned = badges();
+        <h2 class="section-title">Mes badges</h2>
+        @switch (earned.state) {
+          @case ('loading') { <app-exchange-state kind="loading" heading="Chargement de tes badges…" [rows]="1" /> }
+          @case ('error') {
+            <app-exchange-state kind="error" heading="Tes badges n'ont pas pu être chargés" [message]="earned.message">
+              <button class="button button-primary" type="button" (click)="loadBadges()">Réessayer</button>
+            </app-exchange-state>
+          }
+          @case ('ready') {
+            <div class="grid">
+              @for (item of earned.value; track item.id) {
+                <article class="card card-lavender row">
+                  <app-exchange-icon class="icon medal" name="award" />
+                  <div class="text">
+                    <h3>{{ item.badge.name }}</h3>
+                    <p>{{ skillName(item.skillId) }} · {{ formatDate(item.awardedAt) }}</p>
+                  </div>
+                  <div class="actions share">
+                    <button class="button button-secondary" type="button" [disabled]="printing()"
+                      [attr.aria-label]="'Télécharger le PDF : ' + item.badge.name" (click)="downloadBadge(item)">PDF</button>
+                    <a class="button button-primary" target="_blank" rel="noopener noreferrer" [href]="badgePost(item)"
+                      [attr.aria-label]="'Partager sur LinkedIn (nouvel onglet) : ' + item.badge.name">Partager sur LinkedIn</a>
+                  </div>
+                </article>
+              }
+            </div>
+            @if (!earned.value.length) {
+              <app-exchange-state kind="empty" icon="award" heading="Aucun badge pour le moment" message="Réussis un quiz pour gagner ton premier badge." />
+            }
+          }
+        }
+
+        @let mine = certificates();
+        <h2 class="section-title">Mes certificats</h2>
+        @switch (mine.state) {
+          @case ('loading') { <app-exchange-state kind="loading" heading="Chargement de tes certificats…" [rows]="2" /> }
+          @case ('error') {
+            <app-exchange-state kind="error" heading="Tes certificats n'ont pas pu être chargés" [message]="mine.message">
+              <button class="button button-primary" type="button" (click)="loadCertificates()">Réessayer</button>
+            </app-exchange-state>
+          }
+          @case ('ready') {
+            @for (certificate of mine.value; track certificate.id) {
+              <article class="card row">
+                <app-exchange-icon class="icon" [name]="certificate.status === 'VALID' ? 'check' : 'alert'" />
+                <div class="text">
+                  <h3>{{ skillName(certificate.skillId, certificate.skillName) }}</h3>
+                  <p class="muted"><strong>{{ certificate.code }}</strong> · {{ certificate.score }} % · délivré le {{ formatDate(certificate.issuedAt) }}</p>
+                  @if (certificate.revocationReason) { <p class="field-error">Motif : {{ certificate.revocationReason }}</p> }
+                </div>
+                <span class="badge {{ certificateStatus[certificate.status].badge }}">{{ certificateStatus[certificate.status].label }}</span>
+                <div class="actions share">
+                  @if (certificate.status === 'VALID') {
+                    <button class="button button-secondary" type="button" [disabled]="printing()"
+                      [attr.aria-label]="'Télécharger le PDF : ' + certificate.code" (click)="downloadCertificate(certificate)">Télécharger le PDF</button>
+                    <a class="button button-primary" target="_blank" rel="noopener noreferrer" [href]="certificatePost(certificate)"
+                      [attr.aria-label]="'Partager sur LinkedIn (nouvel onglet) : ' + certificate.code">Partager sur LinkedIn</a>
+                    <a class="button button-secondary" target="_blank" rel="noopener noreferrer" [href]="certificateProfile(certificate)"
+                      [attr.aria-label]="'Ajouter à mon profil LinkedIn (nouvel onglet) : ' + certificate.code">Ajouter à mon profil LinkedIn</a>
+                  }
+                  <a class="button button-secondary" [routerLink]="['/certificat', certificate.code]" [attr.aria-label]="'Page de vérification : ' + certificate.code">Page de vérification</a>
+                </div>
+              </article>
+            } @empty {
+              <app-exchange-state kind="empty" icon="calendar" heading="Aucun certificat" message="Réussis un quiz lié à un échange terminé, puis demande ton certificat." />
+            }
+          }
+        }
+      }
+
+      @case ('admin') { <app-learning-admin [skills]="skills()" (changed)="adminChanged()" /> }
+    }
+  </div>
+}

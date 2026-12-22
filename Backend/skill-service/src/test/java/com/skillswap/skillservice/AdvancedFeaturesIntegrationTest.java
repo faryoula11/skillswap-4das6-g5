@@ -2,6 +2,8 @@ package com.skillswap.skillservice;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.skillswap.skillservice.dto.EndorsementRequest;
+import com.skillswap.skillservice.dto.SkillMergeRequest;
+import com.skillswap.skillservice.dto.SkillRequest;
 import com.skillswap.skillservice.dto.UserSkillRequest;
 import com.skillswap.skillservice.model.Skill;
 import com.skillswap.skillservice.model.SkillLevel;
@@ -83,13 +85,67 @@ class AdvancedFeaturesIntegrationTest {
         declareSkill("learner-neo-1", neo4j.getId(), SkillType.WANTED, SkillLevel.BEGINNER);
         declareSkill("learner-neo-2", neo4j.getId(), SkillType.WANTED, SkillLevel.INTERMEDIATE);
 
+        mockMvc.perform(get("/api/skills/market-radar"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.skills[0].tensionIndex", greaterThan(0.0)));
+
         mockMvc.perform(get("/api/skills/market-radar")
                 .param("status", "PENURIE_CRITIQUE"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.criticalShortagesCount", greaterThanOrEqualTo(1)))
             .andExpect(jsonPath("$.skills[*].skillName", hasItem("Neo4j & Graphes")))
             .andExpect(jsonPath("$.skills[?(@.skillName == 'Neo4j & Graphes')].marketStatus", hasItem("PENURIE_CRITIQUE")))
-            .andExpect(jsonPath("$.skills[?(@.skillName == 'Neo4j & Graphes')].suggestedCreditMultiplier", hasItem(1.5)));
+            .andExpect(jsonPath("$.skills[?(@.skillName == 'Neo4j & Graphes')].suggestedCreditMultiplier", hasItem(1.5)))
+            .andExpect(jsonPath("$.skills[?(@.skillName == 'Neo4j & Graphes')].pedagogicalRarityScore", hasItem(100)))
+            .andExpect(jsonPath("$.skills[?(@.skillName == 'Neo4j & Graphes')].pedagogicalRarityLabel", hasItem("Très rare")));
+    }
+
+    @Test
+    @DisplayName("GET /api/skills/duplicates & POST /api/skills/merge (ADMIN) - Détection et fusion propre des doublons")
+    void shouldDetectAndMergeDuplicateSkills() throws Exception {
+        Skill officialSpring = findSkill("Spring Boot");
+        var adminJwt = jwt()
+            .jwt(j -> j.subject("admin-merge-1"))
+            .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+
+        // 1. Créer un doublon lexical "SpringBoot"
+        String createdJson = mockMvc.perform(post("/api/skills")
+                .with(adminJwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(
+                    new SkillRequest("SpringBoot", "Doublon sans espace", officialSpring.getCategory().getId())
+                )))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        Long duplicateSkillId = objectMapper.readTree(createdJson).get("id").asLong();
+
+        // Déclarer un UserSkill sur le doublon
+        declareSkill("user-on-dup", duplicateSkillId, SkillType.OFFERED, SkillLevel.EXPERT);
+
+        // 2. Non-ADMIN interdit sur /duplicates (403)
+        mockMvc.perform(get("/api/skills/duplicates").with(userJwt("simple-user")))
+            .andExpect(status().isForbidden());
+
+        // 3. ADMIN détecte "SpringBoot" <-> "Spring Boot" avec 100% de similarité
+        mockMvc.perform(get("/api/skills/duplicates").with(adminJwt))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[*].sourceSkillName", hasItem("SpringBoot")))
+            .andExpect(jsonPath("$[?(@.sourceSkillName == 'SpringBoot')].targetSkillName", hasItem("Spring Boot")))
+            .andExpect(jsonPath("$[?(@.sourceSkillName == 'SpringBoot')].similarityScore", hasItem(100)));
+
+        // 4. ADMIN fusionne SpringBoot -> Spring Boot (réaffecte le UserSkill + supprime SpringBoot)
+        mockMvc.perform(post("/api/skills/merge")
+                .with(adminJwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new SkillMergeRequest(duplicateSkillId, officialSpring.getId()))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.sourceSkillName", is("SpringBoot")))
+            .andExpect(jsonPath("$.targetSkillName", is("Spring Boot")))
+            .andExpect(jsonPath("$.reassignedUserSkills", is(1)));
+
+        // 5. La compétence doublon n'existe plus (404)
+        mockMvc.perform(get("/api/skills/{id}", duplicateSkillId))
+            .andExpect(status().isNotFound());
     }
 
     @Test
@@ -98,6 +154,7 @@ class AdvancedFeaturesIntegrationTest {
         Skill angular = findSkill("Angular");
 
         Long mentorOfferId = declareSkill("mentor-amal", angular.getId(), SkillType.OFFERED, SkillLevel.EXPERT);
+        declareSkill("mentor-zero-endorse", angular.getId(), SkillType.OFFERED, SkillLevel.EXPERT);
         Long wantedId = declareSkill("learner-sami", angular.getId(), SkillType.WANTED, SkillLevel.BEGINNER);
 
         // 1. Auto-endorsement interdit (400 Bad Request)
@@ -139,14 +196,18 @@ class AdvancedFeaturesIntegrationTest {
             .andExpect(jsonPath("$.mentorBadge", is("MENTOR_VERIFIE")))
             .andExpect(jsonPath("$.mentorBadgeLabel", is("Mentor Vérifié")));
 
-        // 6. Vérifier le classement Top Mentors pour Angular
+        // 6. Vérifier le classement Top Mentors pour Angular (décroissant par endorsements + endorsedByMe)
         mockMvc.perform(get("/api/user-skills/top-mentors")
                 .param("skillId", angular.getId().toString())
                 .with(userJwt("peer-1")))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].mentorUserId", is("mentor-amal")))
             .andExpect(jsonPath("$[0].endorsementCount", is(3)))
-            .andExpect(jsonPath("$[0].mentorBadge", is("MENTOR_VERIFIE")));
+            .andExpect(jsonPath("$[0].mentorBadge", is("MENTOR_VERIFIE")))
+            .andExpect(jsonPath("$[0].endorsedByMe", is(true)))
+            .andExpect(jsonPath("$[1].mentorUserId", is("mentor-zero-endorse")))
+            .andExpect(jsonPath("$[1].endorsementCount", is(0)))
+            .andExpect(jsonPath("$[1].endorsedByMe", is(false)));
 
         // 7. Retrait d'un endorsement -> 204 No Content et retour à count = 2 (CONFIRME)
         mockMvc.perform(delete("/api/user-skills/{id}/endorse", mentorOfferId).with(userJwt("peer-3")))
@@ -157,6 +218,28 @@ class AdvancedFeaturesIntegrationTest {
             .andExpect(jsonPath("$.endorsementCount", is(2)))
             .andExpect(jsonPath("$.mentorBadge", is("CONFIRME")))
             .andExpect(jsonPath("$.endorsedByMe", is(false)));
+    }
+
+    @Test
+    @DisplayName("DELETE /api/skills/{id} référencée -> 409 Conflict & Enum JSON invalide -> 400 Bad Request")
+    void shouldReturnClean409And400InsteadOf500() throws Exception {
+        Skill springBoot = findSkill("Spring Boot");
+        var adminJwt = jwt()
+            .jwt(j -> j.subject("admin-guard"))
+            .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+
+        // Créer un UserSkill sur Spring Boot -> la suppression de la compétence doit renvoyer 409 (pas 500)
+        declareSkill("member-ref-check", springBoot.getId(), SkillType.OFFERED, SkillLevel.EXPERT);
+        mockMvc.perform(delete("/api/skills/{id}", springBoot.getId()).with(adminJwt))
+            .andExpect(status().isConflict());
+
+        // Envoyer une valeur d'enum invalide ("ADVANCED") -> 400 Bad Request (pas 500)
+        String badJson = "{\"skillId\":" + springBoot.getId() + ",\"type\":\"OFFERED\",\"level\":\"ADVANCED\"}";
+        mockMvc.perform(post("/api/user-skills")
+                .with(userJwt("member-bad-enum"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(badJson))
+            .andExpect(status().isBadRequest());
     }
 
     private Skill findSkill(String name) {

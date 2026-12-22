@@ -54,8 +54,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/categories", "/api/categories/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/skills", "/api/skills/{id:[0-9]+}", "/api/skills/market-radar").permitAll()
 
-                // Administration du catalogue & statistiques : réservé au rôle ADMIN
-                .requestMatchers(HttpMethod.GET, "/api/skills/stats").hasRole("ADMIN")
+                // Administration du catalogue, doublons & statistiques : réservé au rôle ADMIN
+                .requestMatchers(HttpMethod.GET, "/api/skills/stats", "/api/skills/duplicates").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/categories/**", "/api/skills/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/categories/**", "/api/skills/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/categories/**", "/api/skills/**").hasRole("ADMIN")

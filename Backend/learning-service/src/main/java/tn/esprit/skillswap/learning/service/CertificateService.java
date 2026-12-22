@@ -85,9 +85,9 @@ public class CertificateService {
             throw new BusinessRuleException("Un certificat demande une tentative liee a un echange (exchangeId).");
         }
         // appels synchrones vers les autres services
-        if (!exchangeGateway.isCompletedParticipant(exchangeId, learnerId)) {
+        if (!exchangeGateway.isCompletedByLearner(exchangeId, learnerId, skillId)) {
             throw new BusinessRuleException(
-                    "L'echange " + exchangeId + " n'est pas termine ou vous n'y participez pas.");
+                    "L'echange " + exchangeId + " n'est pas termine, ne porte pas sur cette competence ou vous n'en etes pas l'apprenant.");
         }
         if (!reviewGateway.hasReviewed(exchangeId, learnerId)) {
             throw new BusinessRuleException(

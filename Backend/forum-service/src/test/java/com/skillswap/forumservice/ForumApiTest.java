@@ -1,0 +1,274 @@
+package com.skillswap.forumservice;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import com.skillswap.forumservice.client.ExchangeClient;
+import com.skillswap.forumservice.client.SkillClient;
+import com.skillswap.forumservice.dto.ExchangeDto;
+import com.skillswap.forumservice.dto.SkillDto;
+import com.skillswap.forumservice.repository.AnswerRepository;
+import com.skillswap.forumservice.service.ExpertService;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Tests de bout en bout de l'API du forum, avec une base H2 en mémoire.
+ * skill-service, exchange-service et RabbitMQ sont simulés (mocks) : aucun autre service n'est nécessaire.
+ * Le membre connecté est simulé avec un JWT de test (spring-security-test) : sub + rôles.
+ */
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:forumtest;MODE=MySQL;DB_CLOSE_DELAY=-1",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.cloud.config.enabled=false",
+        "spring.cloud.discovery.enabled=false",
+        "eureka.client.enabled=false",
+        "spring.rabbitmq.listener.simple.auto-startup=false"
+})
+@AutoConfigureMockMvc
+class ForumApiTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper json;
+
+    @Autowired
+    private ExpertService expertService;
+
+    @Autowired
+    private AnswerRepository answerRepository;
+
+    @MockBean
+    private SkillClient skillClient;
+
+    @MockBean
+    private ExchangeClient exchangeClient;
+
+    @MockBean
+    private RabbitTemplate rabbitTemplate;
+
+    /** Simule un JWT Keycloak : sub = id, rôles = USER par défaut. */
+    private static RequestPostProcessor as(String id, String... roles) {
+        String[] r = roles.length == 0 ? new String[]{"USER"} : roles;
+        GrantedAuthority[] authorities = new GrantedAuthority[r.length];
+        for (int i = 0; i < r.length; i++) {
+            authorities[i] = new SimpleGrantedAuthority("ROLE_" + r[i]);
+        }
+        return jwt().jwt(j -> j.subject(id)).authorities(authorities);
+    }
+
+    @BeforeEach
+    void skillExists() {
+        when(skillClient.getSkill(anyLong())).thenReturn(new SkillDto(4L, "Python"));
+    }
+
+    private long createTopic(String author) throws Exception {
+        MvcResult res = mvc.perform(post("/api/forum/topics")
+                        .with(as(author))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Comment débuter en Python ?","content":"Quelles ressources pour commencer ?","skillId":4}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andReturn();
+        return json.readTree(res.getResponse().getContentAsString()).get("id").asLong();
+    }
+
+    private long addAnswer(long topicId, String author) throws Exception {
+        MvcResult res = mvc.perform(post("/api/forum/topics/" + topicId + "/answers")
+                        .with(as(author))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"Commence par le tutoriel officiel.\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        JsonNode node = json.readTree(res.getResponse().getContentAsString());
+        return node.get("id").asLong();
+    }
+
+    @Test
+    void createTopicVerifiesSkillAndPublishesEvent() throws Exception {
+        createTopic("alice");
+        verify(skillClient).getSkill(4L);
+        verify(rabbitTemplate, atLeastOnce()).convertAndSend(eq("skillswap.events"), eq("forum.topic.created"), any(Object.class));
+    }
+
+    @Test
+    void missingTokenGives401() throws Exception {
+        mvc.perform(post("/api/forum/topics")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Titre valide\",\"content\":\"Contenu assez long\",\"skillId\":4}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void invalidBodyGives400() throws Exception {
+        mvc.perform(post("/api/forum/topics")
+                        .with(as("alice"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"\",\"content\":\"x\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.title").exists());
+    }
+
+    @Test
+    void onlyAuthorCanEditTopic() throws Exception {
+        long topicId = createTopic("alice");
+        mvc.perform(put("/api/forum/topics/" + topicId)
+                        .with(as("bob"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Nouveau titre\",\"content\":\"Nouveau contenu du sujet\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void acceptVoteAndCloseRules() throws Exception {
+        long topicId = createTopic("alice");
+        long answerId = addAnswer(topicId, "bob");
+
+        // Seul l'auteur du sujet choisit la meilleure réponse
+        mvc.perform(patch("/api/forum/answers/" + answerId + "/accept").with(as("carol")))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/forum/answers/" + answerId + "/accept").with(as("alice")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accepted").value(true));
+        mvc.perform(patch("/api/forum/answers/" + answerId + "/accept").with(as("alice")))
+                .andExpect(status().isConflict());
+
+        // On ne vote pas pour soi ; un seul vote par membre (le second remplace le premier)
+        mvc.perform(put("/api/forum/answers/" + answerId + "/vote").with(as("bob"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"value\":1}"))
+                .andExpect(status().isConflict());
+        mvc.perform(put("/api/forum/answers/" + answerId + "/vote").with(as("carol"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"value\":1}"))
+                .andExpect(jsonPath("$.score").value(1));
+        mvc.perform(put("/api/forum/answers/" + answerId + "/vote").with(as("carol"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"value\":-1}"))
+                .andExpect(jsonPath("$.score").value(-1));
+
+        // Sujet fermé : plus de réponses
+        mvc.perform(patch("/api/forum/topics/" + topicId + "/close").with(as("alice")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CLOSED"));
+        mvc.perform(post("/api/forum/topics/" + topicId + "/answers").with(as("dave"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"Trop tard ?\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void reportOnceAndAdminRemovesContent() throws Exception {
+        long topicId = createTopic("alice");
+        long answerId = addAnswer(topicId, "bob");
+        String body = "{\"targetType\":\"ANSWER\",\"targetId\":" + answerId + ",\"reason\":\"Contenu hors sujet\"}";
+
+        MvcResult res = mvc.perform(post("/api/forum/reports").with(as("carol"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long reportId = json.readTree(res.getResponse().getContentAsString()).get("id").asLong();
+
+        mvc.perform(post("/api/forum/reports").with(as("carol"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict());
+
+        mvc.perform(get("/api/forum/admin/reports").with(as("carol")))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(patch("/api/forum/admin/reports/" + reportId)
+                        .with(as("admin", "USER", "ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accepted\":true,\"removeContent\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RESOLVED"));
+
+        assertThat(answerRepository.findById(answerId)).isEmpty();
+        mvc.perform(get("/api/forum/topics/" + topicId)).andExpect(jsonPath("$.answerCount").value(0));
+    }
+
+    @Test
+    void topicLinkedToExchangeIsCheckedWithExchangeService() throws Exception {
+        // Échange 12 entre alice et bob, sur la compétence 4
+        when(exchangeClient.getExchange(12L))
+                .thenReturn(new ExchangeDto(12L, 4L, "COMPLETED", "alice", "bob"));
+        String body = """
+                {"title":"Question sur ma séance","content":"Je n'ai pas compris les boucles.","skillId":4,"exchangeId":12}
+                """;
+
+        // alice participe : 201, et le sujet garde l'exchangeId
+        mvc.perform(post("/api/forum/topics").with(as("alice"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.exchangeId").value(12));
+        verify(exchangeClient).getExchange(12L);
+
+        // carol ne participe pas : 403
+        mvc.perform(post("/api/forum/topics").with(as("carol"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+
+        // l'échange porte sur la compétence 4, pas 7 : 409
+        mvc.perform(post("/api/forum/topics").with(as("alice"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body.replace("\"skillId\":4", "\"skillId\":7")))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void userSkillEventsMarkExpertAnswers() throws Exception {
+        long topicId = createTopic("alice");     // sujet sur la compétence 4
+        addAnswer(topicId, "bob");
+
+        // skill-service annonce : bob OFFRE la compétence 4 (message rejoué 2 fois : sans effet)
+        expertService.handleUserSkillEvent("evt-1", "userskill.created", "bob", 4L, "OFFERED");
+        expertService.handleUserSkillEvent("evt-1", "userskill.created", "bob", 4L, "OFFERED");
+        // une compétence seulement RECHERCHÉE ne rend pas expert
+        expertService.handleUserSkillEvent("evt-2", "userskill.created", "carol", 4L, "WANTED");
+        assertThat(expertService.isExpert("bob", 4L)).isTrue();
+        assertThat(expertService.isExpert("carol", 4L)).isFalse();
+
+        mvc.perform(get("/api/forum/topics/" + topicId + "/answers").with(as("alice")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].expert").value(true));
+
+        // bob retire la compétence : plus expert
+        expertService.handleUserSkillEvent("evt-3", "userskill.deleted", "bob", 4L, "OFFERED");
+        mvc.perform(get("/api/forum/topics/" + topicId + "/answers").with(as("alice")))
+                .andExpect(jsonPath("$.content[0].expert").value(false));
+    }
+
+    @Test
+    void searchFindsByKeyword() throws Exception {
+        createTopic("alice");
+        mvc.perform(get("/api/forum/topics").param("q", "python"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").isNumber());
+        mvc.perform(get("/api/forum/topics/999999")).andExpect(status().isNotFound());
+    }
+}

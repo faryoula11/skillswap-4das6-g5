@@ -62,7 +62,7 @@ class CertificateApiTests {
 
     @BeforeEach
     void otherServicesAgreeByDefault() {
-        when(exchangeGateway.isCompletedParticipant(anyLong(), anyString())).thenReturn(true);
+        when(exchangeGateway.isCompletedByLearner(anyLong(), anyString(), anyLong())).thenReturn(true);
         when(reviewGateway.hasReviewed(anyLong(), anyString())).thenReturn(true);
     }
 
@@ -197,7 +197,7 @@ class CertificateApiTests {
         long[] quiz = publishedQuiz();
         long attemptId = attempt(quiz, "learner_open", 12L, true);
         // l'echange est encore en cours au moment de la demande de certificat
-        when(exchangeGateway.isCompletedParticipant(eq(12L), eq("learner_open"))).thenReturn(false);
+        when(exchangeGateway.isCompletedByLearner(eq(12L), eq("learner_open"), anyLong())).thenReturn(false);
 
         mvc.perform(post("/api/certificates").header("X-User-Id", "learner_open")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"attemptId\":" + attemptId + "}"))

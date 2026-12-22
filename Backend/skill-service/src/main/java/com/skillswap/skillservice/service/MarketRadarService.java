@@ -18,9 +18,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Radar économique temps réel du marché SkillSwap :
- * analyse le déséquilibre Offre (OFFERED) / Demande (WANTED) par compétence,
- * détecte les pénuries de mentors et suggère un multiplicateur de crédit-temps.
+ * Radar Offre / Demande + Score interne de Rareté Pédagogique (skill-service).
+ * Calcule uniquement sur les données internes de skill-service :
+ * - Déséquilibre WANTED / OFFERED
+ * - Rareté pédagogique pondérée par le niveau réel des mentors (EXPERT=3, INTERMEDIATE=2, BEGINNER=1).
  */
 @Service
 @Transactional(readOnly = true)
@@ -42,11 +43,18 @@ public class MarketRadarService {
         Map<Long, Long> offeredMap = new HashMap<>();
         Map<Long, Long> wantedMap = new HashMap<>();
         Map<Long, Long> expertMap = new HashMap<>();
+        Map<Long, Long> weightedExpertiseMap = new HashMap<>();
 
         for (UserSkill us : activeUserSkills) {
             Long sid = us.getSkill().getId();
             if (us.getType() == SkillType.OFFERED) {
                 offeredMap.merge(sid, 1L, Long::sum);
+                long weight = switch (us.getLevel()) {
+                    case EXPERT -> 3L;
+                    case INTERMEDIATE -> 2L;
+                    case BEGINNER -> 1L;
+                };
+                weightedExpertiseMap.merge(sid, weight, Long::sum);
                 if (us.getLevel() == SkillLevel.EXPERT) {
                     expertMap.merge(sid, 1L, Long::sum);
                 }
@@ -61,11 +69,12 @@ public class MarketRadarService {
                 s,
                 offeredMap.getOrDefault(s.getId(), 0L),
                 wantedMap.getOrDefault(s.getId(), 0L),
-                expertMap.getOrDefault(s.getId(), 0L)
+                expertMap.getOrDefault(s.getId(), 0L),
+                weightedExpertiseMap.getOrDefault(s.getId(), 0L)
             ))
             .sorted(Comparator
                 .comparingDouble(SkillMarketMetricResponse::tensionIndex).reversed()
-                .thenComparingLong(SkillMarketMetricResponse::wantedCount).reversed()
+                .thenComparingInt(m -> -m.pedagogicalRarityScore())
                 .thenComparing(SkillMarketMetricResponse::skillName))
             .toList();
 
@@ -88,7 +97,8 @@ public class MarketRadarService {
         );
     }
 
-    private SkillMarketMetricResponse computeMetric(Skill skill, long offered, long wanted, long experts) {
+    private SkillMarketMetricResponse computeMetric(Skill skill, long offered, long wanted,
+                                                    long experts, long weightedExpertise) {
         double rawTension;
         MarketStatus status;
         double multiplier;
@@ -103,17 +113,17 @@ public class MarketRadarService {
             rawTension = wanted * 2.0;
             status = MarketStatus.PENURIE_CRITIQUE;
             multiplier = 1.5;
-            recommendation = "Pénurie critique : " + wanted + " apprenant(s) sans aucun mentor ! Bonus 1.5x suggéré.";
+            recommendation = "Pénurie critique : " + wanted + " apprenant(s) sans aucun mentor ! Indicateur 1.5x suggéré.";
         } else {
             rawTension = wanted / (double) offered;
             if (rawTension >= 2.0) {
                 status = MarketStatus.PENURIE_CRITIQUE;
                 multiplier = 1.5;
-                recommendation = "Pénurie critique (" + wanted + " demandes pour " + offered + " mentor(s)) : bonus 1.5x suggéré.";
+                recommendation = "Pénurie critique (" + wanted + " demandes pour " + offered + " mentor(s)) : indicateur 1.5x suggéré.";
             } else if (rawTension > 1.0) {
                 status = MarketStatus.HAUTE_DEMANDE;
                 multiplier = 1.25;
-                recommendation = "Forte demande : " + wanted + " apprenants pour " + offered + " mentor(s). Bonus 1.25x conseillé.";
+                recommendation = "Forte demande : " + wanted + " apprenants pour " + offered + " mentor(s). Indicateur 1.25x conseillé.";
             } else if (wanted > 0 && rawTension >= 0.5) {
                 status = MarketStatus.EQUILIBRE;
                 multiplier = 1.0;
@@ -125,6 +135,9 @@ public class MarketRadarService {
             }
         }
 
+        // Score interne de rareté pédagogique (0 à 100) : pénalise l'absence de mentors EXPERT
+        int rarityScore = computePedagogicalRarityScore(offered, experts, weightedExpertise);
+        String rarityLabel = rarityLabelOf(rarityScore);
         double roundedTension = Math.round(rawTension * 100.0) / 100.0;
 
         return new SkillMarketMetricResponse(
@@ -135,9 +148,28 @@ public class MarketRadarService {
             wanted,
             experts,
             roundedTension,
+            rarityScore,
+            rarityLabel,
             status,
             multiplier,
             recommendation
         );
+    }
+
+    private int computePedagogicalRarityScore(long offered, long experts, long weightedExpertise) {
+        if (offered == 0) {
+            return 100;
+        }
+        // Capacité cible d'expertise = 12 pts (ex: 4 mentors EXPERT = rareté 0)
+        int baseRarity = (int) Math.max(0, Math.round((1.0 - Math.min(1.0, weightedExpertise / 12.0)) * 85.0));
+        int noExpertPenalty = (experts == 0) ? 15 : 0;
+        return Math.min(100, baseRarity + noExpertPenalty);
+    }
+
+    private String rarityLabelOf(int score) {
+        if (score >= 80) return "Très rare";
+        if (score >= 55) return "Rare";
+        if (score >= 30) return "Modérée";
+        return "Abondante";
     }
 }

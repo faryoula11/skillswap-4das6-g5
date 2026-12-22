@@ -1,0 +1,67 @@
+:host { display: block; position: sticky; top: 10px; z-index: 20; }
+.nav-shell { width: min(calc(100% - 64px), 1440px); margin: 14px auto 0; }
+.nav-inner { display: flex; align-items: center; justify-content: space-between;
+  gap: 20px; min-height: 62px; padding: 8px 18px; position: relative; background: rgba(255,255,255,.97);
+  border: 1px solid var(--color-border); border-radius: var(--radius-pill); box-shadow: 0 8px 28px rgba(37,30,41,.05); }
+.brand { color: var(--color-ink); display: inline-flex; align-items: center; gap: 8px;
+  font-size: 1.5rem; font-weight: 850; letter-spacing: -.075em; white-space: nowrap; }
+.brand-mark { display: inline-block; width: 50px; height: 34px; position: relative; }
+.brand-loop { display: block; position: absolute; height: 24px; width: 31px; top: 5px;
+  border: 5px solid currentColor; border-radius: 15px; transform: rotate(-31deg); }
+.loop-one { left: 0; color: var(--color-primary); border-right-color: transparent; }
+.loop-two { right: 0; color: var(--color-lime); border-left-color: transparent; }
+.brand-loop::after { content: ""; position: absolute; width: 8px; height: 8px;
+  border-top: 4px solid currentColor; border-right: 4px solid currentColor; }
+.loop-one::after { right: -2px; top: -8px; transform: rotate(35deg); }
+.loop-two::after { left: -2px; bottom: -8px; transform: rotate(215deg); }
+.desktop-links { display: flex; align-items: center; justify-content: center; gap: clamp(14px, 2vw, 31px); }
+.desktop-links a { color: var(--color-ink); font-size: .91rem; font-weight: 650; white-space: nowrap; position: relative; padding: 13px 0; }
+.desktop-links a.active, .desktop-links a:hover { color: var(--color-primary); }
+.desktop-links a.active::after { content: ""; position: absolute; bottom: 2px; inset-inline: 0; height: 3px; border-radius: 9px; background: var(--color-primary); }
+.nav-actions { display: flex; align-items: center; gap: 11px; }
+.credit-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  color: var(--color-primary); white-space: nowrap; font-weight: 750; border-radius: var(--radius-pill);
+  border: 1px solid var(--color-primary); padding: 7px 13px; font-size: .88rem; }
+.credit-icon { font-size: 1.22rem; line-height: 1; }
+.wallet-active, .credit-link:hover { background: var(--color-lavender); }
+.account-link { cursor: pointer; padding: 0; border: none; background: none; display: inline-flex; align-items: center; gap: 8px; border-radius: var(--radius-pill); color: var(--color-ink); }
+.account-label { display: none; font-size: .91rem; font-weight: 650; white-space: nowrap; }
+.account-link.active .account-label, .account-link:hover .account-label { color: var(--color-primary); }
+.account-button, .menu-button { cursor: pointer; border: none; flex: 0 0 auto; width: 40px; height: 40px;
+  border-radius: 50%; display: grid; place-items: center; color: var(--color-ink); font-weight: 800; background: var(--color-lavender); }
+.account-link:hover .account-button, .account-link.active .account-button { background: var(--color-lime); }
+.menu-button { display: none; background: var(--color-surface); border: 1px solid var(--color-border); font-size: 1.2rem; }
+.nav-menu { position: absolute; z-index: 21; right: 14px; top: calc(100% + 10px);
+  display: grid; gap: 4px; min-width: 207px; padding: 9px; border-radius: var(--radius-card);
+  border: 1px solid var(--color-border); background: white; box-shadow: var(--shadow); }
+.nav-menu a, .nav-menu button { padding: 12px; font-weight: 650; color: var(--color-ink); border-radius: var(--radius-small); }
+.nav-menu button { cursor: pointer; border: none; background: none; text-align: left; }
+.account-menu p { margin: 0; padding: 8px 12px; max-width: 260px; overflow-wrap: anywhere; font-size: .88rem; color: var(--color-muted); }
+.nav-menu a.active, .nav-menu a:hover, .nav-menu button:hover { color: var(--color-primary); background: var(--color-lavender); }
+.mobile-links, .mobile-links .mobile-profile { display: none; }
+.login-label { display: inline; }
+@media (min-width: 1440px) {
+  .account-label { display: inline; }
+}
+@media (max-width: 1120px) {
+  .desktop-links { gap: 14px; }
+  .desktop-links a { font-size: .83rem; }
+  .nav-inner { gap: 12px; }
+  .login-label { display: none; }
+}
+@media (max-width: 960px) {
+  .login-label { display: inline; }
+  .desktop-links { display: none; }
+  .menu-button { display: grid; }
+  .mobile-links { display: grid; left: 0; right: 0; }
+}
+@media (max-width: 640px) {
+  .nav-shell { width: calc(100% - 32px); margin-top: 12px; }
+  .nav-inner { padding: 8px 12px; }
+  .brand { font-size: 1.19rem; gap: 6px; }
+  .brand-mark { width: 39px; transform: scale(.8); transform-origin: left center; }
+  .credit-link { padding: 7px 9px; font-size: .78rem; }
+  .account-link, .account-menu { display: none; }
+  .mobile-links .mobile-profile { display: block; }
+  .nav-actions { gap: 7px; }
+}

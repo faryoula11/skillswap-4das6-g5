@@ -56,7 +56,8 @@ public class ExchangeController {
         Exchange exchange = exchangeService.createSecureExchange(
                 jwt.getSubject(),
                 request.getReceiverKeycloakId(),
-                request.getSkillId()
+                request.getSkillId(),
+                "Bearer " + jwt.getTokenValue()
         );
 
         return ResponseEntity
@@ -100,7 +101,8 @@ public class ExchangeController {
         return toResponse(
                 exchangeService.acceptSecureExchange(
                         id,
-                        jwt.getSubject()
+                        jwt.getSubject(),
+                        "Bearer " + jwt.getTokenValue()
                 )
         );
     }
@@ -138,9 +140,14 @@ public class ExchangeController {
     @PatchMapping("/{id}/complete")
     public ExchangeResponse complete(
             @PathVariable Long id,
-            @RequestParam Long userId) {
+            @AuthenticationPrincipal Jwt jwt) {
 
-        return toResponse(exchangeService.completeExchange(id, userId));
+        return toResponse(
+                exchangeService.completeSecureExchange(
+                        id,
+                        jwt.getSubject()
+                )
+        );
     }
 
 

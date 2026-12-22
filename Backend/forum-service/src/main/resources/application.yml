@@ -1,0 +1,101 @@
+# =====================================================================
+#  forum-service (MS6) - SkillSwap
+#  Chaque valeur ${NOM:defaut} peut être changée par une variable
+#  d'environnement (utile avec Docker Compose).
+# =====================================================================
+spring:
+  application:
+    name: forum-service            # nom dans Eureka : FORUM-SERVICE
+
+  # Config Server (optionnel : si absent, le service démarre quand même)
+  config:
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+
+  # Base MySQL privée du service
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/forum_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update             # crée / met à jour les tables automatiquement
+    open-in-view: false
+    show-sql: false
+
+  # RabbitMQ
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        default-requeue-rejected: false   # après les tentatives : file morte
+        retry:
+          enabled: true
+          max-attempts: 3                 # 3 tentatives
+          initial-interval: 1000ms
+          multiplier: 2.0
+
+  # Sécurité : JWT Keycloak commun (port 8180, realm skillswap)
+  # jwk-set-uri évite de bloquer le démarrage si Keycloak est arrêté
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/skillswap}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/skillswap/protocol/openid-connect/certs}
+
+  # OpenFeign : délai max de 2 s vers skill-service et exchange-service
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 2000
+
+server:
+  port: ${SERVER_PORT:8086}
+
+# Eureka
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+
+# Supervision et Swagger
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  health:
+    rabbit:
+      enabled: ${RABBIT_HEALTH_ENABLED:false}
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    oauth:
+      client-id: skillswap-swagger
+      use-pkce-with-authorization-code-grant: true
+      scopes: openid
+
+# Réglages propres au forum
+app:
+  skill-check:
+    enabled: ${SKILL_CHECK_ENABLED:true}   # false = tester sans skill-service
+  skill-service:
+    url: ${SKILL_SERVICE_URL:}     # vide = adresse trouvée par Eureka
+  exchange-check:
+    enabled: ${EXCHANGE_CHECK_ENABLED:true}   # false = tester sans exchange-service
+  exchange-service:
+    url: ${EXCHANGE_SERVICE_URL:}  # vide = adresse trouvée par Eureka
+  rabbit:
+    exchange: skillswap.events
+    queue: forum-service.queue
+    dead-letter-exchange: skillswap.dlx
+    dead-letter-queue: forum-service.dlq

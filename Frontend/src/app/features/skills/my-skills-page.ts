@@ -1,0 +1,225 @@
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
+import {
+  Loadable,
+  MENTOR_BADGE_META,
+  SKILL_LEVEL_LABELS,
+  SKILL_TYPE_LABELS,
+  Skill,
+  SkillLevel,
+  SkillType,
+  SwapMatchingResponse,
+  UserSkill,
+  shortMemberId,
+} from './skills.models';
+import { SkillsService, extractApiError } from './skills.service';
+
+type MySkillsTab = 'profile' | 'circles';
+
+@Component({
+  selector: 'app-my-skills-page',
+  imports: [FormsModule, RouterLink],
+  templateUrl: './my-skills-page.html',
+  styleUrl: './my-skills-page.scss',
+})
+export class MySkillsPage {
+  private readonly api = inject(SkillsService);
+  private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly currentUserId = computed(() => this.auth.user()?.id ?? '');
+  readonly activeTab = signal<MySkillsTab>('profile');
+  readonly typeFilter = signal<SkillType | 'ALL'>('ALL');
+  readonly notice = signal<{ readonly success: boolean; readonly message: string } | null>(null);
+
+  // --- Données ---
+  readonly mySkills = signal<Loadable<UserSkill[]>>({ state: 'loading' });
+  readonly catalogSkills = signal<Skill[]>([]);
+  readonly swapCircles = signal<Loadable<SwapMatchingResponse>>({ state: 'loading' });
+
+  // --- Compteurs Bento ---
+  readonly offeredCount = computed(() => {
+    const s = this.mySkills();
+    return s.state === 'ready' ? s.value.filter(item => item.type === 'OFFERED').length : null;
+  });
+  readonly wantedCount = computed(() => {
+    const s = this.mySkills();
+    return s.state === 'ready' ? s.value.filter(item => item.type === 'WANTED').length : null;
+  });
+  readonly totalCirclesCount = computed(() => {
+    const c = this.swapCircles();
+    return c.state === 'ready' ? c.value.directMatchesCount + c.value.triangularCirclesCount : null;
+  });
+
+  readonly visibleSkills = computed(() => {
+    const s = this.mySkills();
+    if (s.state !== 'ready') return [];
+    const filter = this.typeFilter();
+    return filter === 'ALL' ? s.value : s.value.filter(item => item.type === filter);
+  });
+
+  // --- Formulaire déclaration / modification ---
+  readonly formOpen = signal(false);
+  readonly editingId = signal<number | null>(null);
+  readonly selectedSkillId = signal<number | null>(null);
+  readonly selectedType = signal<SkillType>('OFFERED');
+  readonly selectedLevel = signal<SkillLevel>('INTERMEDIATE');
+  readonly description = signal('');
+  readonly saving = signal(false);
+
+  // --- Confirmation de suppression ---
+  readonly confirmDeleteId = signal<number | null>(null);
+  readonly deletingId = signal<number | null>(null);
+
+  readonly levelLabels = SKILL_LEVEL_LABELS;
+  readonly typeLabels = SKILL_TYPE_LABELS;
+  readonly badgeMeta = MENTOR_BADGE_META;
+  readonly shortMemberId = shortMemberId;
+
+  readonly levels: readonly SkillLevel[] = ['BEGINNER', 'INTERMEDIATE', 'EXPERT'];
+
+  constructor() {
+    this.loadCatalogOptions();
+    this.loadMySkills();
+    this.loadSwapCircles();
+  }
+
+  selectTab(tab: MySkillsTab): void {
+    this.activeTab.set(tab);
+    if (tab === 'circles') this.loadSwapCircles();
+  }
+
+  loadCatalogOptions(): void {
+    this.api
+      .searchSkills({ page: 0, size: 100 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: page => {
+          const list = [...page.content];
+          this.catalogSkills.set(list);
+          if (!this.selectedSkillId() && list.length > 0) {
+            this.selectedSkillId.set(list[0].id);
+          }
+        },
+        error: () => undefined,
+      });
+  }
+
+  loadMySkills(): void {
+    this.mySkills.set({ state: 'loading' });
+    this.api
+      .getMySkills()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: list => this.mySkills.set({ state: 'ready', value: list }),
+        error: err => this.mySkills.set({ state: 'error', message: extractApiError(err) }),
+      });
+  }
+
+  loadSwapCircles(): void {
+    this.swapCircles.set({ state: 'loading' });
+    this.api
+      .getMySwapCircles(10)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: data => this.swapCircles.set({ state: 'ready', value: data }),
+        error: err => this.swapCircles.set({ state: 'error', message: extractApiError(err) }),
+      });
+  }
+
+  openCreateForm(): void {
+    this.editingId.set(null);
+    this.selectedType.set('OFFERED');
+    this.selectedLevel.set('INTERMEDIATE');
+    this.description.set('');
+    if (!this.selectedSkillId() && this.catalogSkills().length > 0) {
+      this.selectedSkillId.set(this.catalogSkills()[0].id);
+    }
+    this.notice.set(null);
+    this.formOpen.set(true);
+  }
+
+  openEditForm(item: UserSkill): void {
+    this.editingId.set(item.id);
+    this.selectedSkillId.set(item.skillId);
+    this.selectedType.set(item.type);
+    this.selectedLevel.set(item.level);
+    this.description.set(item.description ?? '');
+    this.notice.set(null);
+    this.formOpen.set(true);
+  }
+
+  closeForm(): void {
+    this.formOpen.set(false);
+    this.editingId.set(null);
+  }
+
+  submitForm(): void {
+    const skillId = this.selectedSkillId();
+    if (!skillId || this.saving()) return;
+    this.saving.set(true);
+    this.notice.set(null);
+
+    const payload = {
+      skillId,
+      type: this.selectedType(),
+      level: this.selectedLevel(),
+      description: this.description().trim(),
+    };
+
+    const editId = this.editingId();
+    const request$ = editId ? this.api.updateUserSkill(editId, payload) : this.api.declareSkill(payload);
+
+    request$
+      .pipe(
+        finalize(() => this.saving.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: saved => {
+          this.formOpen.set(false);
+          this.editingId.set(null);
+          this.notice.set({
+            success: true,
+            message: editId
+              ? `Compétence « ${saved.skillName} » mise à jour.`
+              : `Compétence « ${saved.skillName} » ajoutée à ton profil (${this.typeLabels[saved.type]}).`,
+          });
+          this.loadMySkills();
+          this.loadSwapCircles();
+        },
+        error: err => this.notice.set({ success: false, message: extractApiError(err) }),
+      });
+  }
+
+  confirmDelete(item: UserSkill): void {
+    if (this.deletingId() !== null) return;
+    this.deletingId.set(item.id);
+    this.notice.set(null);
+
+    this.api
+      .deleteUserSkill(item.id)
+      .pipe(
+        finalize(() => {
+          this.deletingId.set(null);
+          this.confirmDeleteId.set(null);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.notice.set({
+            success: true,
+            message: `Compétence « ${item.skillName} » retirée de ton profil (historique préservé).`,
+          });
+          this.loadMySkills();
+          this.loadSwapCircles();
+        },
+        error: err => this.notice.set({ success: false, message: extractApiError(err) }),
+      });
+  }
+}

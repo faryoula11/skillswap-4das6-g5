@@ -4,10 +4,10 @@ import java.util.Arrays;
 
 /**
  * Identite de l'appelant.
- * Derriere l'API Gateway, le JWT Keycloak est valide par la Gateway qui transmet :
+ * JwtUserFilter verifie le JWT Keycloak et remplit, quelle que soit la Gateway :
  *   X-User-Id    = claim sub (identifiant Keycloak)
  *   X-User-Roles = roles separes par des virgules (USER, ADMIN)
- * En developpement, on envoie ces en-tetes a la main (Swagger, curl, Postman).
+ * En developpement, sans token, on envoie ces en-tetes a la main (Swagger, curl, Postman).
  */
 public final class Auth {
 

@@ -1,0 +1,71 @@
+<h2 class="section-title">Historique</h2>
+
+<div class="card filters" role="group" aria-label="Filtrer l'historique">
+  <div class="field">
+    <label class="field-label" for="history-status">Statut</label>
+    <select class="input" id="history-status" [value]="filters().status" (change)="filterStatus($event)">
+      <option value="">Tous les statuts</option>
+      @for (option of statusOptions; track option.value) {
+        <option [value]="option.value">{{ option.label }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label class="field-label" for="history-start">Créés à partir du</label>
+    <input class="input" id="history-start" type="date" max="9999-12-31" [value]="filters().startDate"
+      [attr.aria-invalid]="invalidPeriod() || null" aria-describedby="history-help" (change)="filterDate('startDate', $event)" />
+  </div>
+  <div class="field">
+    <label class="field-label" for="history-end">Créés jusqu'au</label>
+    <input class="input" id="history-end" type="date" max="9999-12-31" [value]="filters().endDate"
+      [attr.aria-invalid]="invalidPeriod() || null" aria-describedby="history-help" (change)="filterDate('endDate', $event)" />
+  </div>
+  <button class="button button-secondary" type="button" [disabled]="!filtered()" (click)="resetFilters()">Réinitialiser</button>
+  <div class="help" id="history-help">
+    <p class="field-hint">Les dates portent sur la création des échanges, pas sur les séances. Les deux jours sont inclus.</p>
+    @if (invalidPeriod()) {
+      <p class="field-error" role="alert">La date de début doit être antérieure ou égale à la date de fin.</p>
+    }
+  </div>
+</div>
+
+@if (!invalidPeriod()) {
+  @let current = result();
+  @switch (current.state) {
+    @case ('loading') { <app-exchange-state kind="loading" heading="Chargement de l'historique…" /> }
+    @case ('error') {
+      <app-exchange-state kind="error" heading="L'historique n'a pas pu être chargé" [message]="current.message">
+        <button class="button button-primary" type="button" (click)="retry()">Réessayer</button>
+      </app-exchange-state>
+    }
+    @case ('ready') {
+      @let info = current.value.page;
+      @if (rows().length) {
+        <p #summary class="total" tabindex="-1" role="status">
+          {{ info.totalElements }} {{ info.totalElements > 1 ? 'échanges' : 'échange' }} · page {{ info.number + 1 }} sur {{ info.totalPages }}
+        </p>
+        @for (row of rows(); track row.exchange.id) {
+          @let exchange = row.exchange;
+          <app-exchange-card [exchange]="exchange" [direction]="row.direction" [partner]="row.partner" [skillName]="skillName(exchange.skillId)"
+            [open]="openId() === exchange.id" (toggled)="toggleDetails(exchange.id)">
+            @if (openId() === exchange.id) {
+              <app-exchange-details [exchangeId]="exchange.id" [partner]="row.partner" [skill]="skills().get(exchange.skillId)" [version]="version()"
+                (changed)="changed.emit()" />
+            }
+          </app-exchange-card>
+        }
+        @if (info.totalPages > 1) {
+          <nav class="pager" aria-label="Pages de l'historique">
+            <button class="button button-secondary" type="button" [disabled]="info.number === 0" (click)="goTo(info.number - 1)">Précédent</button>
+            <button class="button button-secondary" type="button" [disabled]="info.number + 1 >= info.totalPages" (click)="goTo(info.number + 1)">Suivant</button>
+          </nav>
+        }
+      } @else if (filtered()) {
+        <app-exchange-state kind="empty" icon="search" heading="Aucun échange ne correspond à ces filtres"
+          message="Change le statut ou la période de création." />
+      } @else {
+        <app-exchange-state kind="empty" heading="Ton historique est vide" message="Tes échanges apparaîtront ici dès ta première demande." />
+      }
+    }
+  }
+}
