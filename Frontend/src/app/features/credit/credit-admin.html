@@ -1,0 +1,184 @@
+<div class="admin-head">
+  <div>
+    <h2 class="section-title">Administration des crédits</h2>
+    <p class="subtitle">Supervision globale des portefeuilles, ajustements manuels et modération.</p>
+  </div>
+  <button class="button button-secondary" type="button" (click)="refreshAll()">Actualiser</button>
+</div>
+
+@if (notice(); as n) {
+  <div class="card notice" [class.card-lime]="n.success" [class.failure]="!n.success" [attr.role]="n.success ? 'status' : 'alert'">
+    <app-credit-icon [name]="n.success ? 'check' : 'alert'" />
+    <p>{{ n.message }}</p>
+    <button class="button button-secondary" type="button" (click)="notice.set(null)">Fermer</button>
+  </div>
+}
+
+@let st = stats();
+@switch (st.state) {
+  @case ('loading') { <app-credit-state kind="loading" heading="Chargement des statistiques plateforme…" [rows]="1" /> }
+  @case ('error') { <app-credit-state kind="error" heading="Statistiques indisponibles" [message]="st.message" /> }
+  @case ('ready') {
+    <div class="stats-grid">
+      <div class="card card-lavender stat">
+        <span>Portefeuilles</span>
+        <strong>{{ st.value.totalWallets }}</strong>
+        <small>{{ st.value.activeWallets }} actifs · {{ st.value.frozenWallets }} gelés · {{ st.value.closedWallets }} clôturés</small>
+      </div>
+      <div class="card card-lime stat">
+        <span>Crédits en circulation</span>
+        <strong>{{ formatCredits(st.value.totalCirculatingBalance) }} cr</strong>
+        <small>Soldes disponibles cumulés</small>
+      </div>
+      <div class="card peach stat">
+        <span>En réserve (Escrow)</span>
+        <strong>{{ formatCredits(st.value.totalHeldCredits) }} cr</strong>
+        <small>{{ st.value.activeHoldsCount }} réservation(s) active(s)</small>
+      </div>
+      <div class="card stat">
+        <span>Transactions journalisées</span>
+        <strong>{{ st.value.totalTransactionsCount }}</strong>
+        <small>Audit immuable</small>
+      </div>
+    </div>
+  }
+}
+
+<section class="card create-box" aria-label="Créer un portefeuille">
+  <h3>Initialiser un portefeuille membre</h3>
+  <div class="inline-form">
+    <div class="field grow">
+      <label class="field-label" for="admin-new-user">Identifiant utilisateur (sub Keycloak)</label>
+      <input class="input" id="admin-new-user" type="text" placeholder="ex. 8f3a..." [value]="newUserId()"
+        (input)="newUserId.set($any($event.target).value)" />
+    </div>
+    <div class="field">
+      <label class="field-label" for="admin-new-credits">Crédits initiaux (optionnel)</label>
+      <input class="input" id="admin-new-credits" type="number" min="0" step="0.5" placeholder="Défaut : 3" [value]="newInitial()"
+        (input)="newInitial.set($any($event.target).value)" />
+    </div>
+    <button class="button button-primary" type="button" [disabled]="creating()" (click)="createWallet()">
+      {{ creating() ? 'Création…' : 'Créer le portefeuille' }}
+    </button>
+  </div>
+</section>
+
+<div class="card filter-box">
+  <div class="inline-form">
+    <div class="field grow">
+      <label class="field-label" for="admin-search">Rechercher par userId</label>
+      <input class="input" id="admin-search" type="text" placeholder="Identifiant utilisateur…" [value]="search()"
+        (input)="search.set($any($event.target).value)" (keydown.enter)="loadWallets(0)" />
+    </div>
+    <div class="field">
+      <label class="field-label" for="admin-status">Statut</label>
+      <select class="input" id="admin-status" [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value); loadWallets(0)">
+        <option value="">Tous les statuts</option>
+        <option value="ACTIVE">Actif</option>
+        <option value="FROZEN">Gelé</option>
+        <option value="CLOSED">Clôturé</option>
+      </select>
+    </div>
+    <button class="button button-secondary" type="button" (click)="loadWallets(0)">Filtrer</button>
+  </div>
+</div>
+
+@let w = wallets();
+@switch (w.state) {
+  @case ('loading') { <app-credit-state kind="loading" heading="Chargement des portefeuilles…" /> }
+  @case ('error') { <app-credit-state kind="error" heading="Liste indisponible" [message]="w.message" /> }
+  @case ('ready') {
+    @for (wallet of w.value.content; track wallet.id) {
+      <article class="card wallet-row">
+        <div class="row-top">
+          <div class="row-user">
+            <code>{{ wallet.userId }}</code>
+            <span class="badge {{ walletStatuses[wallet.status].badge }}">{{ walletStatuses[wallet.status].label }}</span>
+          </div>
+          <strong class="row-balance">{{ formatCredits(wallet.balance) }} cr</strong>
+        </div>
+        <div class="row-meta">
+          <span>Gagné : +{{ formatCredits(wallet.totalEarned) }} cr</span>
+          <span>Dépensé : {{ formatCredits(wallet.totalSpent) }} cr</span>
+          <span>Créé le {{ formatDateTime(wallet.createdAt) }}</span>
+        </div>
+        <div class="row-actions">
+          @if (wallet.status === 'ACTIVE') {
+            <button class="button button-primary" type="button" (click)="openAdjust(wallet.userId)">Ajuster le solde</button>
+            <button class="button button-secondary" type="button" [disabled]="busy()" (click)="setStatus(wallet.userId, 'FROZEN')">Geler</button>
+          } @else if (wallet.status === 'FROZEN') {
+            <button class="button button-secondary" type="button" [disabled]="busy()" (click)="setStatus(wallet.userId, 'ACTIVE')">Réactiver</button>
+          }
+          <button class="button button-secondary" type="button" (click)="inspectTransactions(wallet.userId)">Journal</button>
+          @if (wallet.status !== 'CLOSED') {
+            <button class="button button-secondary danger-btn" type="button" [disabled]="busy()" (click)="setStatus(wallet.userId, 'CLOSED')">Clôturer</button>
+          }
+        </div>
+
+        @if (adjustTarget() === wallet.userId) {
+          <div class="adjust-panel">
+            <div class="field">
+              <label class="field-label" [attr.for]="'adj-amt-' + wallet.id">Montant</label>
+              <input class="input" [id]="'adj-amt-' + wallet.id" type="number" min="0.01" step="0.5"
+                [value]="adjustAmount()" (input)="adjustAmount.set($any($event.target).value)" />
+            </div>
+            <div class="field grow">
+              <label class="field-label" [attr.for]="'adj-reason-' + wallet.id">Motif</label>
+              <input class="input" [id]="'adj-reason-' + wallet.id" type="text" placeholder="Ex. Régularisation séance…"
+                [value]="adjustReason()" (input)="adjustReason.set($any($event.target).value)" />
+            </div>
+            <button class="button button-primary" type="button" [disabled]="busy()" (click)="applyAdjustment('topup')">+ Créditer</button>
+            <button class="button button-dark" type="button" [disabled]="busy()" (click)="applyAdjustment('deduct')">− Débiter</button>
+          </div>
+        }
+      </article>
+    } @empty {
+      <app-credit-state kind="empty" icon="search" heading="Aucun portefeuille trouvé"
+        message="Aucun compte ne correspond à ta recherche." />
+    }
+
+    @if (w.value.totalPages > 1) {
+      <nav class="pager" aria-label="Pagination portefeuilles">
+        <button class="button button-secondary" type="button" [disabled]="w.value.first" (click)="loadWallets(w.value.number - 1)">Précédent</button>
+        <button class="button button-secondary" type="button" [disabled]="w.value.last" (click)="loadWallets(w.value.number + 1)">Suivant</button>
+      </nav>
+    }
+  }
+}
+
+@if (inspectedUserId(); as target) {
+  <section class="card inspected" aria-label="Journal du portefeuille sélectionné">
+    <div class="admin-head">
+      <h3>Journal de <code>{{ target }}</code></h3>
+      <button class="button button-secondary" type="button" (click)="inspectedUserId.set(null)">Fermer</button>
+    </div>
+    @if (inspectedTxs(); as txs) {
+      @switch (txs.state) {
+        @case ('loading') { <app-credit-state kind="loading" heading="Chargement du journal…" [rows]="1" [inline]="true" /> }
+        @case ('error') { <app-credit-state kind="error" heading="Journal indisponible" [message]="txs.message" [inline]="true" /> }
+        @case ('ready') {
+          <div class="mini-list">
+            @for (tx of txs.value.content; track tx.id) {
+              <div class="mini-row">
+                <span class="badge {{ txTypes[tx.type].badge }}">{{ txTypes[tx.type].label }}</span>
+                <span class="mini-desc">{{ tx.description || '—' }}</span>
+                <strong>{{ txTypes[tx.type].sign }}{{ formatCredits(tx.amount) }} cr</strong>
+                <small>{{ formatDateTime(tx.createdAt) }}</small>
+              </div>
+            } @empty {
+              <p class="muted">Aucune transaction pour ce portefeuille.</p>
+            }
+          </div>
+          @if (txs.value.totalPages > 1) {
+            <nav class="pager" aria-label="Pagination du journal inspecté">
+              <button class="button button-secondary" type="button" [disabled]="txs.value.first"
+                (click)="inspectTransactions(target, txs.value.number - 1)">Précédent</button>
+              <button class="button button-secondary" type="button" [disabled]="txs.value.last"
+                (click)="inspectTransactions(target, txs.value.number + 1)">Suivant</button>
+            </nav>
+          }
+        }
+      }
+    }
+  </section>
+}

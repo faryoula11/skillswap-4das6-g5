@@ -11,6 +11,7 @@ const FEATURES: Record<string, () => Promise<Type<unknown>>> = {
   '/apprentissage': () => import('./features/learning/learning-page').then(m => m.LearningPage),
   '/forum': () => import('./features/forum/forum-page').then(m => m.ForumPage),
   '/recommandations': () => import('./features/recommendations/recommendations-page').then(m => m.RecommendationsPage),
+  '/portefeuille': () => import('./features/credit/credit-page').then(m => m.CreditPage),
   '/profil': () => import('./features/profile/profile-page').then(m => m.ProfilePage),
 };
 const placeholder = () => import('./pages/feature-placeholder/feature-placeholder').then(m => m.FeaturePlaceholder);

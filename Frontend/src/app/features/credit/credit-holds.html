@@ -1,0 +1,159 @@
+<div class="toolbar">
+  <div>
+    <h2 class="section-title">Réservations (Escrow)</h2>
+    <p class="subtitle">Crédits bloqués lors de l'acceptation d'un échange jusqu'à sa clôture ou son annulation.</p>
+  </div>
+  <div class="toolbar-actions">
+    <div class="pills" role="group" aria-label="Filtrer les réservations par statut">
+      @for (opt of filterOptions; track opt.value) {
+        <button type="button" [attr.aria-pressed]="statusFilter() === opt.value" (click)="statusFilter.set(opt.value)">
+          {{ opt.label }}
+        </button>
+      }
+    </div>
+    @if (isAdmin()) {
+      <button class="button button-secondary" type="button" (click)="showReserveForm.update(v => !v)">
+        {{ showReserveForm() ? 'Fermer' : '+ Bloquer (Admin)' }}
+      </button>
+    }
+  </div>
+</div>
+
+@if (showReserveForm() && isAdmin()) {
+  <section class="card manual-hold" aria-label="Créer une réservation manuelle">
+    <h3>Nouvelle réservation d'escrow</h3>
+    <div class="form-grid">
+      <div class="field">
+        <label class="field-label" for="hold-ex-id">N° échange</label>
+        <input class="input" id="hold-ex-id" type="number" min="1" [value]="reserveExchangeId()"
+          (input)="reserveExchangeId.set($any($event.target).value)" placeholder="ex. 42" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="hold-amount">Crédits</label>
+        <input class="input" id="hold-amount" type="number" min="0.01" step="0.5" [value]="reserveAmount()"
+          (input)="reserveAmount.set($any($event.target).value)" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="hold-learner">Apprenant (sub Keycloak)</label>
+        <input class="input" id="hold-learner" type="text" [value]="reserveLearnerId()"
+          (input)="reserveLearnerId.set($any($event.target).value)" placeholder="userId apprenant" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="hold-provider">Enseignant (sub Keycloak)</label>
+        <input class="input" id="hold-provider" type="text" [value]="reserveProviderId()"
+          (input)="reserveProviderId.set($any($event.target).value)" placeholder="userId enseignant" />
+      </div>
+    </div>
+    @if (reserveError(); as msg) { <p class="field-error" role="alert">{{ msg }}</p> }
+    <div class="actions">
+      <button class="button button-primary" type="button" [disabled]="reserving()" (click)="submitManualHold()">
+        {{ reserving() ? 'Réservation…' : 'Bloquer les crédits' }}
+      </button>
+    </div>
+  </section>
+}
+
+<div class="card lookup" role="search" aria-label="Rechercher une réservation par numéro d'échange">
+  <div class="field lookup-field">
+    <label class="field-label" for="lookup-exchange">Consulter par n° d'échange</label>
+    <input class="input" id="lookup-exchange" type="number" min="1" placeholder="Ex. 42" [value]="lookupId()"
+      (input)="lookupId.set($any($event.target).value)" (keydown.enter)="findByExchange()" />
+  </div>
+  <button class="button button-secondary" type="button" (click)="findByExchange()">Rechercher</button>
+  @if (lookupResult()) {
+    <button class="button button-secondary" type="button" (click)="clearLookup()">Effacer</button>
+  }
+</div>
+
+@if (lookupResult(); as found) {
+  @switch (found.state) {
+    @case ('loading') { <app-credit-state kind="loading" heading="Recherche de la réservation…" [rows]="1" /> }
+    @case ('error') {
+      <app-credit-state kind="error" heading="Réservation introuvable" [message]="found.message" />
+    }
+    @case ('ready') {
+      <article class="card card-lavender hold-card">
+        <div class="summary">
+          <app-credit-icon class="icon" name="lock" />
+          <div class="title">
+            <h3>Échange n° {{ found.value.exchangeId }} (recherche directe)</h3>
+            <p>{{ roleLabel(found.value) }} · {{ formatCredits(found.value.amount) }} cr · créé le {{ formatDateTime(found.value.createdAt) }}</p>
+          </div>
+          <span class="badge {{ statuses[found.value.status].badge }}">{{ statuses[found.value.status].label }}</span>
+          <a routerLink="/mes-echanges" class="button button-secondary">Voir mes échanges</a>
+        </div>
+      </article>
+    }
+  }
+}
+
+@if (notice(); as n) {
+  <div class="card notice" [class.card-lime]="n.success" [class.failure]="!n.success" [attr.role]="n.success ? 'status' : 'alert'">
+    <app-credit-icon [name]="n.success ? 'check' : 'alert'" />
+    <p>{{ n.message }}</p>
+    <button class="button button-secondary" type="button" (click)="notice.set(null)">Fermer</button>
+  </div>
+}
+
+@let current = holds();
+@switch (current.state) {
+  @case ('loading') { <app-credit-state kind="loading" heading="Chargement de tes réservations…" /> }
+  @case ('error') {
+    <app-credit-state kind="error" heading="Tes réservations n'ont pas pu être chargées" [message]="current.message">
+      <button class="button button-primary" type="button" (click)="changed.emit()">Réessayer</button>
+    </app-credit-state>
+  }
+  @case ('ready') {
+    @for (hold of visibleHolds(); track hold.id) {
+      <article class="card hold-card">
+        <div class="summary">
+          <app-credit-icon class="icon" name="lock" />
+          <div class="title">
+            <h3>Échange n° {{ hold.exchangeId }}</h3>
+            <p>
+              {{ roleLabel(hold) }} · Créé le {{ formatDateTime(hold.createdAt) }}
+              @if (hold.resolvedAt; as resolved) { · Clôturé le {{ formatDateTime(resolved) }} }
+            </p>
+          </div>
+          <strong class="hold-amount">{{ formatCredits(hold.amount) }} cr</strong>
+          <span class="badge {{ statuses[hold.status].badge }}">{{ statuses[hold.status].label }}</span>
+        </div>
+
+        <dl class="parties">
+          <div><dt>Apprenant</dt><dd><code>{{ hold.learnerUserId }}</code></dd></div>
+          <div><dt>Enseignant</dt><dd><code>{{ hold.providerUserId }}</code></dd></div>
+        </dl>
+
+        @if (hold.status === 'HELD') {
+          @let c = choice();
+          <div class="hold-actions" [class.confirming]="c?.exchangeId === hold.exchangeId">
+            @if (c && c.exchangeId === hold.exchangeId) {
+              <p>
+                <strong>{{ c.action === 'release' ? 'Transférer les crédits à l’enseignant ?' : 'Rembourser les crédits à l’apprenant ?' }}</strong>
+                <span>{{ c.action === 'release'
+                  ? 'Le blocage passera à RELEASED et le formateur recevra ' + formatCredits(hold.amount) + ' crédit(s).'
+                  : 'Le blocage passera à REFUNDED et l’apprenant récupérera ' + formatCredits(hold.amount) + ' crédit(s).' }}</span>
+              </p>
+              <button class="button button-primary" type="button" [disabled]="running()" (click)="confirmAction()">
+                {{ running() ? 'Traitement…' : 'Confirmer' }}
+              </button>
+              <button class="button button-secondary" type="button" [disabled]="running()" (click)="choose(hold.exchangeId, null)">Annuler</button>
+            } @else {
+              <span class="muted">En cours · La résolution est automatique à la fin ou annulation d'un échange.</span>
+              <div class="actions">
+                <button class="button button-primary" type="button" (click)="choose(hold.exchangeId, 'release')">Libérer</button>
+                <button class="button button-secondary" type="button" (click)="choose(hold.exchangeId, 'refund')">Rembourser</button>
+                <a routerLink="/mes-echanges" class="button button-secondary">Mes échanges →</a>
+              </div>
+            }
+          </div>
+        }
+      </article>
+    } @empty {
+      <app-credit-state kind="empty" icon="lock" heading="Aucune réservation trouvée"
+        message="Tes réservations apparaîtront dès qu'un échange sera accepté.">
+        <a routerLink="/mes-echanges" class="button button-primary">Voir mes échanges</a>
+      </app-credit-state>
+    }
+  }
+}
