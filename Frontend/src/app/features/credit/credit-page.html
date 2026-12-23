@@ -1,0 +1,127 @@
+<header class="intro">
+  <div>
+    <h1 class="page-title">Mon portefeuille</h1>
+    <p>1 heure enseignée = 1 crédit gagné · 1 heure apprise = 1 crédit dépensé.</p>
+  </div>
+  <div class="intro-actions">
+    <a routerLink="/mes-echanges" class="button button-secondary">Mes échanges &rarr;</a>
+    <button class="button button-primary" type="button" (click)="refreshAll()">Actualiser</button>
+  </div>
+</header>
+
+@let currentSummary = summary();
+@if (currentSummary.state === 'ready') {
+  @let s = currentSummary.value;
+  @if (s.status !== 'ACTIVE') {
+    <div class="card alert-banner danger" role="alert">
+      <app-credit-icon name="alert" />
+      <p>
+        <strong>Portefeuille {{ walletStatuses[s.status].label.toLowerCase() }}.</strong>
+        Les dépenses et réservations sont suspendues tant que le compte n'est pas actif.
+      </p>
+    </div>
+  } @else if (s.lowBalance) {
+    <div class="card alert-banner warning" role="status">
+      <app-credit-icon name="alert" />
+      <p>
+        <strong>Solde faible ({{ formatCredits(s.availableBalance) }} cr disponible).</strong>
+        Il te reste moins ou autant que le seuil de {{ formatCredits(s.lowBalanceThreshold) }} crédit(s).
+        Propose une compétence pour gagner de nouveaux crédits !
+      </p>
+      <a routerLink="/mes-competences" class="button button-secondary">Proposer une compétence</a>
+    </div>
+  }
+}
+
+<section class="statistics" aria-label="Résumé de mon portefeuille" [attr.aria-busy]="currentSummary.state === 'loading'">
+  @for (card of statisticCards(); track card.label) {
+    <div class="card statistic {{ card.tone }}">
+      <div class="stat-head">
+        <app-credit-icon class="icon" [name]="card.icon" />
+        <span>{{ card.label }}</span>
+      </div>
+      <strong [class.unknown]="card.unknown">{{ card.value }}</strong>
+      @if (card.hint) { <small>{{ card.hint }}</small> }
+    </div>
+  }
+</section>
+
+@if (currentSummary.state === 'error') {
+  <app-credit-state class="summary-error" kind="error" heading="Ton portefeuille n'a pas pu être chargé"
+    [message]="currentSummary.message" [inline]="true">
+    <button class="button button-secondary" type="button" (click)="refreshAll()">Réessayer</button>
+  </app-credit-state>
+}
+
+<div class="tabs" role="tablist" aria-label="Sections du portefeuille"
+  (keydown.arrowLeft)="switchTab($event, -1)" (keydown.arrowRight)="switchTab($event, 1)">
+  @for (tab of tabs(); track tab.value) {
+    <button type="button" role="tab" [id]="'credit-tab-' + tab.value" [attr.aria-selected]="view() === tab.value"
+      [attr.aria-controls]="view() === tab.value ? 'credit-panel-' + tab.value : null"
+      [tabindex]="view() === tab.value ? 0 : -1" (click)="showView(tab.value)">
+      {{ tab.label }}
+    </button>
+  }
+</div>
+
+@switch (view()) {
+  @case ('holds') {
+    <div class="columns" id="credit-panel-holds" role="tabpanel" aria-labelledby="credit-tab-holds">
+      <section class="main-col">
+        <app-credit-holds [holds]="holds()" (changed)="refreshAll(true)" />
+      </section>
+
+      <aside class="card simulator" aria-labelledby="sim-title">
+        <h2 id="sim-title"><app-credit-icon name="shield" /> Vérifier avant un échange</h2>
+        <p>Lorsqu'un enseignant accepte ta demande, les crédits correspondants sont bloqués en escrow puis transférés à la fin de la séance.</p>
+
+        <div class="sim-form">
+          <label class="field-label" for="sim-amount">Durée / crédits souhaités</label>
+          <div class="sim-row">
+            <input class="input" id="sim-amount" type="number" min="0.5" step="0.5" [value]="checkAmount()"
+              (input)="checkAmount.set($any($event.target).value)" (keydown.enter)="runCheck()" />
+            <button class="button button-dark" type="button" [disabled]="checking()" (click)="runCheck()">Vérifier</button>
+          </div>
+        </div>
+
+        @if (checkResult(); as result) {
+          @switch (result.state) {
+            @case ('loading') { <p class="sim-msg" role="status">Vérification du solde…</p> }
+            @case ('error') { <p class="sim-msg bad" role="alert">{{ result.message }}</p> }
+            @case ('ready') {
+              <div class="sim-verdict" [class.ok]="result.value.sufficient" [class.ko]="!result.value.sufficient">
+                <strong>
+                  {{ result.value.sufficient
+                    ? 'Solde suffisant (' + formatCredits(result.value.availableBalance) + ' cr dispo)'
+                    : 'Solde insuffisant (' + formatCredits(result.value.availableBalance) + ' cr dispo)' }}
+                </strong>
+                <span>
+                  {{ !result.value.walletActive
+                    ? 'Ton portefeuille n’est pas actif.'
+                    : result.value.sufficient
+                    ? 'Tu peux demander un échange de ' + formatCredits(result.value.requiredAmount) + ' crédit(s).'
+                    : 'Il te manque ' + formatCredits(result.value.requiredAmount - result.value.availableBalance) + ' crédit(s).' }}
+                </span>
+              </div>
+            }
+          }
+        }
+
+        <div class="sim-links">
+          <a routerLink="/decouvrir" class="button button-secondary">Explorer les compétences</a>
+          <a routerLink="/mes-echanges" class="button button-secondary">Demander un échange</a>
+        </div>
+      </aside>
+    </div>
+  }
+  @case ('history') {
+    <div id="credit-panel-history" role="tabpanel" aria-labelledby="credit-tab-history">
+      <app-credit-history [version]="historyVersion()" />
+    </div>
+  }
+  @case ('admin') {
+    <div id="credit-panel-admin" role="tabpanel" aria-labelledby="credit-tab-admin">
+      <app-credit-admin (changed)="refreshAll(true)" />
+    </div>
+  }
+}

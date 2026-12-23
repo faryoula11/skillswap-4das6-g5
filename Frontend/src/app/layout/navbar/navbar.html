@@ -12,11 +12,21 @@
     </nav>
     <div class="nav-actions">
       <a routerLink="/portefeuille" routerLinkActive="wallet-active" ariaCurrentWhenActive="page" class="credit-link"
-        (click)="closeMenu()" aria-label="Mon portefeuille de crédits"><span aria-hidden="true" class="credit-icon">◎</span> Crédits</a>
+        (click)="closeMenu()" aria-label="Mon portefeuille de crédits"><span aria-hidden="true" class="credit-icon">◎</span> {{ creditBadge() }}</a>
       @if (auth.user(); as user) {
         <button class="account-link" [class.active]="onProfile()" type="button" aria-label="Mon profil" title="Mon profil"
           aria-controls="account-menu" [attr.aria-expanded]="accountOpen()" (click)="toggleAccount()">
-          <span class="account-button" aria-hidden="true">{{ user.initials }}</span><span class="account-label">Profil</span>
+          <span class="account-button" aria-hidden="true"
+            [style.background]="avatarColor().background"
+            [style.color]="avatarColor().foreground">
+            @if (profile().avatarMode === 'upload' && profile().avatarDataUrl; as src) {
+              <img class="account-avatar-img" [src]="src" alt="" />
+            } @else if (profile().avatarMode === 'preset') {
+              {{ avatarPreset().symbol }}
+            } @else {
+              {{ displayInitials() }}
+            }
+          </span><span class="account-label">Profil</span>
         </button>
       } @else {
         <button class="account-link" type="button" aria-label="Connexion" title="Connexion" (click)="login()">
@@ -34,7 +44,7 @@
     </div>
     @if (accountOpen() && auth.user(); as user) {
       <nav id="account-menu" class="nav-menu account-menu" aria-label="Compte">
-        <p>{{ user.fullName }}</p>
+        <p>{{ displayName() }}</p>
         <a routerLink="/profil" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()">Mon profil</a>
         <button type="button" (click)="logout()">Se déconnecter</button>
       </nav>

@@ -1,0 +1,286 @@
+<header class="intro">
+  <div>
+    <h1 class="page-title">Mon profil</h1>
+    <p>Personnalise ton avatar, ta bio et les préférences de ton compte SkillSwap.</p>
+  </div>
+  <div class="intro-actions">
+    <a routerLink="/portefeuille" class="button button-secondary">Mon portefeuille &rarr;</a>
+    <button class="button button-dark" type="button" (click)="logout()">Se déconnecter</button>
+  </div>
+</header>
+
+@if (notice(); as n) {
+  <div class="card notice" [class.card-lime]="n.success" [class.failure]="!n.success" [attr.role]="n.success ? 'status' : 'alert'">
+    <p>{{ n.message }}</p>
+    <button class="button button-secondary" type="button" (click)="notice.set(null)">Fermer</button>
+  </div>
+}
+
+<!-- Carte d'identité & avatar -->
+<section class="card card-lavender hero-profile" aria-label="Aperçu de mon profil">
+  <div class="avatar-block">
+    <button type="button" class="avatar-preview" [style.background]="selectedColor().background"
+      [style.color]="selectedColor().foreground" [attr.aria-expanded]="customizerOpen()"
+      aria-label="Personnaliser mon avatar" (click)="toggleCustomizer()">
+      @if (avatarMode() === 'upload' && avatarDataUrl(); as src) {
+        <img [src]="src" alt="Mon avatar personnalisé" />
+      } @else if (avatarMode() === 'preset') {
+        <span class="avatar-symbol" aria-hidden="true">{{ selectedPreset().symbol }}</span>
+      } @else {
+        <span class="avatar-initials">{{ previewInitials() }}</span>
+      }
+      <span class="avatar-edit-pill" aria-hidden="true">✎</span>
+    </button>
+  </div>
+
+  <div class="hero-info">
+    <div class="hero-name-row">
+      <h2>{{ previewDisplayName() }}</h2>
+      @if (publicProfile()) {
+        <span class="badge badge-success">Profil visible</span>
+      } @else {
+        <span class="badge">Profil discret</span>
+      }
+    </div>
+    <p class="hero-headline">{{ headline().trim() || 'Ajoute un titre pour présenter ce que tu enseignes ou recherches.' }}</p>
+    <div class="hero-tags">
+      @if (city().trim(); as c) { <span class="badge badge-info">{{ c }}</span> }
+      <span class="badge">{{ availability() }}</span>
+      @for (role of roles(); track role) {
+        <span class="badge" [class.badge-warning]="role === 'ADMIN' || role === 'credit_admin'">{{ role }}</span>
+      }
+    </div>
+  </div>
+
+  <div class="hero-actions">
+    <button class="button button-primary" type="button" (click)="toggleCustomizer()">
+      {{ customizerOpen() ? 'Fermer l’éditeur d’avatar' : 'Personnaliser l’avatar' }}
+    </button>
+    @if (walletSummary(); as ws) {
+      <a routerLink="/portefeuille" class="wallet-chip">
+        <span>Solde actuel</span>
+        <strong>{{ formatCredits(ws.availableBalance) }} cr</strong>
+      </a>
+    }
+  </div>
+</section>
+
+<!-- Panneau de personnalisation de l'avatar -->
+@if (customizerOpen()) {
+  <section class="card customizer" aria-label="Personnaliser mon avatar">
+    <div class="customizer-head">
+      <div>
+        <h2 class="section-title">Personnaliser mon avatar</h2>
+        <p class="muted">Choisis entre tes initiales, un symbole créatif ou une photo personnelle.</p>
+      </div>
+      <div class="mode-pills" role="group" aria-label="Type d'avatar">
+        <button type="button" [attr.aria-pressed]="avatarMode() === 'initials'" (click)="setAvatarMode('initials')">Initiales</button>
+        <button type="button" [attr.aria-pressed]="avatarMode() === 'preset'" (click)="setAvatarMode('preset')">Symbole</button>
+        <button type="button" [attr.aria-pressed]="avatarMode() === 'upload'" (click)="setAvatarMode('upload')">Photo</button>
+      </div>
+    </div>
+
+    @if (avatarMode() === 'initials' || avatarMode() === 'preset') {
+      <div class="customizer-group">
+        <span class="field-label">Couleur de fond</span>
+        <div class="color-row">
+          @for (color of avatarColors; track color.id) {
+            <button type="button" class="color-swatch" [style.background]="color.background"
+              [class.selected]="avatarColorId() === color.id" [attr.aria-label]="color.label"
+              [attr.title]="color.label" (click)="avatarColorId.set(color.id)">
+              @if (avatarColorId() === color.id) { <span [style.color]="color.foreground">✓</span> }
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    @if (avatarMode() === 'preset') {
+      <div class="customizer-group">
+        <span class="field-label">Symbole créatif</span>
+        <div class="preset-grid">
+          @for (preset of avatarPresets; track preset.id) {
+            <button type="button" class="preset-btn" [class.selected]="avatarPresetId() === preset.id"
+              [style.background]="avatarPresetId() === preset.id ? selectedColor().background : null"
+              [style.color]="avatarPresetId() === preset.id ? selectedColor().foreground : null"
+              (click)="avatarPresetId.set(preset.id)">
+              <span aria-hidden="true">{{ preset.symbol }}</span>
+              <small>{{ preset.label }}</small>
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    @if (avatarMode() === 'upload') {
+      <div class="customizer-group upload-box">
+        <p class="muted">Formats acceptés : PNG, JPG, WebP ou GIF (max 2 Mo).</p>
+        <div class="upload-actions">
+          <label class="button button-primary file-btn">
+            Choisir une image
+            <input type="file" accept="image/*" hidden (change)="onFileSelected($event)" />
+          </label>
+          @if (avatarDataUrl()) {
+            <button class="button button-secondary" type="button" (click)="resetAvatar()">Retirer la photo</button>
+          }
+        </div>
+        @if (uploadError(); as err) {
+          <p class="field-error" role="alert">{{ err }}</p>
+        }
+      </div>
+    }
+
+    <div class="customizer-footer">
+      <button class="button button-secondary" type="button" (click)="resetAvatar()">Réinitialiser</button>
+      <button class="button button-primary" type="button" (click)="applyAvatarImmediately()">Appliquer cet avatar</button>
+    </div>
+  </section>
+}
+
+<!-- Contenu principal en 2 colonnes -->
+<div class="columns">
+  <section class="card form-card" aria-labelledby="bio-title">
+    <h2 class="section-title" id="bio-title">À propos &amp; Bio</h2>
+
+    <div class="field-grid">
+      <div class="field">
+        <label class="field-label" for="prof-name">Nom affiché</label>
+        <input class="input" id="prof-name" type="text" [value]="displayName()"
+          (input)="displayName.set($any($event.target).value)" [placeholder]="auth.user()?.fullName || 'Ton nom'" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="prof-headline">Titre / Spécialité</label>
+        <input class="input" id="prof-headline" type="text" [value]="headline()"
+          (input)="headline.set($any($event.target).value)" placeholder="Ex. Développeuse Spring Boot &amp; Design UI" />
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="label-row">
+        <label class="field-label" for="prof-bio">Ma bio</label>
+        <span class="counter" [class.limit]="bioCount() >= bioMaxLength">{{ bioCount() }} / {{ bioMaxLength }}</span>
+      </div>
+      <textarea class="input" id="prof-bio" [value]="bio()" (input)="updateBio($any($event.target).value)"
+        placeholder="Parle de ton parcours, des compétences que tu aimes transmettre et de ce que tu veux apprendre…"></textarea>
+      <p class="field-hint">Une bio claire donne confiance aux membres avant un échange.</p>
+    </div>
+
+    <div class="field-grid">
+      <div class="field">
+        <label class="field-label" for="prof-city">Ville / Fuseau horaire</label>
+        <input class="input" id="prof-city" type="text" [value]="city()"
+          (input)="city.set($any($event.target).value)" placeholder="Ex. Tunis, Paris, En ligne…" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="prof-availability">Disponibilité</label>
+        <select class="input" id="prof-availability" [value]="availability()"
+          (change)="availability.set($any($event.target).value)">
+          @for (opt of availabilityOptions; track opt) {
+            <option [value]="opt">{{ opt }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field-label">Langues parlées</span>
+      <div class="lang-chips">
+        @for (lang of languages(); track lang) {
+          <span class="badge badge-info lang-chip">
+            {{ lang }}
+            <button type="button" [attr.aria-label]="'Retirer ' + lang" (click)="removeLanguage(lang)">×</button>
+          </span>
+        }
+      </div>
+      <div class="lang-add">
+        <input class="input" type="text" [value]="newLanguage()" (input)="newLanguage.set($any($event.target).value)"
+          (keydown.enter)="addLanguage(); $event.preventDefault()" placeholder="Ajouter une langue…" />
+        <button class="button button-secondary" type="button" (click)="addLanguage()">Ajouter</button>
+      </div>
+      @if (availableSuggestedLanguages().length) {
+        <div class="lang-suggestions">
+          <span class="muted">Suggestions :</span>
+          @for (sug of availableSuggestedLanguages(); track sug) {
+            <button type="button" class="suggestion-pill" (click)="addLanguage(sug)">+ {{ sug }}</button>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="field-grid">
+      <div class="field">
+        <label class="field-label" for="prof-linkedin">LinkedIn (optionnel)</label>
+        <input class="input" id="prof-linkedin" type="url" [value]="linkedinUrl()"
+          (input)="linkedinUrl.set($any($event.target).value)" placeholder="https://linkedin.com/in/…" />
+      </div>
+      <div class="field">
+        <label class="field-label" for="prof-portfolio">GitHub / Portfolio (optionnel)</label>
+        <input class="input" id="prof-portfolio" type="url" [value]="portfolioUrl()"
+          (input)="portfolioUrl.set($any($event.target).value)" placeholder="https://github.com/…" />
+      </div>
+    </div>
+
+    <div class="save-bar">
+      @if (updatedAtLabel(); as saved) {
+        <span class="muted">Dernière mise à jour : {{ saved }}</span>
+      } @else {
+        <span class="muted">Sauvegarde locale associée à ton compte Keycloak.</span>
+      }
+      <button class="button button-primary" type="button" (click)="saveProfile()">Enregistrer les modifications</button>
+    </div>
+  </section>
+
+  <!-- Colonne latérale : Préférences & Compte Keycloak -->
+  <aside class="side-col">
+    <section class="card prefs-card" aria-labelledby="prefs-title">
+      <h2 id="prefs-title">Préférences</h2>
+
+      <label class="toggle-row">
+        <div>
+          <strong>Alerte solde faible</strong>
+          <small>Afficher un rappel si ton solde de crédits devient bas.</small>
+        </div>
+        <input type="checkbox" [checked]="lowBalanceAlert()" (change)="lowBalanceAlert.set($any($event.target).checked)" />
+      </label>
+
+      <label class="toggle-row">
+        <div>
+          <strong>Notifications e-mail</strong>
+          <small>Recevoir les mises à jour d'échanges et de transferts de crédits.</small>
+        </div>
+        <input type="checkbox" [checked]="emailNotifications()" (change)="emailNotifications.set($any($event.target).checked)" />
+      </label>
+
+      <label class="toggle-row">
+        <div>
+          <strong>Profil visible</strong>
+          <small>Autoriser les membres à voir ta bio et ta disponibilité.</small>
+        </div>
+        <input type="checkbox" [checked]="publicProfile()" (change)="publicProfile.set($any($event.target).checked)" />
+      </label>
+
+      <button class="button button-secondary full-btn" type="button" (click)="saveProfile()">Sauvegarder les options</button>
+    </section>
+
+    <section class="card account-card" aria-labelledby="account-title">
+      <h2 id="account-title">Compte Keycloak</h2>
+      @if (auth.user(); as user) {
+        <dl class="account-meta">
+          <div><dt>Identifiant de connexion</dt><dd>{{ user.username }}</dd></div>
+          <div><dt>E-mail</dt><dd>{{ user.email || 'Non renseigné' }}</dd></div>
+          <div>
+            <dt>ID utilisateur (sub)</dt>
+            <dd class="id-row">
+              <code>{{ user.id }}</code>
+              <button class="copy-btn" type="button" (click)="copyUserId()">{{ copiedId() ? 'Copié ✓' : 'Copier' }}</button>
+            </dd>
+          </div>
+        </dl>
+      }
+      <div class="quick-links">
+        <a routerLink="/portefeuille" class="button button-secondary full-btn">◎ Mon portefeuille</a>
+        <a routerLink="/mes-echanges" class="button button-secondary full-btn">Mes échanges</a>
+      </div>
+    </section>
+  </aside>
+</div>
