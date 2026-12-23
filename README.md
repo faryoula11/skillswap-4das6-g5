@@ -102,6 +102,27 @@ Client / Swagger Unifié
    * **`exchange-service`** (`Backend/exchange-service` → `tn.esprit.exchangeservice.Skillswap4das6Application`, port **`8083`**)
    * **`credit-service`** (`Backend/credit-service` → `CreditServiceApplication`, port **`8084`**, profil `dev` H2 par défaut ou `-Dspring-boot.run.profiles=mysql`)
    * **`forum-service`** (`Backend/forum-service` → `ForumServiceApplication`, port **`8086`**, MySQL `forum_db` créée automatiquement ; appelle `skill-service` et `exchange-service` via OpenFeign, écoute `userskill.*`, publie `forum.*`)
+   * **`review-service`** (`Backend/review-service` → `ReviewServiceApplication`, port **`8085`**, MySQL `review_db`)
+   * **`learning-service`** (`Backend/learning-service` → `LearningServiceApplication`, port **`8081`**, H2)
+   * **`recommendation-service`** (`Backend/recommendation-service` → FastAPI + Neo4j, port **`8087`**)
+
+### Lancement complet en une seule commande (Docker Compose global)
+Un fichier [`docker-compose.yml`](docker-compose.yml) à la racine orchestre l'ensemble des **16 conteneurs** (MySQL avec [`infra/mysql/init.sql`](infra/mysql/init.sql), PostgreSQL, RabbitMQ, Neo4j, Keycloak avec [`infra/keycloak/skillswap-realm.json`](infra/keycloak/skillswap-realm.json), Eureka, Config Server, API Gateway, les 7 microservices métier et le Frontend Angular servi par Nginx) :
+
+```powershell
+# Démarrer toute la stack (compilation multi-stage automatique)
+docker compose up --build -d
+
+# Suivre l'état des conteneurs
+docker compose ps
+
+# Arrêter toute la stack (tout en conservant les volumes de données)
+docker compose down
+```
+
+* **Application Angular** : http://localhost:4200 *(comptes prêts : `amal` / `amal123` en `ADMIN`+`USER`, `learner` / `learner123`, `teacher` / `teacher123`, `molka` / `molka123`)*
+* **Swagger unifié Gateway** : http://localhost:8090/swagger-ui.html
+* **Eureka** : http://localhost:8761 · **Keycloak** : http://localhost:8180 (`admin`/`admin`) · **RabbitMQ** : http://localhost:15672 (`guest`/`guest`) · **Neo4j** : http://localhost:7474 (`neo4j`/`skillswap123`)
 
 ---
 

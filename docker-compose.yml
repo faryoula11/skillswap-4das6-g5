@@ -1,0 +1,417 @@
+# ==============================================================================
+# SkillSwap — Stack Docker Compose globale (4DAS6 - Groupe 5)
+# Lance toute l'infrastructure + les 7 microservices + Gateway + Eureka + Front
+# Commande : docker compose up --build -d
+# ==============================================================================
+
+name: skillswap
+
+services:
+  # ============================================================================
+  # 1. INFRASTRUCTURE (Bases de données, Broker, IAM)
+  # ============================================================================
+
+  mysql:
+    image: mysql:8.4
+    container_name: skillswap-mysql
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./infra/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - skillswap-net
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: skillswap-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: skillswap_exchange_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d skillswap_exchange_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - skillswap-net
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: skillswap-rabbitmq
+    restart: unless-stopped
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - skillswap-net
+
+  neo4j:
+    image: neo4j:5
+    container_name: skillswap-neo4j
+    restart: unless-stopped
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-skillswap123}
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - skillswap-net
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: skillswap-keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "8180:8080"
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      - ./infra/keycloak/skillswap-realm.json:/opt/keycloak/data/import/skillswap-realm.json:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /realms/skillswap HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 && grep -q '200 OK' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - skillswap-net
+
+  # ============================================================================
+  # 2. INFRASTRUCTURE SPRING CLOUD (Eureka, Config Server, API Gateway)
+  # ============================================================================
+
+  discovery-service:
+    build:
+      context: ./Backend/discovery-service
+      dockerfile: Dockerfile
+    container_name: skillswap-eureka
+    restart: unless-stopped
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 25s
+    networks:
+      - skillswap-net
+
+  config-server:
+    build:
+      context: ./Backend/config-server
+      dockerfile: Dockerfile
+    container_name: skillswap-config-server
+    restart: unless-stopped
+    ports:
+      - "8888:8888"
+    depends_on:
+      discovery-service:
+        condition: service_healthy
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+    networks:
+      - skillswap-net
+
+  api-gateway:
+    build:
+      context: ./Backend/ApiGatewayE
+      dockerfile: Dockerfile
+    container_name: skillswap-api-gateway
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    depends_on:
+      discovery-service:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: api-gateway
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8180/realms/skillswap
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/skillswap/protocol/openid-connect/certs
+    networks:
+      - skillswap-net
+
+  # ============================================================================
+  # 3. MICROSERVICES MÉTIER (MS1 à MS7)
+  # ============================================================================
+
+  skill-service:
+    build:
+      context: ./Backend/skill-service
+      dockerfile: Dockerfile
+    container_name: skillswap-skill-service
+    restart: unless-stopped
+    ports:
+      - "8082:8082"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: skill_db
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      EUREKA_URL: http://discovery-service:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: skill-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/skillswap
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/skillswap/protocol/openid-connect/certs
+    networks:
+      - skillswap-net
+
+  exchange-service:
+    build:
+      context: ./Backend/exchange-service
+      dockerfile: Dockerfile
+    container_name: skillswap-exchange-service
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/skillswap_exchange_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER:-guest}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: exchange-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8180/realms/skillswap
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/skillswap/protocol/openid-connect/certs
+    networks:
+      - skillswap-net
+
+  credit-service:
+    build:
+      context: ./Backend/credit-service
+      dockerfile: Dockerfile
+    container_name: skillswap-credit-service
+    restart: unless-stopped
+    ports:
+      - "8084:8084"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: mysql
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/credit_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: credit-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8180/realms/skillswap
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/skillswap/protocol/openid-connect/certs
+    networks:
+      - skillswap-net
+
+  learning-service:
+    build:
+      context: ./Backend/learning-service
+      dockerfile: Dockerfile
+    container_name: skillswap-learning-service
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: learning-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: "5672"
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/skillswap
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/skillswap/protocol/openid-connect/certs
+    networks:
+      - skillswap-net
+
+  review-service:
+    build:
+      context: ./Backend/review-service
+      dockerfile: Dockerfile
+    container_name: skillswap-review-service
+    restart: unless-stopped
+    ports:
+      - "8085:8085"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/review_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: review-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8180/realms/skillswap
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/skillswap/protocol/openid-connect/certs
+    networks:
+      - skillswap-net
+
+  forum-service:
+    build:
+      context: ./Backend/forum-service
+      dockerfile: Dockerfile
+    container_name: skillswap-forum-service
+    restart: unless-stopped
+    ports:
+      - "8086:8086"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+      EUREKA_URL: http://discovery-service:8761/eureka
+      EUREKA_INSTANCE_HOSTNAME: forum-service
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/skillswap
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/skillswap/protocol/openid-connect/certs
+    networks:
+      - skillswap-net
+
+  recommendation-service:
+    build:
+      context: ./Backend/recommendation-service
+      dockerfile: Dockerfile
+    container_name: skillswap-recommendation-service
+    restart: unless-stopped
+    ports:
+      - "8087:8087"
+    depends_on:
+      neo4j:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      discovery-service:
+        condition: service_healthy
+    environment:
+      PORT: "8087"
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USERNAME: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-skillswap123}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-guest}:${RABBITMQ_PASSWORD:-guest}@rabbitmq:5672/
+      EUREKA_URI: http://discovery-service:8761/eureka
+      EUREKA_INSTANCE_HOST: recommendation-service
+      KEYCLOAK_ISSUER_URI: http://localhost:8180/realms/skillswap
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/skillswap/protocol/openid-connect/certs
+    networks:
+      - skillswap-net
+
+  # ============================================================================
+  # 4. FRONTEND ANGULAR 21 (Nginx + Reverse Proxy /api -> api-gateway:8090)
+  # ============================================================================
+
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+    container_name: skillswap-frontend
+    restart: unless-stopped
+    ports:
+      - "4200:80"
+    depends_on:
+      - api-gateway
+      - keycloak
+    networks:
+      - skillswap-net
+
+volumes:
+  mysql_data:
+  postgres_data:
+  rabbitmq_data:
+  neo4j_data:
+  keycloak_data:
+
+networks:
+  skillswap-net:
+    driver: bridge

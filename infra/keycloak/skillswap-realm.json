@@ -1,0 +1,124 @@
+{
+  "realm": "skillswap",
+  "enabled": true,
+  "displayName": "SkillSwap",
+  "sslRequired": "none",
+  "registrationAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": false,
+  "roles": {
+    "realm": [
+      { "name": "USER", "description": "Membre SkillSwap" },
+      { "name": "ADMIN", "description": "Administrateur plateforme SkillSwap" },
+      { "name": "credit_admin", "description": "Administrateur du service de credits" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "skillswap-frontend",
+      "name": "SkillSwap Frontend Angular",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:4200/*",
+        "http://localhost:4200/"
+      ],
+      "webOrigins": [
+        "http://localhost:4200",
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:4200/*##http://localhost:4200/"
+      }
+    },
+    {
+      "clientId": "skillswap-swagger",
+      "name": "SkillSwap Swagger UI",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:8090/*",
+        "http://localhost:8081/*",
+        "http://localhost:8082/*",
+        "http://localhost:8083/*",
+        "http://localhost:8084/*",
+        "http://localhost:8085/*",
+        "http://localhost:8086/*",
+        "http://localhost:8087/*",
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "amal",
+      "email": "amal@skillswap.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Amal",
+      "lastName": "Jemli",
+      "credentials": [
+        { "type": "password", "value": "amal123", "temporary": false }
+      ],
+      "realmRoles": ["USER", "ADMIN", "credit_admin"]
+    },
+    {
+      "username": "molka",
+      "email": "molka@skillswap.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Molka",
+      "lastName": "Khlaifi",
+      "credentials": [
+        { "type": "password", "value": "molka123", "temporary": false }
+      ],
+      "realmRoles": ["USER", "ADMIN", "credit_admin"]
+    },
+    {
+      "username": "learner",
+      "email": "learner@skillswap.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Apprenant",
+      "lastName": "Test",
+      "credentials": [
+        { "type": "password", "value": "learner123", "temporary": false }
+      ],
+      "realmRoles": ["USER"]
+    },
+    {
+      "username": "teacher",
+      "email": "teacher@skillswap.local",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Enseignant",
+      "lastName": "Test",
+      "credentials": [
+        { "type": "password", "value": "teacher123", "temporary": false }
+      ],
+      "realmRoles": ["USER"]
+    }
+  ]
+}
