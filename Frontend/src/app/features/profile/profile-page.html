@@ -1,0 +1,160 @@
+<header class="intro">
+  <div>
+    <h1 class="page-title">Mon profil</h1>
+    <p>Identité vérifiée par Keycloak (realm <code>skillswap</code>) et synthèse en temps réel de ton activité sur la plateforme.</p>
+  </div>
+  <div class="header-actions">
+    <button class="button button-secondary" type="button" [disabled]="loadingOverview()" (click)="loadOverview()">
+      {{ loadingOverview() ? 'Actualisation…' : 'Actualiser' }}
+    </button>
+    <button class="button button-dark" type="button" (click)="logout()">Se déconnecter</button>
+  </div>
+</header>
+
+@if (user(); as profile) {
+  <!-- ==================== CARTE IDENTITÉ KEYCLOAK ==================== -->
+  <section class="card identity-card" aria-label="Fiche compte Keycloak">
+    <div class="identity-main">
+      <div class="avatar" aria-hidden="true">{{ profile.initials || '?' }}</div>
+      <div class="identity-details">
+        <div class="name-row">
+          <h2 class="section-title">{{ profile.fullName || profile.username }}</h2>
+          @if (isAdmin()) {
+            <span class="badge badge-warning">Accès Administration</span>
+          }
+        </div>
+        <p class="identity-sub">
+          <span>@{{ profile.username || 'membre' }}</span>
+          @if (profile.email) {
+            <span aria-hidden="true">·</span>
+            <span>{{ profile.email }}</span>
+          }
+        </p>
+
+        @if (roleChips().length > 0) {
+          <div class="roles-row" aria-label="Rôles Keycloak">
+            @for (chip of roleChips(); track chip.code) {
+              <span class="badge" [class]="chip.tone">{{ chip.label }}</span>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <div class="identity-meta">
+      <div class="meta-box">
+        <span class="meta-label">Identifiant Keycloak (claim <code>sub</code>)</span>
+        <div class="uuid-row">
+          <code class="uuid-value">{{ profile.id }}</code>
+          <button class="button button-secondary copy-btn" type="button" (click)="copyUserId()">
+            {{ copied() ? 'Copié ✓' : 'Copier' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="meta-box">
+        <span class="meta-label">Sécurité &amp; Compte OIDC</span>
+        <div class="account-actions">
+          <a
+            class="button button-primary"
+            [href]="keycloakAccountUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Gérer mon compte Keycloak ↗
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== SYNTHÈSE MULTI-MICROSERVICES ==================== -->
+  @let ov = overview();
+  <section aria-label="Synthèse de mon activité">
+    <h2 class="section-title section-heading">Activité en temps réel</h2>
+    <div class="kpi-grid">
+      <article class="card card-lime kpi-card">
+        <span class="kpi-label">Solde crédits-temps</span>
+        <strong class="kpi-value">{{ ov.creditBalance !== null ? ov.creditBalance.toFixed(1) : '—' }}</strong>
+        <p class="kpi-foot">
+          @if (ov.totalEarned !== null && ov.totalSpent !== null) {
+            +{{ ov.totalEarned.toFixed(1) }} gagnés · -{{ ov.totalSpent.toFixed(1) }} dépensés
+          } @else {
+            Service Crédits (1h = 1 crédit)
+          }
+        </p>
+      </article>
+
+      <article class="card card-lavender kpi-card">
+        <span class="kpi-label">Compétences déclarées</span>
+        <strong class="kpi-value">
+          {{ ov.offeredCount !== null && ov.wantedCount !== null ? (ov.offeredCount + ov.wantedCount) : '—' }}
+        </strong>
+        <p class="kpi-foot">
+          @if (ov.offeredCount !== null && ov.wantedCount !== null) {
+            {{ ov.offeredCount }} offerte(s) · {{ ov.wantedCount }} recherchée(s)
+            @if (ov.circlesCount !== null) {
+              · {{ ov.circlesCount }} cercle(s)
+            }
+          } @else {
+            Service Compétences (MS2)
+          }
+        </p>
+      </article>
+
+      <article class="card kpi-card peach">
+        <span class="kpi-label">Échanges &amp; Séances</span>
+        <strong class="kpi-value">{{ ov.totalExchanges ?? '—' }}</strong>
+        <p class="kpi-foot">
+          @if (ov.completedExchanges !== null && ov.completionRate !== null) {
+            {{ ov.completedExchanges }} terminé(s) · {{ ov.completionRate.toFixed(0) }}% complétés
+          } @else {
+            Service Échanges (MS3)
+          }
+        </p>
+      </article>
+
+      <article class="card kpi-card">
+        <span class="kpi-label">Réputation &amp; Badges</span>
+        <strong class="kpi-value">
+          @if (ov.averageRating !== null && ov.averageRating > 0) {
+            ★ {{ ov.averageRating.toFixed(1) }}
+          } @else {
+            {{ ov.learningBadgesCount ?? '—' }}
+          }
+        </strong>
+        <p class="kpi-foot">
+          @if (ov.topMentorBadge; as b) {
+            <span class="badge" [class]="badgeMeta[b].tone">{{ badgeMeta[b].label }}</span>
+          } @else if (ov.learningBadgesCount !== null) {
+            {{ ov.learningBadgesCount }} badge(s) d’apprentissage
+          } @else {
+            Avis &amp; Apprentissage
+          }
+        </p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ==================== RACCOURCIS RAPIDES ==================== -->
+  <section aria-label="Accès rapide aux espaces">
+    <h2 class="section-title section-heading">Accès rapides</h2>
+    <div class="links-grid">
+      @for (link of quickLinks; track link.path) {
+        <a class="card card-interactive quick-card" [class]="link.variant" [routerLink]="link.path">
+          <div class="quick-top">
+            <span class="badge">{{ link.badge }}</span>
+            <span class="arrow" aria-hidden="true">→</span>
+          </div>
+          <h3>{{ link.title }}</h3>
+          <p>{{ link.description }}</p>
+        </a>
+      }
+    </div>
+  </section>
+} @else {
+  <div class="card empty-card">
+    <h2>Aucune session active</h2>
+    <p>Connecte-toi avec Keycloak pour consulter ton profil SkillSwap.</p>
+  </div>
+}
