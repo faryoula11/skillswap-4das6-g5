@@ -80,5 +80,9 @@ public class ReviewService {
     private Review find(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Avis introuvable : " + id));
+
+    }
+    public boolean hasReviewed(Long exchangeId, String reviewerId) {
+        return repository.existsByExchangeIdAndReviewerId(exchangeId, reviewerId);
     }
 }

@@ -46,6 +46,11 @@ public class ReviewController {
     public Double getAverage(@PathVariable String userId) {
         return service.getAverage(userId);
     }
+    @GetMapping("/exchange/{exchangeId}/reviewer/{reviewerId}/exists")
+    public boolean hasReviewed(@PathVariable Long exchangeId,
+                               @PathVariable String reviewerId) {
+        return service.hasReviewed(exchangeId, reviewerId);
+    }
 
     @PutMapping("/{id}")
     public ReviewResponse update(@PathVariable Long id,
