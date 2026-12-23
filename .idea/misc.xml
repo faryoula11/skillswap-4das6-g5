@@ -4,18 +4,11 @@
   <component name="MavenProjectsManager">
     <option name="originalFiles">
       <list>
-        <option value="$PROJECT_DIR$/Backend/ApiGatewayE/pom.xml" />
-        <option value="$PROJECT_DIR$/Backend/config-server/pom.xml" />
-        <option value="$PROJECT_DIR$/Backend/credit-service/pom.xml" />
-        <option value="$PROJECT_DIR$/Backend/discovery-service/pom.xml" />
-        <option value="$PROJECT_DIR$/Backend/eureka-server/pom.xml" />
-        <option value="$PROJECT_DIR$/Backend/exchange-service/pom.xml" />
-        <option value="$PROJECT_DIR$/Backend/learning-service/pom.xml" />
-        <option value="$PROJECT_DIR$/Backend/skill-service/pom.xml" />
+        <option value="$PROJECT_DIR$/Backend/review-service/review-services/pom.xml" />
       </list>
     </option>
   </component>
-  <component name="ProjectRootManager" version="2" languageLevel="JDK_24" project-jdk-name="17" project-jdk-type="JavaSDK">
+  <component name="ProjectRootManager" version="2" project-jdk-name="openjdk-25" project-jdk-type="JavaSDK">
     <output url="file://$PROJECT_DIR$/out" />
   </component>
 </project>
