@@ -49,7 +49,7 @@ Client / Swagger Unifié
 | **`skill-service`** | Catalogue catégories/compétences, `user-skills`, soft-delete, OpenFeign, stats | **`8082`** | **MySQL** `skill_db` (`:3306`) | **Amal Jemli** | ✅ Intégré & testé |
 | **`exchange-service`** | Cycle de vie des échanges et séances de formation | **`8083`** | **PostgreSQL** `skillswap_exchange_db` (`:5432`) | **Feryel Bassem** | ✅ Intégré |
 | **`credit-service`** | Portefeuille de crédits-temps (solde, blocage, transfert, remboursement) | **`8084`** | **H2** (`dev`) / **MySQL** `credit_db` | **Molka Khlaifi** | ✅ Intégré & testé |
-| **`forum-service`** | Forum Q/R par compétence : sujets, réponses, votes, meilleure réponse, signalements, badge expert | **`8086`** | **MySQL** `forum_db` (`:3306`) | **Wiem Jlassi** | ✅ Intégré |
+| **`forum-service`** | Forum Q/R par compétence : sujets, réponses, votes, meilleure réponse, signalements, badge expert | **`8086`** | **MySQL** `forum_db` (`:3306`) | **Wiem Jlassi** | ✅ Intégré & testé |
 | **`review-service`** | Avis et notes moyennes *(à intégrer ensuite)* | **`8085`** | H2 | Malek Massoudi | ⏳ Autre branche |
 | **`recommendation-service`** | Service commun de recommandation *(à intégrer ensuite)* | **`8087`** | Neo4j | Toute l'équipe | ⏳ À venir |
 
