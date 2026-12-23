@@ -1,0 +1,14 @@
+$kind: http-request
+name: 3.5 READ mes tentatives -> 200
+url: "{{baseUrl}}/api/attempts/me?page=0&size=10"
+method: GET
+headers:
+  X-User-Id: "{{learner}}"
+queryParams:
+  page: "0"
+  size: "10"
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+    language: text/javascript
+order: 5000

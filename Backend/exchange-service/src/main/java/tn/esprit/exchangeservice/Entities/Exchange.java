@@ -60,9 +60,10 @@ public class Exchange {
     }
 
     public void cancel() {
-        if (status != ExchangeStatus.PENDING) {
+        if (status != ExchangeStatus.PENDING
+                && status != ExchangeStatus.ACCEPTED) {
             throw new IllegalStateException(
-                    "Seule une demande en attente peut être annulée"
+                    "Seul un échange en attente ou accepté peut être annulé"
             );
         }
         status = ExchangeStatus.CANCELLED;

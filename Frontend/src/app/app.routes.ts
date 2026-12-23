@@ -1,18 +1,23 @@
+import { Type } from '@angular/core';
 import { Routes } from '@angular/router';
-import { inject } from '@angular/core';
-import { AuthService } from './services/auth.service';
-import { WalletDashboardComponent } from './components/wallet-dashboard/wallet-dashboard.component';
-import { TransactionsPageComponent } from './components/transactions-page/transactions-page.component';
-import { HoldsPageComponent } from './components/holds-page/holds-page.component';
-import { AdminPageComponent } from './components/admin-page/admin-page.component';
+import { authGuard } from './core/auth/auth.guard';
+import { PRIMARY_NAV, SECONDARY_NAV } from './core/navigation/navigation';
 
-const adminGuard = () => inject(AuthService).isAdmin();
+/** Pages métier déjà développées ; les autres routes gardent l'écran temporaire. */
+const FEATURES: Record<string, () => Promise<Type<unknown>>> = {
+  '/mes-echanges': () => import('./features/exchange/exchange-page').then(m => m.ExchangePage),
+};
+const placeholder = () => import('./pages/feature-placeholder/feature-placeholder').then(m => m.FeaturePlaceholder);
 
 export const routes: Routes = [
-  { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-  { path: 'dashboard', component: WalletDashboardComponent },
-  { path: 'transactions', component: TransactionsPageComponent },
-  { path: 'holds', component: HoldsPageComponent },
-  { path: 'admin', component: AdminPageComponent, canActivate: [adminGuard] },
-  { path: '**', redirectTo: 'dashboard' }
+  { path: '', title: 'SkillSwap | Accueil', pathMatch: 'full',
+    loadComponent: () => import('./pages/home/home').then(m => m.Home) },
+  ...[...PRIMARY_NAV, ...SECONDARY_NAV].map(item => ({
+    path: item.path.slice(1),
+    title: 'SkillSwap | ' + item.title,
+    canActivate: item.isPublic ? [] : [authGuard],
+    data: { title: item.title, description: item.description },
+    loadComponent: FEATURES[item.path] ?? placeholder,
+  })),
+  { path: '**', redirectTo: '' },
 ];

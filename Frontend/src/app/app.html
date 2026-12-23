@@ -1,0 +1,14 @@
+<a class="skip-link" href="#main-content">Aller au contenu</a>
+<app-navbar />
+<main id="main-content" class="app-container">
+  @if (auth.error(); as message) {
+    <div class="card auth-notice" role="alert">
+      <p>{{ message }}</p>
+      @if (!auth.authenticated()) {
+        <button class="button button-primary" type="button" (click)="retryLogin()">Se connecter</button>
+      }
+      <button class="button button-secondary" type="button" (click)="auth.clearError()">Fermer</button>
+    </div>
+  }
+  <router-outlet />
+</main>

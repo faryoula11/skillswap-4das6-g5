@@ -1,0 +1,19 @@
+$kind: http-request
+name: "7.9 403 revoquer sans etre ADMIN"
+url: "{{baseUrl}}/api/certificates/{{certificateId}}/revoke"
+method: PATCH
+headers:
+  X-User-Id: "{{learner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "reason": "Je veux le supprimer"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 403", function () { pm.response.to.have.status(403); });
+    language: text/javascript
+order: 9000

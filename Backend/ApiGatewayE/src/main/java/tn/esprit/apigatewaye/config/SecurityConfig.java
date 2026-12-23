@@ -20,10 +20,13 @@ public class SecurityConfig {
 
         CorsConfiguration cors = new CorsConfiguration();
 
-        // Swagger Exchange et Swagger Credit
         cors.setAllowedOrigins(List.of(
+                "http://localhost:4200",
+                "http://localhost:8081",
+                "http://localhost:8082",
                 "http://localhost:8083",
                 "http://localhost:8084",
+                "http://localhost:8087",
                 "http://localhost:8090"
         ));
 
@@ -66,16 +69,24 @@ public class SecurityConfig {
                                 "/v3/api-docs",
                                 "/v3/api-docs/**",
                                 "/exchange/v3/api-docs",
-                                "/credit/v3/api-docs"
+                                "/credit/v3/api-docs",
+                                "/skill/v3/api-docs",
+                                "/learning/v3/api-docs",
+                                "/recommendation/v3/api-docs"
                         )
                         .permitAll()
 
-                        // Proteger toutes les API metier par JWT
+                        .pathMatchers(HttpMethod.GET,
+                                "/api/categories",
+                                "/api/categories/**",
+                                "/api/skills"
+                        )
+                        .permitAll()
+
                         .anyExchange()
                         .authenticated()
                 )
 
-                // Validation des tokens Keycloak
                 .oauth2ResourceServer(oauth2 ->
                         oauth2.jwt(jwt -> {})
                 )

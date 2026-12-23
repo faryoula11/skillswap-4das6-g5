@@ -158,6 +158,17 @@ public class TrainingSession {
         this.durationMinutes = newDurationMinutes;
     }
 
+    public void cancel() {
+
+        if (status != SessionStatus.SCHEDULED) {
+            throw new IllegalStateException(
+                    "Impossible d'annuler : la séance a déjà commencé"
+            );
+        }
+
+        status = SessionStatus.CANCELLED;
+    }
+
     public void finishSession() {
 
         if (status != SessionStatus.IN_PROGRESS) {

@@ -1,0 +1,25 @@
+$kind: http-request
+name: "7.5 CREATE certificat -> 201"
+description: "Verifie la tentative (locale), l'echange termine (exchange-service) et l'avis (review-service). En mode autonome, ces deux appels sont simules."
+url: "{{baseUrl}}/api/certificates"
+method: POST
+headers:
+  X-User-Id: "{{learner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "attemptId": {{certAttemptId}}
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 201", function () { pm.response.to.have.status(201); });
+      const c = pm.response.json();
+      pm.test("code LRN-AAAA-XXXXXX", function () { pm.expect(c.code).to.match(/^LRN-\d{4}-[A-Z2-9]{6}$/); });
+      pm.test("statut VALID", function () { pm.expect(c.status).to.eql("VALID"); });
+      pm.collectionVariables.set("certificateId", c.id);
+      pm.collectionVariables.set("certificateCode", c.code);
+    language: text/javascript
+order: 5000

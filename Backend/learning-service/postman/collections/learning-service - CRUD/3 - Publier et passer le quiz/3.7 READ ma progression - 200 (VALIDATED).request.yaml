@@ -1,0 +1,11 @@
+$kind: http-request
+name: 3.7 READ ma progression -> 200 (VALIDATED)
+url: "{{baseUrl}}/api/progress/me"
+method: GET
+headers:
+  X-User-Id: "{{learner}}"
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+    language: text/javascript
+order: 7000

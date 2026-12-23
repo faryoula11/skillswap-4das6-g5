@@ -1,0 +1,11 @@
+package tn.esprit.skillswap.learning.integration;
+
+/**
+ * Appel synchrone sortant vers exchange-service : "cet echange est-il termine et l'apprenant y participe-t-il ?".
+ * Port (interface), deux implementations choisies par learning.exchange.verify :
+ * NoopExchangeGateway (false, mode autonome) et FeignExchangeGateway (true, OpenFeign + Resilience4j).
+ */
+public interface ExchangeGateway {
+
+    boolean isCompletedParticipant(Long exchangeId, String learnerId);
+}

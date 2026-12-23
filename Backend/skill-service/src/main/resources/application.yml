@@ -1,0 +1,84 @@
+spring:
+  application:
+    name: skill-service
+  config:
+    import: optional:configserver:http://localhost:8888
+
+  # Base de données officielle MySQL (MS2 skill_db)
+  datasource:
+    url: jdbc:mysql://localhost:3306/skill_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+
+  # Communication AMQP avec RabbitMQ (Dossier Technique section 6.2 & Workshop S7)
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+    listener:
+      simple:
+        auto-startup: ${SKILL_RABBIT_AUTO_STARTUP:true}
+        missing-queues-fatal: false
+
+  # Sécurité OAuth2 Resource Server — Keycloak JWT commun (port 8180, realm skillswap)
+  # jwk-set-uri évite de bloquer le démarrage si Keycloak est temporairement arrêté
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/skillswap}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8180/realms/skillswap/protocol/openid-connect/certs}
+
+server:
+  port: 8082
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+    healthcheck:
+      enabled: true
+  instance:
+    prefer-ip-address: true
+
+management:
+  health:
+    rabbit:
+      enabled: ${RABBIT_HEALTH_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    name: skill-service
+    version: 1.0.0
+    description: Microservice de gestion des competences (SkillSwap)
+    team: 4DAS6-G5
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    oauth:
+      client-id: skillswap-swagger
+      use-pkce-with-authorization-code-grant: true
+      scopes: openid

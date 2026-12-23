@@ -1,0 +1,39 @@
+$kind: http-request
+name: 2.1 CREATE question -> 201
+description: Sauvegarde questionId, correctOptionId et wrongOptionId pour passer le quiz.
+url: "{{baseUrl}}/api/quizzes/{{quizId}}/questions"
+method: POST
+headers:
+  X-User-Id: "{{owner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "content": "Quel mot-cle declare une constante en Java ?",
+      "points": 2,
+      "options": [
+        {
+          "label": "final",
+          "correct": true
+        },
+        {
+          "label": "const",
+          "correct": false
+        },
+        {
+          "label": "static",
+          "correct": false
+        }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 201", function () { pm.response.to.have.status(201); });
+      const q = pm.response.json();
+      pm.collectionVariables.set("questionId", q.id);
+      pm.collectionVariables.set("correctOptionId", q.options.find(o => o.correct).id);
+      pm.collectionVariables.set("wrongOptionId", q.options.find(o => !o.correct).id);
+    language: text/javascript
+order: 1000

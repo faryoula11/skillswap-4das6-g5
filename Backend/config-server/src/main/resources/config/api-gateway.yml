@@ -1,0 +1,77 @@
+# Configuration centralisée de l'API Gateway alignée sur ApiGatewayE (port 8090, Keycloak 8180, Swagger unifié)
+server:
+  port: 8090
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/skillswap
+          jwk-set-uri: http://localhost:8180/realms/skillswap/protocol/openid-connect/certs
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        - id: skill-service-route
+          uri: lb://SKILL-SERVICE
+          predicates:
+            - Path=/api/skills/**, /api/categories/**, /api/user-skills/**
+
+        - id: skill-openapi
+          uri: lb://SKILL-SERVICE
+          predicates:
+            - Path=/skill/v3/api-docs
+          filters:
+            - SetPath=/v3/api-docs
+
+        - id: exchange-service-route
+          uri: lb://EXCHANGE-SERVICE
+          predicates:
+            - Path=/api/exchanges/**, /api/training-sessions/**, /api/auth/**
+
+        - id: exchange-openapi
+          uri: lb://EXCHANGE-SERVICE
+          predicates:
+            - Path=/exchange/v3/api-docs
+          filters:
+            - SetPath=/v3/api-docs
+
+        - id: credit-service-route
+          uri: lb://CREDIT-SERVICE
+          predicates:
+            - Path=/api/credits/**, /api/credit/**, /wallets/**, /holds/**
+
+        - id: credit-openapi
+          uri: lb://CREDIT-SERVICE
+          predicates:
+            - Path=/credit/v3/api-docs
+          filters:
+            - SetPath=/v3/api-docs
+
+        - id: review-service-route
+          uri: lb://REVIEW-SERVICE
+          predicates:
+            - Path=/api/reviews/**
+
+        - id: recommendation-service-route
+          uri: lb://RECOMMENDATION-SERVICE
+          predicates:
+            - Path=/api/recommendations/**
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: Exchange Service
+        url: /exchange/v3/api-docs
+      - name: Credit Service
+        url: /credit/v3/api-docs
+      - name: Skill Service
+        url: /skill/v3/api-docs
+    oauth:
+      client-id: skillswap-swagger
+      use-pkce-with-authorization-code-grant: true

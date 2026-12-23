@@ -1,166 +1,163 @@
-# SkillSwap
+# SkillSwap — Plateforme d'Échange de Compétences par Crédits-Temps
 
-**Plateforme d'échange de compétences par crédits-temps**
+Mini-projet du module **Applications Web Distribuées (MT-41)** · **ESPRIT** · Classe **4DAS6 – Groupe 5** · Année universitaire 2026-2027
 
-Mini-projet du module *Applications Web Distribuées (MT-41)* · ESPRIT · Classe **4DAS6 – Groupe 5** · Année universitaire 2026-2027
-
-> **Statut : validation intermédiaire (séance 4).** Le projet est en phase de conception : l'architecture, le découpage en microservices, les diagrammes et les contrats d'API sont définis ; le développement métier démarre après validation.
-
----
-
-## 1. Le sujet
-
-### Contexte et problématique
-Beaucoup de personnes maîtrisent une compétence qu'elles pourraient transmettre et souhaitent en apprendre d'autres sans pouvoir les payer. Les cours en ligne sont payants et l'entraide entre particuliers reste informelle, sans suivi ni garantie de confiance.
-
-> *Comment permettre aux utilisateurs de partager leurs connaissances et d'apprendre de nouvelles compétences sans paiement traditionnel ?*
-
-### Solution : SkillSwap
-Un système de **crédits-temps** : **1 heure enseignée = 1 crédit gagné**, **1 heure apprise = 1 crédit dépensé**. Aucun paiement en argent.
-
-Parcours d'un membre :
-1. publier ses compétences (proposées ou recherchées) ;
-2. rechercher une compétence auprès des autres membres ;
-3. demander un échange à un enseignant ;
-4. l'enseignant accepte (ou refuse) ; les crédits de l'apprenant sont alors bloqués ;
-5. l'échange est réalisé puis marqué comme terminé ; les crédits sont transférés à l'enseignant ;
-6. l'apprenant laisse un avis sur l'enseignant.
-
-### Acteurs
-| Acteur | Rôle |
-|---|---|
-| Visiteur | Personne non connectée ; peut s'inscrire et se connecter |
-| Membre | Gère son profil, publie et recherche des compétences, demande et gère des échanges, consulte son solde, note les enseignants, lit ses notifications et ses recommandations |
-| Administrateur | Gère les catégories, modère compétences et avis, ajuste un solde, consulte les statistiques |
+> **Branche active : `integration-feriel-molka-amal`**
+> Intégration complète de **`skill-service`** (Amal Jemli), **`exchange-service`** (Feryel Bassem) et **`credit-service`** (Molka Khlaifi) derrière **`ApiGatewayE` (`:8090`)**, **`discovery-service` / Eureka (`:8761`)** et **Keycloak OAuth2/JWT (`:8180`, realm `skillswap`)**, avec **Swagger UI centralisé**.
 
 ---
 
-## 2. Architecture
+## 1. Présentation du projet
 
-Un **point d'entrée unique** (API Gateway), sept microservices métier et une infrastructure commune. Chaque microservice possède sa **propre base de données** ; aucun service n'accède à la base d'un autre.
+**SkillSwap** repose sur un système de **crédits-temps** : **1 heure enseignée = 1 crédit gagné**, **1 heure apprise = 1 crédit dépensé** (aucun paiement monétaire).
 
+### Parcours nominal d'un membre
+1. Publier ses compétences proposées (`OFFERED`) ou recherchées (`WANTED`) via `skill-service`.
+2. Rechercher une compétence dans le catalogue ou chez les autres membres.
+3. Demander un échange à un enseignant via `exchange-service`.
+4. L'enseignant accepte ou refuse ; les crédits de l'apprenant sont bloqués (*escrow*) via `credit-service`.
+5. Une fois la séance terminée, les crédits sont transférés à l'enseignant.
+
+---
+
+## 2. Architecture & Ports de la branche intégrée
+
+```text
+Client / Swagger Unifié
+         │
+         ▼
+   ApiGatewayE (:8090)  ◄────────►  Keycloak (:8180 · realm: skillswap)
+         │  (routage lb:// + JWT)
+         ├──► discovery-service / Eureka (:8761)
+         ├──► config-server (:8888, optionnel)
+         │
+         ├──► MS2 · skill-service    (:8082) ──► MySQL (:3306 · skill_db) + RabbitMQ (:5672)
+         ├──► MS3 · exchange-service (:8083) ──► PostgreSQL (:5432 · skillswap_exchange_db)
+         └──► MS4 · credit-service   (:8084) ──► H2 (dev) / MySQL (:3306 · credit_db)
 ```
-Front-end Angular ──► API Gateway :8080 ──► MS1..MS7 (une base par service)
-                         │                      │  ▲
-                   Keycloak :8180 (JWT)         ▼  │ événements
-                   Eureka :8761            RabbitMQ (topic skillswap.events)
-                   Config Server :8888
-```
 
-### Microservices
+### Tableau complet des composants & ports
 
-| Service | Responsabilité | Port | Base de données | Responsable |
-|---|---|---|---|---|
-| MS1 `user-service` | Profils des membres (l'identité reste dans Keycloak) | 8081 | H2 | Emna Trabelsi |
-| MS2 `skill-service` | Catalogue des compétences, catégories, compétences déclarées par chaque membre | 8082 | MySQL | Amal Jemli |
-| MS3 `exchange-service` | Cycle de vie d'un échange : demande, acceptation, refus, annulation, fin | 8083 | PostgreSQL | Feryel Bassem |
-| MS4 `credit-service` | Portefeuille de crédits : solde, blocage, transfert, remboursement | 8084 | MySQL | Molka Khlaifi |
-| MS5 `review-service` | Avis (note de 1 à 5) après un échange terminé, note moyenne | 8085 | H2 | Malek Massoudi |
-| MS6 `notification-service` | Notifications dans l'application et e-mails, déclenchées par les événements | 8086 | MySQL | Wiem Jlassi |
-| MS7 `recommendation-service` | Service commun : graphe membres–compétences–échanges, recommandations | 8087 | Neo4j | Toute l'équipe |
+| Composant | Rôle | Port | Base de données / Outil | Responsable | État sur cette branche |
+|---|---|---|---|---|---|
+| **`discovery-service`** | Serveur Eureka (Service Discovery) | **`8761`** | — | Équipe | ✅ Intégré |
+| **`eureka-server`** | Serveur Eureka alternatif *(ne pas lancer en même temps que `discovery-service`)* | **`8761`** | — | Amal Jemli | ✅ Présent |
+| **`config-server`** | Configuration centralisée (`native` + `git`) | **`8888`** | — | Amal Jemli | ✅ Intégré (optionnel) |
+| **`ApiGatewayE`** | Point d'entrée unique, routage `lb://`, validation JWT, Swagger unifié | **`8090`** | — | Équipe | ✅ Intégré |
+| **Keycloak** | Authentification OIDC / JWT (`realm: skillswap`, client `skillswap-swagger`) | **`8180`** | — | Malek Massoudi | ✅ Configuré partout |
+| **RabbitMQ** | Bus d'événements asynchrone (`exchange: skillswap.events`) | **`5672`** / **`15672`** | AMQP / Web UI | Molka / Amal | ✅ Producteur actif sur `skill-service` |
+| **`skill-service`** | Catalogue catégories/compétences, `user-skills`, soft-delete, OpenFeign, stats | **`8082`** | **MySQL** `skill_db` (`:3306`) | **Amal Jemli** | ✅ Intégré & testé |
+| **`exchange-service`** | Cycle de vie des échanges et séances de formation | **`8083`** | **PostgreSQL** `skillswap_exchange_db` (`:5432`) | **Feryel Bassem** | ✅ Intégré |
+| **`credit-service`** | Portefeuille de crédits-temps (solde, blocage, transfert, remboursement) | **`8084`** | **H2** (`dev`) / **MySQL** `credit_db` | **Molka Khlaifi** | ✅ Intégré & testé |
+| **`review-service`** | Avis et notes moyennes *(à intégrer ensuite)* | **`8085`** | H2 | Malek Massoudi | ⏳ Autre branche |
+| **`recommendation-service`** | Service commun de recommandation *(à intégrer ensuite)* | **`8087`** | Neo4j | Toute l'équipe | ⏳ À venir |
 
-### Infrastructure
-| Composant | Port | Rôle |
+> **Note périmètre :** Conformément au retour de l'enseignante en validation de conception, `user-service` (identité portée directement par Keycloak) et `notification-service` ont été retirés de l'architecture cible.
+
+---
+
+## 3. Routes exposées via `ApiGatewayE` (`http://localhost:8090`)
+
+| Service cible (Eureka) | Préfixes routés | OpenAPI via Gateway | Sécurité Gateway |
+|---|---|---|---|
+| `SKILL-SERVICE` (`:8082`) | `/api/skills/**`, `/api/categories/**`, `/api/user-skills/**` | `/skill/v3/api-docs` | `GET /api/categories/**` et `GET /api/skills` publics ; écritures, `/api/skills/stats` (`ADMIN`) et `/api/user-skills/**` protégés JWT |
+| `EXCHANGE-SERVICE` (`:8083`) | `/api/exchanges/**`, `/api/training-sessions/**`, `/api/auth/**` | `/exchange/v3/api-docs` | Protégé JWT Keycloak |
+| `CREDIT-SERVICE` (`:8084`) | `/api/credits/**` | `/credit/v3/api-docs` | Protégé JWT Keycloak |
+
+**Portail Swagger UI centralisé :** http://localhost:8090/swagger-ui.html
+*(Sélectionner **`Exchange Service`**, **`Credit Service`** ou **`Skill Service`** dans le menu déroulant en haut à droite, puis cliquer sur **Authorize** avec Keycloak OAuth2 PKCE.)*
+
+---
+
+## 4. Guide de lancement complet (sur un seul PC)
+
+### Prérequis
+* **Java 17** & **Maven 3.9+**
+* **MySQL** sur le port **`3306`** (XAMPP / Wamp / MySQL Service) → crée automatiquement `skill_db`
+* **PostgreSQL** sur le port **`5432`** (base `skillswap_exchange_db`, user `postgres`)
+* **Keycloak** démarré sur le port **`8180`** :
+  ```bash
+  kc.bat start-dev --http-port=8180
+  ```
+  * Realm : **`skillswap`**
+  * Client Swagger : **`skillswap-swagger`** (PKCE activé)
+  * Rôles : **`USER`** / **`ADMIN`**
+* **RabbitMQ** sur le port **`5672`** *(optionnel : `skill-service` reste `UP` dans Eureka même si RabbitMQ est arrêté)*
+
+### Variables d'environnement utiles (si mots de passe locaux différents)
+* `DB_USERNAME` *(défaut `root` pour `skill-service`)*
+* `DB_PASSWORD` *(défaut vide `""` pour `skill-service`, requis par `exchange-service` pour PostgreSQL)*
+* `KEYCLOAK_ISSUER_URI` *(défaut `http://localhost:8180/realms/skillswap`)*
+
+### Ordre de démarrage dans IntelliJ IDEA
+1. **Bases & Infra externe :** MySQL (`:3306`), PostgreSQL (`:5432`), Keycloak (`:8180`), RabbitMQ (`:5672`).
+2. **Eureka :** lancer **`discovery-service`** (`Backend/discovery-service`, port **`8761`**).
+   *⚠️ Ne pas lancer `eureka-server` en même temps (même port `8761`).*
+3. *(Optionnel)* **Config Server :** lancer **`config-server`** (`Backend/config-server`, port **`8888`**).
+4. **API Gateway :** lancer **`ApiGatewayE`** (`Backend/ApiGatewayE`, port **`8090`**).
+5. **Microservices métier :**
+   * **`skill-service`** (`Backend/skill-service` → `SkillServiceApplication`, port **`8082`**)
+   * **`exchange-service`** (`Backend/exchange-service` → `tn.esprit.exchangeservice.Skillswap4das6Application`, port **`8083`**)
+   * **`credit-service`** (`Backend/credit-service` → `CreditServiceApplication`, port **`8084`**, profil `dev` H2 par défaut ou `-Dspring-boot.run.profiles=mysql`)
+
+---
+
+## 5. Vérification & Tests rapides
+
+### URLs principales
+| Vérification | URL | Résultat attendu |
 |---|---|---|
-| API Gateway (Spring Cloud Gateway) | 8080 | Point d'entrée, routage `lb://`, validation des JWT |
-| Eureka | 8761 | Découverte de services |
-| Config Server | 8888 | Configuration centralisée |
-| Keycloak | 8180 | Authentification (OIDC, realm `skillswap`, rôles `USER` / `ADMIN`) |
-| RabbitMQ | 5672 / 15672 | Bus d'événements (AMQP / console) |
+| **Eureka Dashboard** | http://localhost:8761 | `APIGATEWAYE`, `SKILL-SERVICE`, `EXCHANGE-SERVICE`, `CREDIT-SERVICE` en **`UP`** |
+| **Swagger unifié Gateway** | http://localhost:8090/swagger-ui.html | Menu avec `Exchange Service`, `Credit Service`, `Skill Service` + bouton **Authorize** Keycloak |
+| **Catalogue public via Gateway** | http://localhost:8090/api/skills | `200 OK` (14 compétences initiales) |
+| **Catégories via Gateway** | http://localhost:8090/api/categories | `200 OK` (5 catégories initiales) |
+| **Sécurité JWT sans token** | http://localhost:8090/api/user-skills/me | `401 Unauthorized` |
+| **Sécurité JWT sans token** | http://localhost:8090/api/credits/wallets/me | `401 Unauthorized` |
+| **Actuator Health (`skill-service`)** | http://localhost:8082/actuator/health | `UP` (`db: MySQL`, `skillCatalog: READY` : 5 cat. / 14 skills) |
+| **Actuator Info & Metrics** | http://localhost:8082/actuator/info · `/actuator/metrics` | Infos service + métriques HTTP |
+| **Config Server** *(si lancé)* | http://localhost:8888/skill-service/default | JSON de configuration centralisée |
+| **RabbitMQ Web UI** *(si lancé)* | http://localhost:15672 (`guest` / `guest`) | Exchange `skillswap.events` + queue `skillswap.userskill.queue` |
 
-### Communications
-- **Synchrone** : OpenFeign avec Resilience4j (délai de 2 s, circuit breaker, réponse 503 en cas d'indisponibilité).
-- **Asynchrone** : RabbitMQ, exchange topic `skillswap.events`, une file durable par consommateur, acquittement manuel, idempotence par `eventId`, 3 tentatives puis file morte (DLQ).
-
-### Technologies
-Java 17 · Spring Boot 3 · Spring Cloud (Gateway, OpenFeign, Eureka, Config) · Resilience4j · Keycloak · RabbitMQ · H2 / MySQL / PostgreSQL / Neo4j · Swagger (springdoc-openapi) · Angular · Docker / Docker Compose · Git / GitHub Projects.
+### Tests automatisés Maven (`skill-service`)
+```powershell
+cd Backend\skill-service
+.\mvnw.cmd test
+```
+Exécute **9 tests d'intégration** contre MySQL (`skill_db_test`) : catalogue public, recherche, `401` sans JWT, `403` sans rôle `ADMIN`, `201`/`409` ADMIN, cycle complet `UserSkill` (création, OpenFeign `GET /{id}`, soft-delete `204` → `active: false`, réactivation, publication RabbitMQ) et statistiques ADMIN.
 
 ---
 
-## 3. Organisation du dépôt
+## 6. Structure du dépôt
 
-```
+```text
 skillswap-4das6-g5/
-├── Backend/                  # un projet Maven par microservice
-│   ├── user-service/
-│   ├── skill-service/
-│   ├── exchange-service/
-│   ├── credit-service/
-│   ├── review-service/
-│   ├── notification-service/
-│   └── recommendation-service/   (+ api-gateway, eureka, config-server)
-├── Frontend/                 # application Angular
+├── Backend/
+│   ├── ApiGatewayE/             # API Gateway Spring Cloud WebFlux (:8090) + Swagger unifié
+│   ├── discovery-service/       # Serveur Eureka (:8761)
+│   ├── eureka-server/           # Serveur Eureka alternatif (:8761) + Dockerfile
+│   ├── config-server/           # Spring Cloud Config Server (:8888) + Dockerfile
+│   ├── skill-service/           # MS2 · Amal Jemli (:8082 · MySQL + RabbitMQ + Keycloak + Dockerfile)
+│   ├── exchange-service/        # MS3 · Feryel Bassem (:8083 · PostgreSQL + Keycloak)
+│   ├── credit-service/          # MS4 · Molka Khlaifi (:8084 · H2/MySQL + Keycloak)
+│   ├── review-service/          # MS5 · Malek Massoudi (:8085)
+│   └── recommendation-service/  # MS7 · Service commun Neo4j (:8087)
+├── Frontend/                    # Application Angular
 ├── Documentation/
-│   ├── Presentation/         # présentation de la séance 4
-│   └── Diagrams/             # architecture globale, classes, séquences
+│   ├── DossierTechnique/        # Dossier technique complet
+│   ├── Presentation/            # Supports de présentation
+│   └── Diagrams/                # Architecture globale, classes, séquences, interactions
 └── README.md
 ```
 
-- **Branches** : `main` (protégée), `develop`, `feature/<service>`.
-- **Intégration** : Pull Request relue avant fusion vers `develop`.
-- **Suivi des tâches** : GitHub Projects (tableau Kanban).
-- **Documents** : dossier technique complet et présentation dans `Documentation/`.
-
 ---
 
-## 4. Équipe
+## 7. Équipe projet (4DAS6 – Groupe 5)
 
-| Membre | Microservice | Tâche transversale |
-|---|---|---|
-| Emna Trabelsi | MS1 · user-service | API Gateway (routes, CORS) |
-| Amal Jemli | MS2 · skill-service + coordination MS7 | Eureka et Config Server |
-| Feryel Bassem | MS3 · exchange-service | Coordination du front-end Angular |
-| Molka Khlaifi | MS4 · credit-service | RabbitMQ (exchange, files, DLQ) |
-| Malek Massoudi | MS5 · review-service | Keycloak (realm, rôles, client) |
-| Wiem Jlassi | MS6 · notification-service | Docker Compose, README, présentation |
-| Toute l'équipe | MS7 · recommendation-service (commun) | Chacun ajoute le consommateur de son domaine |
-
----
-
-## 5. Planning prévisionnel (S4 → S10)
-
-| Semaine | Travaux |
+| Membre | Responsabilité principale |
 |---|---|
-| S4 | Conception, dépôt Git, présentation |
-| S5 | Spring Boot, CRUD, Swagger ; Eureka et Config Server |
-| S6 | Appels OpenFeign ; modèle Neo4j ; début Docker Compose |
-| S7 | Événements RabbitMQ ; Neo4j |
-| S8 | Sécurité Keycloak (JWT) ; front-end Angular |
-| S9 | Front-end ; tests d'intégration |
-| S10 | Docker Compose complet, finalisation et soutenance |
-
----
-
-## 6. Lancement
-
-### Un microservice seul (exemple : `user-service`)
-Prérequis : JDK 17, Maven 3.9+.
-
-```bash
-cd Backend/user-service
-mvn spring-boot:run
-```
-
-| Accès | URL |
-|---|---|
-| API | http://localhost:8081/api/users |
-| Swagger UI | http://localhost:8081/swagger-ui.html |
-| Console H2 | http://localhost:8081/h2-console (JDBC : `jdbc:h2:mem:userdb`, utilisateur `sa`, mot de passe vide) |
-
-Tests : `mvn test`.
-
-### Plateforme complète
-Le lancement de l'ensemble (API Gateway, Eureka, Config Server, Keycloak, RabbitMQ, bases et microservices) se fera avec Docker Compose à partir de la semaine 6 :
-
-```bash
-docker compose up --build
-```
-
----
-
-## 7. Documentation
-
-Tout est dans le dossier [`Documentation/`](Documentation/) :
-- `Presentation/` : support de la séance 4 ;
-- `Diagrams/` : diagramme d'architecture globale, diagrammes de classes et de séquence de chaque microservice ;
-- le **dossier technique** du projet (Word / PDF) : sujet, acteurs et fonctionnalités, découpage, données, interactions, architecture, contrats d'API.
+| **Amal Jemli** | MS2 `skill-service` · Eureka / Config Server · Coordination MS7 |
+| **Feryel Bassem** | MS3 `exchange-service` · Coordination Front-end Angular |
+| **Molka Khlaifi** | MS4 `credit-service` · RabbitMQ |
+| **Malek Massoudi** | MS5 `review-service` · Keycloak |
+| **Emna Trabelsi** | API Gateway |
+| **Wiem Jlassi** | Docker Compose · Documentation |
