@@ -15,7 +15,7 @@ import tn.esprit.reviewservice.review.dto.UpdateReviewRequest;
 import tn.esprit.reviewservice.review.entity.Review;
 import tn.esprit.reviewservice.review.mapper.ReviewMapper;
 import tn.esprit.reviewservice.review.repository.ReviewRepository;
-
+import tn.esprit.reviewservice.common.exception.ForbiddenException;
 import java.util.List;
 
 @Service
@@ -69,7 +69,7 @@ public class ReviewService {
     public ReviewResponse update(Long id, UpdateReviewRequest request, String currentUserId) {
         Review review = find(id);
         if (!review.getReviewerId().equals(currentUserId))
-            throw new ConflictException("Tu ne peux modifier que tes propres avis");
+            throw new ForbiddenException("Tu ne peux modifier que tes propres avis");
         Long skillId = findSkillId(review);
         publisher.publish("review.deleted", review, skillId);
         review.setRating(request.rating());
@@ -82,7 +82,7 @@ public class ReviewService {
     public void delete(Long id, String currentUserId) {
         Review review = find(id);
         if (!review.getReviewerId().equals(currentUserId))
-            throw new ConflictException("Tu ne peux supprimer que tes propres avis");
+            throw new ForbiddenException("Tu ne peux supprimer que tes propres avis");
         Long skillId = findSkillId(review);
         repository.delete(review);
         publisher.publish("review.deleted", review, skillId);
