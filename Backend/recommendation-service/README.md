@@ -29,6 +29,7 @@ Microservice commun de recommandations migré en **Python / FastAPI + Neo4j (Cyp
 | **Feryel** | `exchange-service` | `exchange.completed` | `recommendation.exchange.queue` | `LEARNED` / `TAUGHT` |
 | **Malek** | `review-service` | `review.created` | `recommendation.review.queue` | `RATED {score}` |
 | **Wiem** | `forum-service` | `forum.topic.created` | `recommendation.forum.queue` | `ASKED_ABOUT {topicId}` (pris en compte dans le filtrage collaboratif) |
+| **Emna** | `learning-service` | `certificate.issued`, `certificate.revoked` | `recommendation.certificate.queue` | `CERTIFIED_IN {certificateCode, score, badge}` (supprimée si le certificat est révoqué) |
 
 ---
 

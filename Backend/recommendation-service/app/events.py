@@ -82,3 +82,18 @@ class ForumTopicCreatedEvent(BaseModel):
         if isinstance(data, dict) and isinstance(data.get("payload"), dict):
             return {**data, **data["payload"]}
         return data
+
+
+class CertificateEvent(BaseModel):
+    """Contrat JSON publié par learning-service (Emna) sur skillswap.events
+    (certificate.issued et certificate.revoked). Le type est porté par la routing key."""
+    model_config = ConfigDict(extra="ignore")
+
+    eventId: str | None = None
+    occurredAt: datetime | None = None
+
+    certificateCode: str = Field(min_length=1)
+    learnerId: str = Field(min_length=1)
+    skillId: int = Field(gt=0)
+    score: float | None = None
+    badge: str | None = None

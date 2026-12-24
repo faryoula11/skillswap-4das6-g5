@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from typing import List
 
 from app.events import (
+    CertificateEvent,
     ExchangeCompletedEvent,
     ForumTopicCreatedEvent,
     ReviewCreatedEvent,
@@ -160,6 +161,57 @@ async def record_forum_topic_created(driver, event: ForumTopicCreatedEvent):
             "topicId": event.topicId,
             "title": event.title or "",
             "occurredAt": occurred_at.isoformat(),
+        },
+        database_="neo4j",
+    )
+
+
+async def record_certificate_issued(driver, event: CertificateEvent):
+    """Crée la relation CERTIFIED_IN depuis certificate.issued (learning-service) :
+    le membre a prouvé par un quiz qu'il maîtrise cette compétence."""
+    cypher = """
+        MERGE (m:Member {userId: $learnerId})
+        MERGE (s:Skill {skillId: $skillId})
+        ON CREATE SET s.name = $skillName
+
+        MERGE (m)-[c:CERTIFIED_IN {certificateCode: $certificateCode}]->(s)
+        SET c.score = $score,
+            c.badge = $badge,
+            c.certifiedAt = datetime($occurredAt)
+    """
+
+    occurred_at = event.occurredAt or datetime.now(timezone.utc)
+
+    await driver.execute_query(
+        cypher,
+        parameters_={
+            "learnerId": event.learnerId,
+            "skillId": event.skillId,
+            "skillName": f"Skill #{event.skillId}",
+            "certificateCode": event.certificateCode,
+            "score": event.score,
+            "badge": event.badge,
+            "occurredAt": occurred_at.isoformat(),
+        },
+        database_="neo4j",
+    )
+
+
+async def remove_certificate(driver, event: CertificateEvent):
+    """Supprime la relation CERTIFIED_IN du certificat révoqué (certificate.revoked)."""
+    cypher = """
+        MATCH (:Member {userId: $learnerId})
+              -[c:CERTIFIED_IN {certificateCode: $certificateCode}]->
+              (:Skill {skillId: $skillId})
+        DELETE c
+    """
+
+    await driver.execute_query(
+        cypher,
+        parameters_={
+            "learnerId": event.learnerId,
+            "skillId": event.skillId,
+            "certificateCode": event.certificateCode,
         },
         database_="neo4j",
     )
