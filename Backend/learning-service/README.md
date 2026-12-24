@@ -175,10 +175,10 @@ Activer : `learning.exchange.verify=true` et `learning.skill.verify=true` dans `
 
 - `ExchangeClient` (`@FeignClient(name = "exchange-service")`) appelle `GET /api/exchanges/{id}` ; l'adresse est trouvée par Eureka et le load balancer.
 - Le token de l'apprenant (`Authorization`) est transmis, car exchange-service lit l'utilisateur dans le JWT.
-- Accepté si `status = COMPLETED` et que le `sub` de l'apprenant est `requesterKeycloakId` ou `receiverKeycloakId`.
+- Accepté si `status = COMPLETED`, que `skillId` est la compétence du quiz et que le `sub` de l'utilisateur est `requesterKeycloakId` (l'apprenant). Le formateur (`receiverKeycloakId`) est refusé.
 - 403 / 404 de exchange-service : refus (409), sans compter comme panne pour le circuit breaker.
 - Panne, timeout (4 s) ou circuit ouvert : fallback **refus**. On ne délivre jamais un certificat sans vérification.
-- Tests : `FeignExchangeGatewayTest` (7 tests, client simulé, vrai circuit breaker).
+- Tests : `FeignExchangeGatewayTest` (9 tests, client simulé, vrai circuit breaker).
 
 ## Événements (publiés après le commit)
 
