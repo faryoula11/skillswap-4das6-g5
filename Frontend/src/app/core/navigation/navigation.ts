@@ -22,7 +22,7 @@ export const PRIMARY_NAV: readonly NavItem[] = [
   { label: 'Pour toi', path: '/recommandations', title: 'Recommandations',
     description: 'Découvre des compétences et des membres adaptés à tes intérêts.' },
   { label: 'Avis', path: '/avis', title: 'Mes avis',
-    description: 'Retrouve tes futurs avis sur les échanges. Ce service reste à intégrer.' },
+    description: 'Note tes échanges terminés et consulte les avis reçus.' },
 ];
 export const SECONDARY_NAV: readonly NavItem[] = [
   { label: 'Portefeuille', path: '/portefeuille', title: 'Mon portefeuille',

@@ -1,0 +1,86 @@
+<header class="intro">
+  <h1 class="page-title">Mes avis</h1>
+  <p>Note tes échanges terminés et consulte les avis des autres membres.</p>
+</header>
+
+@if (error()) {
+  <div class="card notice" role="alert">
+    <p>{{ error() }}</p>
+    <button class="button button-secondary" type="button" (click)="load()">Actualiser</button>
+  </div>
+}
+
+@if (loading()) {
+  <div class="card" role="status">Chargement de tes avis…</div>
+} @else {
+  <section class="card">
+    <h2 class="section-title">{{ editingId ? 'Modifier mon avis' : 'Donner un avis' }}</h2>
+    @if (!editingId && toReview().length === 0) {
+      <p>Aucun échange terminé à noter pour le moment.</p>
+    } @else {
+      <form (ngSubmit)="save()">
+        @if (!editingId) {
+          <label class="field">
+            <span class="field-label">Échange</span>
+            <select class="input" name="exchange" [(ngModel)]="exchangeId" required>
+              @for (e of toReview(); track e.id) {
+                <option [ngValue]="e.id">Échange n° {{ e.id }} avec {{ shortMemberId(partnerId(e)) }}</option>
+              }
+            </select>
+          </label>
+        }
+        <label class="field">
+          <span class="field-label">Note</span>
+          <select class="input" name="rating" [(ngModel)]="rating">
+            @for (n of [5, 4, 3, 2, 1]; track n) { <option [ngValue]="n">{{ n }} sur 5</option> }
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">Commentaire</span>
+          <textarea class="input" name="comment" [(ngModel)]="comment" maxlength="1000"></textarea>
+        </label>
+        <div class="actions">
+          <button class="button button-primary" type="submit" [disabled]="saving() || (!editingId && !exchangeId)">
+            {{ editingId ? 'Enregistrer' : 'Publier mon avis' }}
+          </button>
+          @if (editingId) {
+            <button class="button button-secondary" type="button" (click)="reset()">Annuler</button>
+          }
+        </div>
+      </form>
+    }
+  </section>
+
+  <h2 class="section-title">Avis donnés</h2>
+  <div class="grid">
+    @for (r of given(); track r.id) {
+      <article class="card">
+        <span class="badge badge-success">{{ r.rating }} sur 5</span>
+        <p>{{ r.comment || 'Sans commentaire' }}</p>
+        <p class="meta">Pour {{ shortMemberId(r.reviewedId) }}, le {{ r.createdAt | date: 'dd/MM/yyyy' }}</p>
+        <div class="actions">
+          <button class="button button-secondary" type="button" (click)="edit(r)">Modifier</button>
+          <button class="button button-dark" type="button" [disabled]="saving()" (click)="remove(r)">Supprimer</button>
+        </div>
+      </article>
+    } @empty {
+      <p>Tu n'as pas encore donné d'avis.</p>
+    }
+  </div>
+
+  <h2 class="section-title">Avis reçus</h2>
+  @if (received().length) {
+    <p><span class="badge badge-info">Moyenne : {{ average() | number: '1.1-1' }} sur 5</span></p>
+  }
+  <div class="grid">
+    @for (r of received(); track r.id) {
+      <article class="card">
+        <span class="badge badge-success">{{ r.rating }} sur 5</span>
+        <p>{{ r.comment || 'Sans commentaire' }}</p>
+        <p class="meta">De {{ shortMemberId(r.reviewerId) }}, le {{ r.createdAt | date: 'dd/MM/yyyy' }}</p>
+      </article>
+    } @empty {
+      <p>Tu n'as pas encore reçu d'avis.</p>
+    }
+  </div>
+}

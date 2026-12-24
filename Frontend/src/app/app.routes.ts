@@ -13,6 +13,7 @@ const FEATURES: Record<string, () => Promise<Type<unknown>>> = {
   '/recommandations': () => import('./features/recommendations/recommendations-page').then(m => m.RecommendationsPage),
   '/portefeuille': () => import('./features/credit/credit-page').then(m => m.CreditPage),
   '/profil': () => import('./features/profile/profile-page').then(m => m.ProfilePage),
+  '/avis': () => import('./features/reviews/reviews-page').then(m => m.ReviewsPage),
 };
 const placeholder = () => import('./pages/feature-placeholder/feature-placeholder').then(m => m.FeaturePlaceholder);
 
