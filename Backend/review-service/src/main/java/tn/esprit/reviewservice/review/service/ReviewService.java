@@ -1,5 +1,7 @@
 package tn.esprit.reviewservice.review.service;
 
+import tn.esprit.reviewservice.review.event.ReviewEventPublisher;
+
 import tn.esprit.reviewservice.review.client.ExchangeClient;
 import tn.esprit.reviewservice.review.client.ExchangeDto;
 
@@ -13,7 +15,7 @@ import tn.esprit.reviewservice.review.dto.UpdateReviewRequest;
 import tn.esprit.reviewservice.review.entity.Review;
 import tn.esprit.reviewservice.review.mapper.ReviewMapper;
 import tn.esprit.reviewservice.review.repository.ReviewRepository;
-
+import tn.esprit.reviewservice.common.exception.ForbiddenException;
 import java.util.List;
 
 @Service
@@ -23,6 +25,7 @@ public class ReviewService {
     private final ReviewRepository repository;
     private final ReviewMapper mapper;
     private final ExchangeClient exchangeClient;
+    private final ReviewEventPublisher publisher;
 
     public ReviewResponse create(ReviewRequest request, String reviewerId) {
         if (reviewerId.equals(request.reviewedId()))
@@ -41,7 +44,9 @@ public class ReviewService {
             throw new ConflictException("Tu n'as pas participé à cet échange");
         if (!request.reviewedId().equals(other))
             throw new ConflictException("Tu peux évaluer seulement l'autre participant de l'échange");
-        return mapper.toResponse(repository.save(mapper.toEntity(request, reviewerId)));
+        Review saved = repository.save(mapper.toEntity(request, reviewerId));
+        publisher.publish("review.created", saved, exchange.skillId());
+        return mapper.toResponse(saved);
     }
 
     public ReviewResponse getById(Long id) {
@@ -64,21 +69,39 @@ public class ReviewService {
     public ReviewResponse update(Long id, UpdateReviewRequest request, String currentUserId) {
         Review review = find(id);
         if (!review.getReviewerId().equals(currentUserId))
-            throw new ConflictException("Tu ne peux modifier que tes propres avis");
+            throw new ForbiddenException("Tu ne peux modifier que tes propres avis");
+        Long skillId = findSkillId(review);
+        publisher.publish("review.deleted", review, skillId);
         review.setRating(request.rating());
         review.setComment(request.comment());
-        return mapper.toResponse(repository.save(review));
+        Review saved = repository.save(review);
+        publisher.publish("review.created", saved, skillId);
+        return mapper.toResponse(saved);
     }
 
     public void delete(Long id, String currentUserId) {
         Review review = find(id);
         if (!review.getReviewerId().equals(currentUserId))
-            throw new ConflictException("Tu ne peux supprimer que tes propres avis");
+            throw new ForbiddenException("Tu ne peux supprimer que tes propres avis");
+        Long skillId = findSkillId(review);
         repository.delete(review);
+        publisher.publish("review.deleted", review, skillId);
+    }
+
+    private Long findSkillId(Review review) {
+        try {
+            return exchangeClient.getById(review.getExchangeId()).skillId();
+        } catch (feign.FeignException e) {
+            return null;
+        }
     }
 
     private Review find(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Avis introuvable : " + id));
+
+    }
+    public boolean hasReviewed(Long exchangeId, String reviewerId) {
+        return repository.existsByExchangeIdAndReviewerId(exchangeId, reviewerId);
     }
 }
