@@ -48,6 +48,12 @@
           @let exchange = row.exchange;
           <app-exchange-card [exchange]="exchange" [direction]="row.direction" [partner]="row.partner" [skillName]="skillName(exchange.skillId)"
             [open]="openId() === exchange.id" (toggled)="toggleDetails(exchange.id)">
+            @if (exchange.status === 'COMPLETED') {
+              <div class="review-link">
+                <span>Échange terminé : ton avis aide la communauté et débloque ton certificat.</span>
+                <a class="button button-primary" routerLink="/avis" [queryParams]="{ exchange: exchange.id }">Noter cet échange</a>
+              </div>
+            }
             @if (openId() === exchange.id) {
               <app-exchange-details [exchangeId]="exchange.id" [partner]="row.partner" [skill]="skills().get(exchange.skillId)" [version]="version()"
                 (changed)="changed.emit()" />

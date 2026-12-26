@@ -28,7 +28,7 @@
         Il te reste moins ou autant que le seuil de {{ formatCredits(s.lowBalanceThreshold) }} crédit(s).
         Propose une compétence pour gagner de nouveaux crédits !
       </p>
-      <a routerLink="/mes-competences" class="button button-secondary">Proposer une compétence</a>
+      <a routerLink="/mes-competences" class="button button-secondary">Déclarer une compétence</a>
     </div>
   }
 }
@@ -72,44 +72,12 @@
       </section>
 
       <aside class="card simulator" aria-labelledby="sim-title">
-        <h2 id="sim-title"><app-credit-icon name="shield" /> Vérifier avant un échange</h2>
-        <p>Lorsqu'un enseignant accepte ta demande, les crédits correspondants sont bloqués en escrow puis transférés à la fin de la séance.</p>
-
-        <div class="sim-form">
-          <label class="field-label" for="sim-amount">Durée / crédits souhaités</label>
-          <div class="sim-row">
-            <input class="input" id="sim-amount" type="number" min="0.5" step="0.5" [value]="checkAmount()"
-              (input)="checkAmount.set($any($event.target).value)" (keydown.enter)="runCheck()" />
-            <button class="button button-dark" type="button" [disabled]="checking()" (click)="runCheck()">Vérifier</button>
-          </div>
-        </div>
-
-        @if (checkResult(); as result) {
-          @switch (result.state) {
-            @case ('loading') { <p class="sim-msg" role="status">Vérification du solde…</p> }
-            @case ('error') { <p class="sim-msg bad" role="alert">{{ result.message }}</p> }
-            @case ('ready') {
-              <div class="sim-verdict" [class.ok]="result.value.sufficient" [class.ko]="!result.value.sufficient">
-                <strong>
-                  {{ result.value.sufficient
-                    ? 'Solde suffisant (' + formatCredits(result.value.availableBalance) + ' cr dispo)'
-                    : 'Solde insuffisant (' + formatCredits(result.value.availableBalance) + ' cr dispo)' }}
-                </strong>
-                <span>
-                  {{ !result.value.walletActive
-                    ? 'Ton portefeuille n’est pas actif.'
-                    : result.value.sufficient
-                    ? 'Tu peux demander un échange de ' + formatCredits(result.value.requiredAmount) + ' crédit(s).'
-                    : 'Il te manque ' + formatCredits(result.value.requiredAmount - result.value.availableBalance) + ' crédit(s).' }}
-                </span>
-              </div>
-            }
-          }
-        }
-
+        <h2 id="sim-title"><app-credit-icon name="shield" /> Comment ça marche ?</h2>
+        <p>1 heure enseignée = 1 crédit-temps. Quand un enseignant accepte ta demande, les crédits de l'échange sont bloqués.</p>
+        <p>Ils lui sont versés automatiquement quand l'échange se termine, et te reviennent si l'échange est annulé.</p>
         <div class="sim-links">
           <a routerLink="/decouvrir" class="button button-secondary">Explorer les compétences</a>
-          <a routerLink="/mes-echanges" class="button button-secondary">Demander un échange</a>
+          <a routerLink="/mes-echanges" class="button button-secondary">Mes échanges</a>
         </div>
       </aside>
     </div>

@@ -36,11 +36,6 @@
   <div class="hero-info">
     <div class="hero-name-row">
       <h2>{{ previewDisplayName() }}</h2>
-      @if (publicProfile()) {
-        <span class="badge badge-success">Profil visible</span>
-      } @else {
-        <span class="badge">Profil discret</span>
-      }
     </div>
     <p class="hero-headline">{{ headline().trim() || 'Ajoute un titre pour présenter ce que tu enseignes ou recherches.' }}</p>
     <div class="hero-tags">
@@ -224,46 +219,16 @@
       @if (updatedAtLabel(); as saved) {
         <span class="muted">Dernière mise à jour : {{ saved }}</span>
       } @else {
-        <span class="muted">Sauvegarde locale associée à ton compte Keycloak.</span>
+        <span class="muted">Ton profil est enregistré sur cet appareil.</span>
       }
       <button class="button button-primary" type="button" (click)="saveProfile()">Enregistrer les modifications</button>
     </div>
   </section>
 
-  <!-- Colonne latérale : Préférences & Compte Keycloak -->
+  <!-- Colonne latérale : mon compte -->
   <aside class="side-col">
-    <section class="card prefs-card" aria-labelledby="prefs-title">
-      <h2 id="prefs-title">Préférences</h2>
-
-      <label class="toggle-row">
-        <div>
-          <strong>Alerte solde faible</strong>
-          <small>Afficher un rappel si ton solde de crédits devient bas.</small>
-        </div>
-        <input type="checkbox" [checked]="lowBalanceAlert()" (change)="lowBalanceAlert.set($any($event.target).checked)" />
-      </label>
-
-      <label class="toggle-row">
-        <div>
-          <strong>Notifications e-mail</strong>
-          <small>Recevoir les mises à jour d'échanges et de transferts de crédits.</small>
-        </div>
-        <input type="checkbox" [checked]="emailNotifications()" (change)="emailNotifications.set($any($event.target).checked)" />
-      </label>
-
-      <label class="toggle-row">
-        <div>
-          <strong>Profil visible</strong>
-          <small>Autoriser les membres à voir ta bio et ta disponibilité.</small>
-        </div>
-        <input type="checkbox" [checked]="publicProfile()" (change)="publicProfile.set($any($event.target).checked)" />
-      </label>
-
-      <button class="button button-secondary full-btn" type="button" (click)="saveProfile()">Sauvegarder les options</button>
-    </section>
-
     <section class="card account-card" aria-labelledby="account-title">
-      <h2 id="account-title">Compte Keycloak</h2>
+      <h2 id="account-title">Mon compte</h2>
       @if (auth.user(); as user) {
         <dl class="account-meta">
           <div><dt>Identifiant de connexion</dt><dd>{{ user.username }}</dd></div>

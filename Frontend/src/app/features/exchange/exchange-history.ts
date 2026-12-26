@@ -1,5 +1,6 @@
 import { Component, DestroyRef, ElementRef, computed, effect, inject, input, linkedSignal, output, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ExchangeCard } from './exchange-card';
@@ -13,9 +14,10 @@ import { ExchangeService, errorMessage } from './exchange.service';
 const NO_FILTER: HistoryFilters = { status: '', startDate: '', endDate: '' };
 
 /** Historique des échanges, filtré et paginé par le backend. */
+
 @Component({
   selector: 'app-exchange-history',
-  imports: [ExchangeCard, ExchangeDetails, ExchangeState],
+  imports: [ExchangeCard, ExchangeDetails, ExchangeState, RouterLink],
   templateUrl: './exchange-history.html',
   styleUrl: './exchange-history.scss',
 })

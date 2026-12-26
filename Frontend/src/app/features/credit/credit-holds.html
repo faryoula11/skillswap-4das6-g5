@@ -1,7 +1,7 @@
 <div class="toolbar">
   <div>
-    <h2 class="section-title">Réservations (Escrow)</h2>
-    <p class="subtitle">Crédits bloqués lors de l'acceptation d'un échange jusqu'à sa clôture ou son annulation.</p>
+    <h2 class="section-title">Crédits bloqués</h2>
+    <p class="subtitle">Quand un enseignant accepte ta demande, les crédits sont bloqués. Ils lui sont versés automatiquement à la fin de l'échange, ou te reviennent s'il est annulé.</p>
   </div>
   <div class="toolbar-actions">
     <div class="pills" role="group" aria-label="Filtrer les réservations par statut">
@@ -10,48 +10,8 @@
           {{ opt.label }}
         </button>
       }
-    </div>
-    @if (isAdmin()) {
-      <button class="button button-secondary" type="button" (click)="showReserveForm.update(v => !v)">
-        {{ showReserveForm() ? 'Fermer' : '+ Bloquer (Admin)' }}
-      </button>
-    }
-  </div>
+    </div>  </div>
 </div>
-
-@if (showReserveForm() && isAdmin()) {
-  <section class="card manual-hold" aria-label="Créer une réservation manuelle">
-    <h3>Nouvelle réservation d'escrow</h3>
-    <div class="form-grid">
-      <div class="field">
-        <label class="field-label" for="hold-ex-id">N° échange</label>
-        <input class="input" id="hold-ex-id" type="number" min="1" [value]="reserveExchangeId()"
-          (input)="reserveExchangeId.set($any($event.target).value)" placeholder="ex. 42" />
-      </div>
-      <div class="field">
-        <label class="field-label" for="hold-amount">Crédits</label>
-        <input class="input" id="hold-amount" type="number" min="0.01" step="0.5" [value]="reserveAmount()"
-          (input)="reserveAmount.set($any($event.target).value)" />
-      </div>
-      <div class="field">
-        <label class="field-label" for="hold-learner">Apprenant (sub Keycloak)</label>
-        <input class="input" id="hold-learner" type="text" [value]="reserveLearnerId()"
-          (input)="reserveLearnerId.set($any($event.target).value)" placeholder="userId apprenant" />
-      </div>
-      <div class="field">
-        <label class="field-label" for="hold-provider">Enseignant (sub Keycloak)</label>
-        <input class="input" id="hold-provider" type="text" [value]="reserveProviderId()"
-          (input)="reserveProviderId.set($any($event.target).value)" placeholder="userId enseignant" />
-      </div>
-    </div>
-    @if (reserveError(); as msg) { <p class="field-error" role="alert">{{ msg }}</p> }
-    <div class="actions">
-      <button class="button button-primary" type="button" [disabled]="reserving()" (click)="submitManualHold()">
-        {{ reserving() ? 'Réservation…' : 'Bloquer les crédits' }}
-      </button>
-    </div>
-  </section>
-}
 
 <div class="card lookup" role="search" aria-label="Rechercher une réservation par numéro d'échange">
   <div class="field lookup-field">
@@ -124,7 +84,7 @@
           <div><dt>Enseignant</dt><dd><code>{{ hold.providerUserId }}</code></dd></div>
         </dl>
 
-        @if (hold.status === 'HELD') {
+        @if (hold.status === 'HELD' && isAdmin()) {
           @let c = choice();
           <div class="hold-actions" [class.confirming]="c?.exchangeId === hold.exchangeId">
             @if (c && c.exchangeId === hold.exchangeId) {

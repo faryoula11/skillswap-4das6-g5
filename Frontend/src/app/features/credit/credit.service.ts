@@ -2,10 +2,8 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import {
-  BalanceCheckResponse,
   CreditPage,
   CreditStatsResponse,
-  HoldRequest,
   HoldResponse,
   HoldStatus,
   ProblemDetailError,
@@ -42,10 +40,6 @@ export class CreditService {
     this.summary.set(null);
   }
 
-  checkMyBalance(amount: number): Observable<BalanceCheckResponse> {
-    const params = new HttpParams().set('amount', amount.toFixed(2));
-    return this.requireHttp().get<BalanceCheckResponse>('/api/credits/me/check', { params });
-  }
 
   getMyTransactions({ page, type, exchangeId, startDate, endDate }: TransactionQuery): Observable<CreditPage<TransactionResponse>> {
     let params = new HttpParams().set('page', String(page)).set('size', String(TRANSACTIONS_PAGE_SIZE));
@@ -69,9 +63,6 @@ export class CreditService {
     return this.requireHttp().get<HoldResponse>(`/api/credits/holds/${exchangeId}`);
   }
 
-  reserveHold(request: HoldRequest): Observable<HoldResponse> {
-    return this.requireHttp().post<HoldResponse>('/api/credits/holds', request);
-  }
 
   releaseHold(exchangeId: number, eventId: string): Observable<HoldResponse> {
     return this.requireHttp().post<HoldResponse>(`/api/credits/holds/${exchangeId}/release`, { eventId });

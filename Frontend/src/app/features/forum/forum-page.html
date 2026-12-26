@@ -34,10 +34,10 @@
   </div>
 </section>
 
-<!-- ② Bandeau des experts actifs -->
+<!-- ② Bandeau des membres les plus utiles du forum (classés par meilleures réponses) -->
 @if (stats(); as s) { @if (s.state === 'ready' && s.value.experts.length > 0) {
-  <section class="card experts" aria-label="Experts actifs">
-    <span class="experts-label">Experts actifs</span>
+  <section class="card experts" aria-label="Les plus utiles du forum">
+    <span class="experts-label">Les plus utiles</span>
     @for (expert of s.value.experts; track expert.userId) {
       @let name = displayName(expert.name, expert.userId);
       <div class="expert" [title]="expert.answers + ' réponse(s), ' + expert.acceptedAnswers + ' meilleure(s) réponse(s)'">
@@ -47,6 +47,11 @@
     }
   </section>
 } }
+
+<!-- Modération : visible seulement par les administrateurs -->
+@if (isAdmin()) {
+  <app-forum-moderation (contentRemoved)="loadFeed()" />
+}
 
 <!-- ③ Le fil -->
 <section class="feed" #feedTop>

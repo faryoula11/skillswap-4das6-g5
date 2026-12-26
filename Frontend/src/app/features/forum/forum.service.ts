@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import {
-  Answer, ExchangeOption, ForumStats, PageResponse, SkillOption, Topic, TopicQuery, TopicRequest,
+  Answer, ExchangeOption, ForumReport, ForumStats, PageResponse, SkillOption, Topic, TopicQuery, TopicRequest,
 } from './forum.models';
 
 const PAGE_SIZE = 10;
@@ -65,6 +65,16 @@ export class ForumService {
 
   report(targetType: 'TOPIC' | 'ANSWER', targetId: number, reason: string): Observable<unknown> {
     return this.http.post('/api/forum/reports', { targetType, targetId, reason });
+  }
+
+  /** Signalements en attente (administrateurs). */
+  getPendingReports(): Observable<PageResponse<ForumReport>> {
+    return this.http.get<PageResponse<ForumReport>>('/api/forum/admin/reports', { params: { status: 'PENDING', size: 50 } });
+  }
+
+  /** Traite un signalement : removeContent supprime le sujet ou la réponse signalé. */
+  decideReport(id: number, accepted: boolean, removeContent: boolean): Observable<ForumReport> {
+    return this.http.patch<ForumReport>(`/api/forum/admin/reports/${id}`, { accepted, removeContent });
   }
 
   /** Catalogue public de skill-service, pour choisir la compétence d'une question. */

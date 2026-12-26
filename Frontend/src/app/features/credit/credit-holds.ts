@@ -35,13 +35,6 @@ export class CreditHolds {
   readonly notice = signal<{ readonly success: boolean; readonly message: string } | null>(null);
 
   // Réservation directe (Admin ou test d'escrow)
-  readonly showReserveForm = signal(false);
-  readonly reserveExchangeId = signal('');
-  readonly reserveLearnerId = signal('');
-  readonly reserveProviderId = signal('');
-  readonly reserveAmount = signal('1.00');
-  readonly reserving = signal(false);
-  readonly reserveError = signal<string | null>(null);
 
   readonly isAdmin = computed(() => this.auth.hasRole('ADMIN') || this.auth.hasRole('credit_admin'));
   readonly statuses = HOLD_STATUS;
@@ -124,39 +117,4 @@ export class CreditHolds {
     this.lookupResult.set(null);
   }
 
-  submitManualHold(): void {
-    if (this.reserving()) return;
-    const exchangeId = Number(this.reserveExchangeId().trim());
-    const amount = Number(this.reserveAmount().trim());
-    const learnerUserId = this.reserveLearnerId().trim();
-    const providerUserId = this.reserveProviderId().trim();
-
-    if (!Number.isInteger(exchangeId) || exchangeId <= 0 || !learnerUserId || !providerUserId || !Number.isFinite(amount) || amount <= 0) {
-      this.reserveError.set('Renseigne un échange positif, deux identifiants Keycloak et un montant strictement positif.');
-      return;
-    }
-
-    this.reserving.set(true);
-    this.reserveError.set(null);
-    this.api.reserveHold({
-      exchangeId,
-      learnerUserId,
-      providerUserId,
-      amount,
-      eventId: `ui-hold-${exchangeId}-${crypto.randomUUID().slice(0, 8)}`,
-    }).pipe(
-      finalize(() => this.reserving.set(false)),
-      takeUntilDestroyed(this.destroyRef),
-    ).subscribe({
-      next: () => {
-        this.showReserveForm.set(false);
-        this.reserveExchangeId.set('');
-        this.reserveLearnerId.set('');
-        this.reserveProviderId.set('');
-        this.notice.set({ success: true, message: `Réservation créée pour l'échange n° ${exchangeId}.` });
-        this.changed.emit();
-      },
-      error: error => this.reserveError.set(creditErrorMessage(error)),
-    });
-  }
 }

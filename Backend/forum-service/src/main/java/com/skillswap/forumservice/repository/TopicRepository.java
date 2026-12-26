@@ -45,6 +45,14 @@ public interface TopicRepository extends JpaRepository<Topic, Long>, JpaSpecific
 
     Page<Topic> findByAuthorId(String authorId, Pageable pageable);
 
+    /** Recopie le nom actuel du membre sur tous ses sujets (seulement ceux dont le nom a changé). */
+    @Modifying
+    @Query("""
+            update Topic t set t.authorName = :name
+            where t.authorId = :authorId and (t.authorName is null or t.authorName <> :name)
+            """)
+    int syncAuthorName(@Param("authorId") String authorId, @Param("name") String name);
+
     @Modifying
     @Query("update Topic t set t.authorId = :anonymous where t.authorId = :authorId")
     int anonymizeAuthor(@Param("authorId") String authorId, @Param("anonymous") String anonymous);

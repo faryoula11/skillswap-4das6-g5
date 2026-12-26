@@ -9,7 +9,7 @@ import { CreditHolds } from './credit-holds';
 import { CreditIcon, CreditIconName } from './credit-icon';
 import { CreditState } from './credit-state';
 import {
-  BalanceCheckResponse, HoldResponse, Loadable, WALLET_STATUS, WalletSummaryResponse, formatCredits,
+  HoldResponse, Loadable, WALLET_STATUS, WalletSummaryResponse, formatCredits,
 } from './credit.models';
 import { CreditService, creditErrorMessage } from './credit.service';
 
@@ -33,14 +33,11 @@ export class CreditPage {
   readonly historyVersion = signal(0);
 
   readonly view = signal<CreditTab>('holds');
-  readonly checkAmount = signal('1');
-  readonly checking = signal(false);
-  readonly checkResult = signal<Loadable<BalanceCheckResponse> | null>(null);
 
   readonly isAdmin = computed(() => this.auth.hasRole('ADMIN') || this.auth.hasRole('credit_admin'));
   readonly tabs = computed<{ value: CreditTab; label: string }[]>(() => {
     const base: { value: CreditTab; label: string }[] = [
-      { value: 'holds', label: 'Réservations (Escrow)' },
+      { value: 'holds', label: 'Crédits bloqués' },
       { value: 'history', label: 'Historique des transactions' },
     ];
     if (this.isAdmin()) base.push({ value: 'admin', label: 'Administration' });
@@ -137,23 +134,4 @@ export class CreditPage {
     document.getElementById(`credit-tab-${next.value}`)?.focus();
   }
 
-  runCheck(): void {
-    const amount = Number(this.checkAmount().trim());
-    if (!Number.isFinite(amount) || amount <= 0) {
-      this.checkResult.set({ state: 'error', message: 'Saisis un nombre de crédits strictement positif.' });
-      return;
-    }
-    this.checking.set(true);
-    this.checkResult.set({ state: 'loading' });
-    this.api.checkMyBalance(amount).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: value => {
-        this.checking.set(false);
-        this.checkResult.set({ state: 'ready', value });
-      },
-      error: error => {
-        this.checking.set(false);
-        this.checkResult.set({ state: 'error', message: creditErrorMessage(error) });
-      },
-    });
-  }
 }

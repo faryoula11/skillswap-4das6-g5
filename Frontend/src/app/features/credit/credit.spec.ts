@@ -102,23 +102,24 @@ describe('CreditPage', () => {
     expect(text()).toContain('Administration');
   });
 
-  it('exécute la vérification de solde et libère une réservation avec confirmation', () => {
+  it('un membre voit ses crédits bloqués sans pouvoir les libérer ni les rembourser à la main', () => {
     start(['USER']);
     http.expectOne('/api/credits/me/summary').flush(summaryOf());
     http.expectOne('/api/credits/me/holds').flush([holdOf()]);
     fixture.detectChanges();
 
-    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
-    buttons.find(b => b.textContent!.trim() === 'Vérifier')!.click();
-    http.expectOne('/api/credits/me/check?amount=1.00').flush({
-      userId: 'learner-1',
-      requiredAmount: 1,
-      availableBalance: 3,
-      sufficient: true,
-      walletActive: true,
-    });
+    const labels = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].map(b => b.textContent!.trim());
+    expect(text()).toContain('Crédits bloqués');
+    expect(labels).not.toContain('Libérer');
+    expect(labels).not.toContain('Rembourser');
+    expect(labels).not.toContain('Vérifier');
+  });
+
+  it('un administrateur peut libérer une réservation avec confirmation', () => {
+    start(['ADMIN']);
+    http.expectOne('/api/credits/me/summary').flush(summaryOf());
+    http.expectOne('/api/credits/me/holds').flush([holdOf()]);
     fixture.detectChanges();
-    expect(text()).toContain('Solde suffisant');
 
     const releaseBtn = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
       .find(b => b.textContent!.trim() === 'Libérer')!;

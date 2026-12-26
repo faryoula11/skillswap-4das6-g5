@@ -1,6 +1,7 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Topic, avatarTone, displayName, initials, skillLabel, timeAgo } from './forum.models';
+import { ForumNames } from './forum-names';
+import { Topic, avatarTone, initials, skillLabel, timeAgo } from './forum.models';
 
 /** Une « publication » du fil : un sujet, avec l'aperçu de sa meilleure réponse s'il est résolu. */
 @Component({
@@ -74,15 +75,16 @@ import { Topic, avatarTone, displayName, initials, skillLabel, timeAgo } from '.
 })
 export class ForumPost {
   readonly topic = input.required<Topic>();
+  private readonly names = inject(ForumNames);
 
-  readonly author = computed(() => displayName(this.topic().authorName, this.topic().authorId));
+  readonly author = computed(() => this.names.of(this.topic().authorName, this.topic().authorId));
   readonly authorInitials = computed(() => initials(this.author()));
   readonly tone = computed(() => avatarTone(this.topic().authorId));
   readonly skill = computed(() => skillLabel(this.topic()));
   readonly ago = computed(() => timeAgo(this.topic().createdAt));
   readonly bestAuthor = computed(() => {
     const best = this.topic().acceptedAnswer;
-    return best ? displayName(best.authorName, best.authorId) : '';
+    return best ? this.names.of(best.authorName, best.authorId) : '';
   });
   readonly bestInitials = computed(() => initials(this.bestAuthor()));
 }

@@ -164,7 +164,15 @@ export class LearningPage {
       error: error => {
         this.taking.set(null);
         this.view.set('progress');
-        this.notice.set({ success: false, message: learningError(error) });
+        const message = learningError(error);
+        // Le certificat exige un avis sur l'échange : on propose d'aller le laisser.
+        const exchange = /avis/i.test(message) ? message.match(/\d+/)?.[0] : undefined;
+        this.notice.set({
+          success: false, message,
+          link: /avis/i.test(message)
+            ? { label: 'Laisser mon avis', path: '/avis', queryParams: exchange ? { exchange } : undefined }
+            : undefined,
+        });
       },
     });
   }

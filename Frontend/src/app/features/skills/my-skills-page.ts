@@ -14,11 +14,12 @@ import {
   SkillType,
   SwapMatchingResponse,
   UserSkill,
-  shortMemberId,
 } from './skills.models';
 import { SkillsService, extractApiError } from './skills.service';
 
 type MySkillsTab = 'profile' | 'circles';
+
+import { MemberNames } from '../../core/members/member-names';
 
 @Component({
   selector: 'app-my-skills-page',
@@ -78,7 +79,9 @@ export class MySkillsPage {
   readonly levelLabels = SKILL_LEVEL_LABELS;
   readonly typeLabels = SKILL_TYPE_LABELS;
   readonly badgeMeta = MENTOR_BADGE_META;
-  readonly shortMemberId = shortMemberId;
+  private readonly members = inject(MemberNames);
+  /** Nom affiché d'un membre (jamais son identifiant Keycloak). */
+  readonly shortMemberId = (userId: string, currentUserId?: string) => this.members.label(userId, currentUserId);
 
   readonly levels: readonly SkillLevel[] = ['BEGINNER', 'INTERMEDIATE', 'EXPERT'];
 

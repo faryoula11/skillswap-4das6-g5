@@ -93,17 +93,9 @@
   padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
 
 .side-col { display: grid; gap: var(--space-4); }
-.prefs-card, .account-card { display: grid; gap: var(--space-3); }
-.prefs-card h2, .account-card h2 { margin: 0; font-size: 1.2rem; letter-spacing: -.03em; }
+.account-card { display: grid; gap: var(--space-3); }
+.account-card h2 { margin: 0; font-size: 1.2rem; letter-spacing: -.03em; }
 
-.toggle-row {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3);
-  padding: 10px 0; border-bottom: 1px solid var(--color-border); cursor: pointer;
-}
-.toggle-row:last-of-type { border-bottom: 0; }
-.toggle-row div { display: grid; gap: 2px; }
-.toggle-row small { color: var(--color-muted); font-size: .84rem; line-height: 1.35; }
-.toggle-row input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--color-primary); margin-top: 2px; }
 
 .account-meta { display: grid; gap: var(--space-3); margin: 0; }
 .account-meta dt { font-size: .8rem; color: var(--color-muted); }

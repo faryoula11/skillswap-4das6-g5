@@ -61,9 +61,6 @@ export class ProfilePage {
   readonly portfolioUrl = signal('');
 
   // Options & préférences
-  readonly lowBalanceAlert = signal(true);
-  readonly emailNotifications = signal(true);
-  readonly publicProfile = signal(true);
 
   readonly notice = signal<{ readonly success: boolean; readonly message: string } | null>(null);
   readonly copiedId = signal(false);
@@ -116,9 +113,6 @@ export class ProfilePage {
       this.availability.set(p.availability);
       this.linkedinUrl.set(p.linkedinUrl);
       this.portfolioUrl.set(p.portfolioUrl);
-      this.lowBalanceAlert.set(p.lowBalanceAlert);
-      this.emailNotifications.set(p.emailNotifications);
-      this.publicProfile.set(p.publicProfile);
     });
 
     if (this.auth.authenticated() && !this.creditService.summary()) {
@@ -206,9 +200,6 @@ export class ProfilePage {
       avatarColor: this.avatarColorId(),
       avatarPreset: this.avatarPresetId(),
       avatarDataUrl: this.avatarDataUrl(),
-      lowBalanceAlert: this.lowBalanceAlert(),
-      emailNotifications: this.emailNotifications(),
-      publicProfile: this.publicProfile(),
     });
     this.notice.set({ success: true, message: 'Ton profil a bien été enregistré.' });
   }

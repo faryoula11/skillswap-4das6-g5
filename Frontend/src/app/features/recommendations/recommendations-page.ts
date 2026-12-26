@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { preparedRequestState } from '../exchange/exchange.models';
-import { Loadable, SKILL_LEVEL_LABELS, Skill, SkillLevel, shortMemberId } from '../skills/skills.models';
+import { Loadable, SKILL_LEVEL_LABELS, Skill, SkillLevel } from '../skills/skills.models';
 import { SkillsService } from '../skills/skills.service';
 import {
   GraphStats,
@@ -12,6 +12,8 @@ import {
   RecommendedTeacher,
   recommendationError,
 } from './recommendations.service';
+
+import { MemberNames } from '../../core/members/member-names';
 
 @Component({
   selector: 'app-recommendations-page',
@@ -34,7 +36,9 @@ export class RecommendationsPage {
   readonly teachers = signal<Loadable<RecommendedTeacher[]>>({ state: 'ready', value: [] });
   readonly graphStats = signal<Loadable<GraphStats>>({ state: 'loading' });
 
-  readonly shortMemberId = shortMemberId;
+  private readonly members = inject(MemberNames);
+  /** Nom affiché d'un membre (jamais son identifiant Keycloak). */
+  readonly shortMemberId = (userId: string, currentUserId?: string) => this.members.label(userId, currentUserId);
   /** Formateur et compétence transmis à « Mes échanges » sans les mettre dans l'URL. */
   readonly requestState = preparedRequestState;
   private readonly teachersTitle = viewChild<ElementRef<HTMLElement>>('teachersTitle');

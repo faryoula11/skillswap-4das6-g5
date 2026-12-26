@@ -99,7 +99,7 @@ class CreditControllerTest {
         when(creditService.reserve(any()))
                 .thenThrow(new InsufficientCreditsException("Solde insuffisant : 1.00 disponible, 2.00 requis"));
 
-        mvc.perform(post("/api/credits/holds")
+        mvc.perform(post("/api/credits/internal/holds")
                         .with(jwt().jwt(j -> j.subject("teacher-1"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_USER")))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -123,7 +123,7 @@ class CreditControllerTest {
                 new BigDecimal("2.00"), HoldStatus.HELD, LocalDateTime.now(), null);
         when(creditService.reserve(any())).thenReturn(hold);
 
-        mvc.perform(post("/api/credits/holds")
+        mvc.perform(post("/api/credits/internal/holds")
                         .with(jwt().jwt(j -> j.subject("teacher-1"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_USER")))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -139,5 +139,15 @@ class CreditControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.exchangeId").value(42))
                 .andExpect(jsonPath("$.status").value("HELD"));
+    }
+
+    @Test
+    void onlyAdminCanReleaseHoldByHand() throws Exception {
+        mvc.perform(post("/api/credits/holds/42/release")
+                        .with(jwt().jwt(j -> j.subject("teacher-1"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_USER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"eventId\":\"evt-42\"}"))
+                .andExpect(status().isForbidden());
     }
 }

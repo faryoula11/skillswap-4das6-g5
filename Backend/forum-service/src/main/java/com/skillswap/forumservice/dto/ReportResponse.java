@@ -14,10 +14,12 @@ public record ReportResponse(
         String reason,
         ReportStatus status,
         LocalDateTime createdAt,
-        LocalDateTime resolvedAt) {
+        LocalDateTime resolvedAt,
+        Long topicId) {
 
-    public static ReportResponse from(Report r) {
+    /** topicId : le sujet à ouvrir pour voir le contenu signalé (null si le contenu a été supprimé). */
+    public static ReportResponse from(Report r, Long topicId) {
         return new ReportResponse(r.getId(), r.getTargetType(), r.getTargetId(), r.getReporterId(),
-                r.getReason(), r.getStatus(), r.getCreatedAt(), r.getResolvedAt());
+                r.getReason(), r.getStatus(), r.getCreatedAt(), r.getResolvedAt(), topicId);
     }
 }

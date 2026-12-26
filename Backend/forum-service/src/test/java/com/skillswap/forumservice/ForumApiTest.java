@@ -191,6 +191,7 @@ class ForumApiTest {
         MvcResult res = mvc.perform(post("/api/forum/reports").with(as("carol"))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.topicId").value(topicId))
                 .andReturn();
         long reportId = json.readTree(res.getResponse().getContentAsString()).get("id").asLong();
 
@@ -200,6 +201,11 @@ class ForumApiTest {
 
         mvc.perform(get("/api/forum/admin/reports").with(as("carol")))
                 .andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/forum/admin/reports").param("status", "PENDING").with(as("admin", "USER", "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].reason").value("Contenu hors sujet"))
+                .andExpect(jsonPath("$.content[0].topicId").value(topicId));
 
         mvc.perform(patch("/api/forum/admin/reports/" + reportId)
                         .with(as("admin", "USER", "ADMIN"))
@@ -313,5 +319,32 @@ class ForumApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").isNumber());
         mvc.perform(get("/api/forum/topics/999999")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void authorNameFollowsLatestKeycloakName() throws Exception {
+        MvcResult res = mvc.perform(post("/api/forum/topics")
+                        .with(jwt().jwt(j -> j.subject("nina").claim("name", "Ancien Nom"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_USER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"Nom qui change","content":"Le nom doit suivre le profil.","skillId":4}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.authorName").value("Ancien Nom"))
+                .andReturn();
+        long id = json.readTree(res.getResponse().getContentAsString()).get("id").asLong();
+
+        // Le même membre revient avec un autre nom : tous ses posts prennent le nouveau nom.
+        mvc.perform(get("/api/forum/topics/" + id)
+                        .with(jwt().jwt(j -> j.subject("nina").claim("name", "Nouveau Nom"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authorName").value("Nouveau Nom"));
+
+        // Un visiteur anonyme voit aussi le nom à jour.
+        mvc.perform(get("/api/forum/topics/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.authorName").value("Nouveau Nom"));
     }
 }

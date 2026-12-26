@@ -32,7 +32,11 @@ describe('DiscoverPage (/decouvrir)', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // Les noms des membres sont demandés à l'annuaire de skill-service (affichés à la place des identifiants).
+    http.match(r => r.url === '/api/user-skills/members').forEach(r => r.flush([]));
+    http.verify();
+  });
 
   it('charge le catalogue public, les catégories et le radar marché', () => {
     const fixture = TestBed.createComponent(DiscoverPage);

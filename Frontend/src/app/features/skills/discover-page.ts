@@ -18,11 +18,12 @@ import {
   SkillsStats,
   TopMentor,
   UserSkill,
-  shortMemberId,
 } from './skills.models';
 import { SkillsService, extractApiError } from './skills.service';
 
 type DiscoverTab = 'catalog' | 'radar' | 'mentors' | 'admin';
+
+import { MemberNames } from '../../core/members/member-names';
 
 @Component({
   selector: 'app-discover-page',
@@ -104,7 +105,9 @@ export class DiscoverPage {
   readonly levelLabels = SKILL_LEVEL_LABELS;
   readonly badgeMeta = MENTOR_BADGE_META;
   readonly marketMeta = MARKET_STATUS_META;
-  readonly shortMemberId = shortMemberId;
+  private readonly members = inject(MemberNames);
+  /** Nom affiché d'un membre (jamais son identifiant Keycloak). */
+  readonly shortMemberId = (userId: string, currentUserId?: string) => this.members.label(userId, currentUserId);
 
   constructor() {
     this.loadCategories();

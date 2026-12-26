@@ -3,7 +3,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Observable, forkJoin, map } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { Answer, Loadable, Topic, avatarTone, displayName, initials, skillLabel, timeAgo } from './forum.models';
+import { Answer, Loadable, Topic, avatarTone, initials, skillLabel, timeAgo } from './forum.models';
+import { ForumNames } from './forum-names';
 import { ForumService, errorMessage } from './forum.service';
 
 /** Ce qui est signalé : le sujet ou une réponse. */
@@ -43,7 +44,8 @@ export class ForumTopicPage {
   readonly isAuthor = computed(() => !!this.topic() && this.topic()!.authorId === this.me());
   readonly canModerate = computed(() => this.isAuthor() || this.isAdmin());
 
-  readonly displayName = displayName;
+  private readonly names = inject(ForumNames);
+  readonly displayName = (name: string | null | undefined, id: string) => this.names.of(name, id);
   readonly initials = initials;
   readonly avatarTone = avatarTone;
   readonly timeAgo = timeAgo;

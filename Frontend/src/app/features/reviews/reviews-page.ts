@@ -3,10 +3,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable, forkJoin } from 'rxjs';
+import { ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { MemberNames } from '../../core/members/member-names';
 import { Exchange } from '../exchange/exchange.models';
 import { ExchangeService } from '../exchange/exchange.service';
-import { shortMemberId } from '../skills/skills.models';
 import { Review, ReviewsService, reviewError } from './reviews.service';
 
 @Component({
@@ -19,8 +20,12 @@ export class ReviewsPage {
   private readonly api = inject(ReviewsService);
   private readonly exchanges = inject(ExchangeService);
   private readonly userId = inject(AuthService).user()?.id ?? '';
+  /** Échange à noter, passé par « Noter cet échange » (?exchange=12). */
+  private readonly requestedExchange = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('exchange')) || null;
 
-  readonly shortMemberId = shortMemberId;
+  private readonly members = inject(MemberNames);
+  /** Nom affiché d'un membre (jamais son identifiant Keycloak). */
+  readonly shortMemberId = (userId: string, currentUserId?: string) => this.members.label(userId, currentUserId);
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly error = signal('');
@@ -50,12 +55,20 @@ export class ReviewsPage {
       received: this.api.getReceived(this.userId),
       average: this.api.getAverage(this.userId),
       mine: this.exchanges.getMine(),
+      partners: this.exchanges.getPartners(),
     }).subscribe({
-      next: ({ given, received, average, mine }) => {
+      next: ({ given, received, average, mine, partners }) => {
+        this.members.add(partners.map(p => ({
+          userId: p.keycloakId,
+          name: [p.firstName, p.lastName].filter(Boolean).join(' '),
+        })));
         this.given.set(given);
         this.received.set(received);
         this.average.set(average);
         this.completed.set(mine.filter(e => e.status === 'COMPLETED'));
+        if (this.requestedExchange && this.toReview().some(e => e.id === this.requestedExchange)) {
+          this.exchangeId = this.requestedExchange;
+        }
         this.loading.set(false);
       },
       error: (err: HttpErrorResponse) => {

@@ -302,7 +302,7 @@ public class ForumService {
         report.setTargetId(request.targetId());
         report.setReporterId(user.id());
         report.setReason(request.reason().trim());
-        return ReportResponse.from(reports.save(report));
+        return toReportResponse(reports.save(report));
     }
 
     @Transactional(readOnly = true)
@@ -310,7 +310,7 @@ public class ForumService {
         requireAdmin(user);
         PageRequest pageable = PageRequest.of(page, clamp(size), Sort.by(Sort.Direction.ASC, CREATED_AT));
         Page<Report> result = status == null ? reports.findAll(pageable) : reports.findByStatus(status, pageable);
-        return PageResponse.of(result, ReportResponse::from);
+        return PageResponse.of(result, this::toReportResponse);
     }
 
     public ReportResponse decideReport(Long reportId, ReportDecisionRequest decision, AuthenticatedUser user) {
@@ -329,7 +329,15 @@ public class ForumService {
                 answers.findById(report.getTargetId()).ifPresent(this::removeAnswer);
             }
         }
-        return ReportResponse.from(report);
+        return toReportResponse(report);
+    }
+
+    /** Ajoute au signalement le sujet à ouvrir (pour une réponse : le sujet qui la contient). */
+    private ReportResponse toReportResponse(Report report) {
+        Long topicId = report.getTargetType() == ReportTarget.TOPIC
+                ? topics.findById(report.getTargetId()).map(Topic::getId).orElse(null)
+                : answers.findById(report.getTargetId()).map(a -> a.getTopic().getId()).orElse(null);
+        return ReportResponse.from(report, topicId);
     }
 
     // ---------------------------------------------------------------- outils

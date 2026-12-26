@@ -37,7 +37,11 @@ describe('MySkillsPage (/mes-competences)', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // Les noms des membres sont demandés à l'annuaire de skill-service (affichés à la place des identifiants).
+    http.match(r => r.url === '/api/user-skills/members').forEach(r => r.flush([]));
+    http.verify();
+  });
 
   it('affiche les compétences déclarées et les cercles d’échange 3-Way', () => {
     const fixture = TestBed.createComponent(MySkillsPage);

@@ -37,9 +37,13 @@ describe('RecommendationsPage (/recommandations)', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    // Les noms des formateurs sont demandés à l'annuaire de skill-service.
+    http.match(r => r.url === '/api/user-skills/members').forEach(r => r.flush([]));
+    http.verify();
+  });
 
-  it('affiche les compétences recommandées et les meilleurs enseignants depuis Neo4j', () => {
+  it('affiche les compétences recommandées et les meilleurs enseignants depuis Neo4j', async () => {
     const fixture = TestBed.createComponent(RecommendationsPage);
     fixture.detectChanges();
 
@@ -76,7 +80,13 @@ describe('RecommendationsPage (/recommandations)', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Docker');
     expect(el.textContent).toContain('4.9');
-    expect(el.textContent).toContain('feryel-uuid');
+    // Le formateur est affiché par son nom, demandé à l'annuaire de skill-service, jamais par son identifiant.
+    await Promise.resolve();
+    http.expectOne(r => r.url === '/api/user-skills/members' && r.params.get('ids') === 'feryel-uuid')
+      .flush([{ userId: 'feryel-uuid', name: 'Feryel Ben Salah' }]);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Feryel Ben Salah');
+    expect(el.textContent).not.toContain('feryel-uuid');
   });
 
   describe('vers une demande d’échange', () => {

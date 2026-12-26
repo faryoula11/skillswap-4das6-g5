@@ -101,6 +101,20 @@ export interface ExchangeOption {
   readonly receiverKeycloakId: string;
 }
 
+/** Signalement vu par un administrateur (GET /api/forum/admin/reports). */
+export interface ForumReport {
+  readonly id: number;
+  readonly targetType: 'TOPIC' | 'ANSWER';
+  readonly targetId: number;
+  readonly reporterId: string;
+  readonly reason: string;
+  readonly status: 'PENDING' | 'RESOLVED' | 'REJECTED';
+  readonly createdAt: string;
+  readonly resolvedAt: string | null;
+  /** Sujet à ouvrir pour voir le contenu (null si le contenu n'existe plus). */
+  readonly topicId: number | null;
+}
+
 export type Loadable<T> =
   | { readonly state: 'loading' }
   | { readonly state: 'error'; readonly message: string }

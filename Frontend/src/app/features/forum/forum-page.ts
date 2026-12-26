@@ -2,23 +2,25 @@ import { Component, DestroyRef, ElementRef, HostListener, computed, inject, sign
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
+import { ForumModeration } from './forum-moderation';
 import { ForumNewTopic } from './forum-new-topic';
 import { ForumPost } from './forum-post';
 import {
   AUTHOR_LABELS, DEFAULT_QUERY, ForumStats, Loadable, SORT_LABELS, SkillOption, Topic, TopicAuthor, TopicQuery,
-  TopicSort, TopicView, avatarTone, displayName, initials,
+  TopicSort, TopicView, avatarTone, initials,
 } from './forum.models';
+import { ForumNames } from './forum-names';
 import { ForumService, errorMessage } from './forum.service';
 
 const TILE_TONES = ['card-lime', 'card-lavender', '', 'tile-peach'] as const;
 
 /**
- * Page Forum : haut de page (recherche + tuiles par compétence), bandeau des experts actifs,
+ * Page Forum : haut de page (recherche + tuiles par compétence), bandeau des membres les plus utiles,
  * zone « Quelle est ta question ? », barre de filtres et fil des sujets (chargé par pages de 10).
  */
 @Component({
   selector: 'app-forum-page',
-  imports: [ForumNewTopic, ForumPost],
+  imports: [ForumModeration, ForumNewTopic, ForumPost],
   templateUrl: './forum-page.html',
   styleUrl: './forum-page.scss',
 })
@@ -45,6 +47,7 @@ export class ForumPage {
   readonly draft = signal<Pick<TopicQuery, 'skillId' | 'author' | 'sort'>>({ skillId: null, author: 'ANYONE', sort: 'RECENT' });
   readonly search = signal('');
 
+  readonly isAdmin = computed(() => this.auth.hasRole('ADMIN'));
   readonly composing = signal(false);
   readonly notice = signal('');
 
@@ -57,7 +60,8 @@ export class ForumPage {
   readonly sorts = Object.entries(SORT_LABELS) as [TopicSort, string][];
   readonly tileTones = TILE_TONES;
   readonly initials = initials;
-  readonly displayName = displayName;
+  private readonly names = inject(ForumNames);
+  readonly displayName = (name: string | null | undefined, id: string) => this.names.of(name, id);
   readonly avatarTone = avatarTone;
 
   /** Nombre de filtres actifs dans le menu (pastille sur le bouton). */

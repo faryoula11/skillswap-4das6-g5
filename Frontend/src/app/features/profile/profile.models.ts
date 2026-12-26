@@ -34,9 +34,6 @@ export interface ProfileData {
   readonly avatarColor: AvatarColorId;
   readonly avatarPreset: string;
   readonly avatarDataUrl: string | null;
-  readonly lowBalanceAlert: boolean;
-  readonly emailNotifications: boolean;
-  readonly publicProfile: boolean;
   readonly updatedAt: string | null;
 }
 
@@ -88,9 +85,6 @@ export const DEFAULT_PROFILE: ProfileData = {
   avatarColor: 'lavender',
   avatarPreset: 'spark',
   avatarDataUrl: null,
-  lowBalanceAlert: true,
-  emailNotifications: true,
-  publicProfile: true,
   updatedAt: null,
 };
 

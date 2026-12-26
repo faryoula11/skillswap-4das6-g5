@@ -134,7 +134,7 @@
 
             @if (!authenticated()) {
               <div class="card state-card">
-                <p>Connecte-toi avec Keycloak pour consulter la liste des mentors actifs et recommander tes pairs.</p>
+                <p>Connecte-toi pour consulter la liste des mentors actifs et recommander tes pairs.</p>
                 <button class="button button-primary" type="button" (click)="login()">Se connecter</button>
               </div>
             } @else {
@@ -315,7 +315,7 @@
     <div class="card state-card">
       <h3>Connecte-toi pour découvrir le classement des Top Mentors</h3>
       <p>Le classement est basé sur les endorsements validés par la communauté et le niveau d'expertise.</p>
-      <button class="button button-primary" type="button" (click)="login()">Se connecter avec Keycloak</button>
+      <button class="button button-primary" type="button" (click)="login()">Se connecter</button>
     </div>
   } @else {
     <div class="card mentor-toolbar">

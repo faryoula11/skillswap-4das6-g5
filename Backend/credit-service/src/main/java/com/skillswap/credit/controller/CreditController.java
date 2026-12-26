@@ -89,7 +89,10 @@ public class CreditController {
         return service.getHoldByExchangeId(exchangeId, jwt.getSubject(), isAdmin(authentication));
     }
 
-    // ---- Endpoints Escrow (OpenFeign exchange-service / Admin) ----
+    // ---- Escrow ----
+    // Le cycle normal est automatique : exchange-service réserve les crédits (OpenFeign, /internal/holds)
+    // quand l'enseignant accepte, puis credit-service les libère ou les rembourse en écoutant
+    // exchange.completed / exchange.cancelled (RabbitMQ). Seul un administrateur peut intervenir à la main.
 
     @Operation(summary = "Bloquer des crédits pour un échange (escrow)")
     @ApiResponses({
@@ -99,7 +102,7 @@ public class CreditController {
             @ApiResponse(responseCode = "404", description = "Portefeuille introuvable"),
             @ApiResponse(responseCode = "409", description = "Conflit (hold déjà existant ou portefeuille inactif)")
     })
-    @PostMapping({"/holds", "/internal/holds"})
+    @PostMapping("/internal/holds")
     @ResponseStatus(HttpStatus.CREATED)
     public HoldResponse reserve(
             @Valid @RequestBody HoldRequest request,
@@ -116,25 +119,25 @@ public class CreditController {
     }
 
     @Operation(summary = "Libérer un blocage et transférer les crédits à l'enseignant")
-    @PostMapping({"/holds/{exchangeId}/release", "/internal/holds/{exchangeId}/release"})
+    @PostMapping("/holds/{exchangeId}/release")
+    @PreAuthorize("hasAnyRole('ADMIN', 'credit_admin')")
     public HoldResponse release(
             @PathVariable Long exchangeId,
             @Valid @RequestBody ResolveHoldRequest request,
-            @AuthenticationPrincipal Jwt jwt,
-            Authentication authentication
+            @AuthenticationPrincipal Jwt jwt
     ) {
-        return service.releaseAuthorized(exchangeId, request.eventId(), jwt.getSubject(), isAdmin(authentication));
+        return service.releaseAuthorized(exchangeId, request.eventId(), jwt.getSubject(), true);
     }
 
     @Operation(summary = "Rembourser un blocage à l'apprenant")
-    @PostMapping({"/holds/{exchangeId}/refund", "/internal/holds/{exchangeId}/refund"})
+    @PostMapping("/holds/{exchangeId}/refund")
+    @PreAuthorize("hasAnyRole('ADMIN', 'credit_admin')")
     public HoldResponse refund(
             @PathVariable Long exchangeId,
             @Valid @RequestBody ResolveHoldRequest request,
-            @AuthenticationPrincipal Jwt jwt,
-            Authentication authentication
+            @AuthenticationPrincipal Jwt jwt
     ) {
-        return service.refundAuthorized(exchangeId, request.eventId(), jwt.getSubject(), isAdmin(authentication));
+        return service.refundAuthorized(exchangeId, request.eventId(), jwt.getSubject(), true);
     }
 
     // ---- Endpoints Administration (rôles ADMIN ou credit_admin) ----

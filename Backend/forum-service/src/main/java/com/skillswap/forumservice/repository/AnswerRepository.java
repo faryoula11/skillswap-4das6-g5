@@ -40,6 +40,14 @@ public interface AnswerRepository extends JpaRepository<Answer, Long> {
             """)
     List<Object[]> topSkillsOf(@Param("authorId") String authorId, Pageable pageable);
 
+    /** Recopie le nom actuel du membre sur toutes ses réponses (seulement celles dont le nom a changé). */
+    @Modifying
+    @Query("""
+            update Answer a set a.authorName = :name
+            where a.authorId = :authorId and (a.authorName is null or a.authorName <> :name)
+            """)
+    int syncAuthorName(@Param("authorId") String authorId, @Param("name") String name);
+
     @Modifying
     @Query("update Answer a set a.authorId = :anonymous where a.authorId = :authorId")
     int anonymizeAuthor(@Param("authorId") String authorId, @Param("anonymous") String anonymous);

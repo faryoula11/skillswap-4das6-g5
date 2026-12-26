@@ -1,20 +1,26 @@
 import { Component, ElementRef, effect, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { ExchangeIcon } from '../exchange/exchange-icon';
 
 export interface Notice {
   readonly success: boolean;
   readonly message: string;
+  /** Action utile proposée avec le message (ex. « Laisser mon avis »). */
+  readonly link?: { readonly label: string; readonly path: string; readonly queryParams?: Record<string, string | number> };
 }
 
 /** Résultat d'une action ; reçoit le focus pour amener l'utilisateur au message. */
 @Component({
   selector: 'app-learning-notice',
-  imports: [ExchangeIcon],
+  imports: [ExchangeIcon, RouterLink],
   host: { tabindex: '-1', '[attr.role]': "notice().success ? 'status' : 'alert'" },
   template: `
     <div class="card notice" [class.card-lime]="notice().success" [class.failure]="!notice().success">
       <app-exchange-icon [name]="notice().success ? 'check' : 'alert'" />
       <p>{{ notice().message }}</p>
+      @if (notice().link; as link) {
+        <a class="button button-primary" [routerLink]="link.path" [queryParams]="link.queryParams ?? {}">{{ link.label }}</a>
+      }
       <button class="button button-secondary" type="button" (click)="closed.emit()">Fermer</button>
     </div>
   `,
