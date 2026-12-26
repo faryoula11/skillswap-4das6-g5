@@ -113,25 +113,25 @@ public class MarketRadarService {
             rawTension = wanted * 2.0;
             status = MarketStatus.PENURIE_CRITIQUE;
             multiplier = 1.5;
-            recommendation = "Pénurie critique : " + wanted + " apprenant(s) sans aucun mentor ! Indicateur 1.5x suggéré.";
+            recommendation = wanted + " membre(s) veulent l'apprendre et aucun mentor ne la propose encore.";
         } else {
             rawTension = wanted / (double) offered;
             if (rawTension >= 2.0) {
                 status = MarketStatus.PENURIE_CRITIQUE;
                 multiplier = 1.5;
-                recommendation = "Pénurie critique (" + wanted + " demandes pour " + offered + " mentor(s)) : indicateur 1.5x suggéré.";
+                recommendation = wanted + " demandes pour seulement " + offered + " mentor(s) : les mentors sont très attendus.";
             } else if (rawTension > 1.0) {
                 status = MarketStatus.HAUTE_DEMANDE;
                 multiplier = 1.25;
-                recommendation = "Forte demande : " + wanted + " apprenants pour " + offered + " mentor(s). Indicateur 1.25x conseillé.";
+                recommendation = wanted + " membres veulent l'apprendre pour " + offered + " mentor(s).";
             } else if (wanted > 0 && rawTension >= 0.5) {
                 status = MarketStatus.EQUILIBRE;
                 multiplier = 1.0;
-                recommendation = "Marché équilibré : 1 crédit / heure standard.";
+                recommendation = "Autant de demandes que de mentors.";
             } else {
                 status = MarketStatus.SATURE;
                 multiplier = 1.0;
-                recommendation = "Offre abondante (" + offered + " mentor(s)) : mise en avant conseillée auprès des apprenants.";
+                recommendation = offered + " mentor(s) disponibles : facile de trouver quelqu'un.";
             }
         }
 

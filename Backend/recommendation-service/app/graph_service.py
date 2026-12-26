@@ -206,8 +206,8 @@ async def recommend_skills_for_user(
                 similarPeersCount=int(rec["similarPeers"] or 0),
                 availableMentorsCount=int(rec["availableMentors"] or 0),
                 reason=(
-                    f"Recommandée par filtrage collaboratif : {int(rec['similarPeers'] or 0)} "
-                    f"membre(s) au profil similaire maîtrisent ou ont appris cette compétence."
+                    f"{int(rec['similarPeers'] or 0)} membre(s) qui te ressemblent "
+                    f"maîtrisent ou ont appris cette compétence."
                 ),
             )
             for rec in records

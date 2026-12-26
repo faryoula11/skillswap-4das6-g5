@@ -69,11 +69,11 @@ export class DiscoverPage {
   });
   readonly radarStatuses: readonly { readonly value: MarketStatus | null; readonly label: string }[] = [
     { value: null, label: 'Tous' },
-    { value: 'PENURIE_CRITIQUE', label: 'Pénurie critique' },
-    { value: 'HAUTE_DEMANDE', label: 'Haute demande' },
-    { value: 'EQUILIBRE', label: 'Équilibré' },
-    { value: 'SATURE', label: 'Offre abondante' },
-    { value: 'INACTIF', label: 'Inactif' },
+    { value: 'PENURIE_CRITIQUE', label: 'Très recherchées' },
+    { value: 'HAUTE_DEMANDE', label: 'Recherchées' },
+    { value: 'EQUILIBRE', label: 'Équilibrées' },
+    { value: 'SATURE', label: 'Beaucoup de mentors' },
+    { value: 'INACTIF', label: 'Sans mentor' },
   ];
 
   // --- Top Mentors ---
@@ -245,7 +245,7 @@ export class DiscoverPage {
             const next = new Set(this.endorsedIds());
             next.delete(userSkillId);
             this.endorsedIds.set(next);
-            this.notice.set({ success: true, message: 'Parrainage retiré avec succès.' });
+            this.notice.set({ success: true, message: 'Recommandation retirée.' });
             this.refreshAfterEndorsementChange();
           },
           error: err => this.notice.set({ success: false, message: extractApiError(err) }),

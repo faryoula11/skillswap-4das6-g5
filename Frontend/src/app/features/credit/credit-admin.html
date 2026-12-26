@@ -1,7 +1,7 @@
 <div class="admin-head">
   <div>
     <h2 class="section-title">Administration des crédits</h2>
-    <p class="subtitle">Supervision globale des portefeuilles, ajustements manuels et modération.</p>
+    <p class="subtitle">Gère les portefeuilles des membres.</p>
   </div>
   <button class="button button-secondary" type="button" (click)="refreshAll()">Actualiser</button>
 </div>
@@ -31,24 +31,24 @@
         <small>Soldes disponibles cumulés</small>
       </div>
       <div class="card peach stat">
-        <span>En réserve (Escrow)</span>
+        <span>Crédits bloqués</span>
         <strong>{{ formatCredits(st.value.totalHeldCredits) }} cr</strong>
         <small>{{ st.value.activeHoldsCount }} réservation(s) active(s)</small>
       </div>
       <div class="card stat">
-        <span>Transactions journalisées</span>
+        <span>Transactions</span>
         <strong>{{ st.value.totalTransactionsCount }}</strong>
-        <small>Audit immuable</small>
+        <small>Historique complet</small>
       </div>
     </div>
   }
 }
 
 <section class="card create-box" aria-label="Créer un portefeuille">
-  <h3>Initialiser un portefeuille membre</h3>
+  <h3>Créer le portefeuille d'un membre</h3>
   <div class="inline-form">
     <div class="field grow">
-      <label class="field-label" for="admin-new-user">Identifiant utilisateur (sub Keycloak)</label>
+      <label class="field-label" for="admin-new-user">Identifiant du membre</label>
       <input class="input" id="admin-new-user" type="text" placeholder="ex. 8f3a..." [value]="newUserId()"
         (input)="newUserId.set($any($event.target).value)" />
     </div>
@@ -66,7 +66,7 @@
 <div class="card filter-box">
   <div class="inline-form">
     <div class="field grow">
-      <label class="field-label" for="admin-search">Rechercher par userId</label>
+      <label class="field-label" for="admin-search">Rechercher un membre</label>
       <input class="input" id="admin-search" type="text" placeholder="Identifiant utilisateur…" [value]="search()"
         (input)="search.set($any($event.target).value)" (keydown.enter)="loadWallets(0)" />
     </div>
@@ -170,7 +170,7 @@
             }
           </div>
           @if (txs.value.totalPages > 1) {
-            <nav class="pager" aria-label="Pagination du journal inspecté">
+            <nav class="pager" aria-label="Pages du journal">
               <button class="button button-secondary" type="button" [disabled]="txs.value.first"
                 (click)="inspectTransactions(target, txs.value.number - 1)">Précédent</button>
               <button class="button button-secondary" type="button" [disabled]="txs.value.last"

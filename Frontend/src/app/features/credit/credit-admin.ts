@@ -82,7 +82,7 @@ export class CreditAdmin implements OnInit {
     if (this.creating()) return;
     const userId = this.newUserId().trim();
     if (!userId) {
-      this.notice.set({ success: false, message: "Saisis l'identifiant utilisateur (sub Keycloak)." });
+      this.notice.set({ success: false, message: "Saisis l'identifiant du membre." });
       return;
     }
     const rawInitial = this.newInitial().trim();

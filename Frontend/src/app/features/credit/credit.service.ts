@@ -149,7 +149,7 @@ export function creditErrorMessage(error: unknown): string {
     return 'Le service de crédits est indisponible pour le moment. Réessaie dans un instant.';
   }
   if (error.status === 0) {
-    return 'La passerelle API ou credit-service ne répond pas pour le moment.';
+    return 'Le service ne répond pas pour le moment. Réessaie dans un instant.';
   }
   if (error.status === 401) {
     return 'Ta session a expiré. Reconnecte-toi pour continuer.';
@@ -171,7 +171,7 @@ export function creditErrorMessage(error: unknown): string {
     case 403:
       return "Tu n'as pas les droits nécessaires pour cette action.";
     case 404:
-      return 'Ressource introuvable dans credit-service.';
+      return 'Élément introuvable.';
     case 409:
       return 'Opération impossible : conflit avec l’état actuel du portefeuille ou de la réservation.';
     default:

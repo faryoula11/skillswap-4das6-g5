@@ -198,10 +198,10 @@ export const MENTOR_BADGE_META: Record<MentorBadge, { readonly label: string; re
 };
 
 export const MARKET_STATUS_META: Record<MarketStatus, { readonly label: string; readonly tone: string }> = {
-  PENURIE_CRITIQUE: { label: 'Pénurie critique', tone: 'badge-danger' },
-  HAUTE_DEMANDE: { label: 'Haute demande', tone: 'badge-warning' },
+  PENURIE_CRITIQUE: { label: 'Très recherchée', tone: 'badge-danger' },
+  HAUTE_DEMANDE: { label: 'Recherchée', tone: 'badge-warning' },
   EQUILIBRE: { label: 'Équilibré', tone: 'badge-success' },
-  SATURE: { label: 'Offre abondante', tone: 'badge-info' },
+  SATURE: { label: 'Beaucoup de mentors', tone: 'badge-info' },
   INACTIF: { label: 'Aucune déclaration', tone: '' },
 };
 

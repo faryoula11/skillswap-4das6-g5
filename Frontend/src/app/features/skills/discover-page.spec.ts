@@ -156,7 +156,7 @@ describe('DiscoverPage (/decouvrir)', () => {
 
     fixture.detectChanges();
     expect(fixture.componentInstance.isEndorsed(42)).toBe(true);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Parrainé · Retirer');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Recommandé · Retirer');
 
     // Clic pour retirer l'endorsement -> DELETE /api/user-skills/42/endorse
     fixture.componentInstance.endorseMentor(42);

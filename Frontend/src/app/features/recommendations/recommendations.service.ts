@@ -52,9 +52,9 @@ export class RecommendationsService {
 export function recommendationError(error: unknown): string {
   if (error instanceof HttpErrorResponse) {
     if (error.status === 503) {
-      return 'Le moteur de recommandation Neo4j est temporairement hors ligne. Réessaie dès que Neo4j est démarré.';
+      return 'Les recommandations sont momentanément indisponibles. Réessaie dans un instant.';
     }
-    if (error.status === 401) return 'Connecte-toi avec Keycloak pour voir tes recommandations personnalisées.';
+    if (error.status === 401) return 'Connecte-toi pour voir tes recommandations personnalisées.';
     if (error.status === 403) return 'Accès réservé aux administrateurs.';
     const body = error.error as { detail?: string } | null;
     if (body?.detail) return body.detail;

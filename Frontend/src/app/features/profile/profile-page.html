@@ -1,7 +1,7 @@
 <header class="intro">
   <div>
     <h1 class="page-title">Mon profil</h1>
-    <p>Personnalise ton avatar, ta bio et les préférences de ton compte SkillSwap.</p>
+    <p>Personnalise ton avatar et ta présentation.</p>
   </div>
   <div class="intro-actions">
     <a routerLink="/portefeuille" class="button button-secondary">Mon portefeuille &rarr;</a>
@@ -66,7 +66,7 @@
     <div class="customizer-head">
       <div>
         <h2 class="section-title">Personnaliser mon avatar</h2>
-        <p class="muted">Choisis entre tes initiales, un symbole créatif ou une photo personnelle.</p>
+        <p class="muted">Initiales, symbole ou photo : choisis ton avatar.</p>
       </div>
       <div class="mode-pills" role="group" aria-label="Type d'avatar">
         <button type="button" [attr.aria-pressed]="avatarMode() === 'initials'" (click)="setAvatarMode('initials')">Initiales</button>
@@ -92,7 +92,7 @@
 
     @if (avatarMode() === 'preset') {
       <div class="customizer-group">
-        <span class="field-label">Symbole créatif</span>
+        <span class="field-label">Symbole</span>
         <div class="preset-grid">
           @for (preset of avatarPresets; track preset.id) {
             <button type="button" class="preset-btn" [class.selected]="avatarPresetId() === preset.id"
@@ -234,7 +234,7 @@
           <div><dt>Identifiant de connexion</dt><dd>{{ user.username }}</dd></div>
           <div><dt>E-mail</dt><dd>{{ user.email || 'Non renseigné' }}</dd></div>
           <div>
-            <dt>ID utilisateur (sub)</dt>
+            <dt>Identifiant technique</dt>
             <dd class="id-row">
               <code>{{ user.id }}</code>
               <button class="copy-btn" type="button" (click)="copyUserId()">{{ copiedId() ? 'Copié ✓' : 'Copier' }}</button>

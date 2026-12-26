@@ -93,7 +93,7 @@ export class ForumService {
 /** Message lisible à partir d'une erreur HTTP (format Problem Details du forum). */
 export function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof HttpErrorResponse) {
-    if (error.status === 0) return 'Le serveur ne répond pas. Vérifie que la Gateway et forum-service sont lancés.';
+    if (error.status === 0) return 'Le serveur ne répond pas. Réessaie dans un instant.';
     if (error.status === 401) return 'Connecte-toi pour continuer.';
     const detail = (error.error as { detail?: unknown } | null)?.detail;
     if (typeof detail === 'string' && detail.trim()) return detail;

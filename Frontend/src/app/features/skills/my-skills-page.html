@@ -1,18 +1,18 @@
 <header class="intro">
   <div>
     <h1 class="page-title">Mes compétences</h1>
-    <p>Déclare ce que tu sais enseigner et ce que tu veux apprendre, puis débloque tes cercles d'échange 2-Way &amp; 3-Way.</p>
+    <p>Déclare ce que tu sais enseigner et ce que tu veux apprendre, puis découvre les membres avec qui échanger.</p>
   </div>
   <button class="button button-primary" type="button" (click)="openCreateForm()">+ Déclarer une compétence</button>
 </header>
 
 <section class="statistics" aria-label="Synthèse de mes compétences">
   <div class="card statistic card-lime">
-    <span>J'enseigne (Offres)</span>
+    <span>J'enseigne</span>
     <strong>{{ offeredCount() ?? '—' }}</strong>
   </div>
   <div class="card statistic card-lavender">
-    <span>Je recherche (Demandes)</span>
+    <span>Je recherche</span>
     <strong>{{ wantedCount() ?? '—' }}</strong>
   </div>
   <div class="card statistic peach">
@@ -62,8 +62,8 @@
           [ngModel]="selectedType()"
           (ngModelChange)="selectedType.set($event)"
         >
-          <option value="OFFERED">Je propose d'enseigner (OFFERED)</option>
-          <option value="WANTED">Je souhaite apprendre (WANTED)</option>
+          <option value="OFFERED">Je propose d'enseigner</option>
+          <option value="WANTED">Je souhaite apprendre</option>
         </select>
       </div>
 
@@ -108,7 +108,7 @@
     Mes compétences déclarées
   </button>
   <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'circles'" (click)="selectTab('circles')">
-    Cercles d'échange (2-Way &amp; 3-Way)
+    Cercles d'échange
   </button>
 </div>
 
@@ -135,7 +135,7 @@
       @if (visibleSkills().length === 0) {
         <div class="card state-card">
           <h3>Aucune compétence déclarée dans cette vue</h3>
-          <p>Déclare au moins une compétence que tu enseignes et une que tu recherches pour activer le matching automatique.</p>
+          <p>Déclare au moins une compétence que tu enseignes et une que tu recherches pour trouver des membres avec qui échanger.</p>
           <button class="button button-primary" type="button" (click)="openCreateForm()">+ Déclarer ma première compétence</button>
         </div>
       } @else {
@@ -152,7 +152,7 @@
               <p class="meta">{{ item.categoryName }}</p>
               @if (item.type === 'OFFERED' && item.mentorBadge; as b) {
                 <span class="badge" [class]="badgeMeta[b].tone">
-                  {{ badgeMeta[b].label }} · {{ item.endorsementCount ?? 0 }} parrainage(s)
+                  {{ badgeMeta[b].label }} · {{ item.endorsementCount ?? 0 }} recommandation(s)
                 </span>
               }
               <p class="desc">{{ item.description || 'Aucune description renseignée.' }}</p>
@@ -191,7 +191,7 @@
   @let cState = swapCircles();
   @switch (cState.state) {
     @case ('loading') {
-      <div class="card state-card" role="status">Calcul des matchs mutuels et cercles triangulaires (A → B → C → A)…</div>
+      <div class="card state-card" role="status">Recherche des membres avec qui échanger…</div>
     }
     @case ('error') {
       <div class="card state-card notice-error" role="alert">
@@ -209,13 +209,13 @@
       } @else {
         @if (cState.value.triangularCircles.length > 0) {
           <section class="circles-section">
-            <h2 class="section-title">Cercles triangulaires à 3 membres (A → B → C → A)</h2>
-            <p class="section-sub">Débloque des échanges impossibles en 1-à-1 : chacun enseigne ce qu'il maîtrise et reçoit ce qu'il cherche.</p>
+            <h2 class="section-title">Cercles à 3 membres : chacun enseigne au suivant</h2>
+            <p class="section-sub">Quand aucun échange direct n'est possible : chacun enseigne ce qu'il maîtrise et apprend ce qu'il cherche.</p>
             <div class="circles-list">
               @for (circle of cState.value.triangularCircles; track circle.summary) {
                 <article class="card card-lavender circle-card">
                   <div class="circle-head">
-                    <span class="badge badge-warning">Cercle 3-Way</span>
+                    <span class="badge badge-warning">Cercle à 3</span>
                     <span class="score-pill">Compatibilité {{ circle.compatibilityScore }}%</span>
                   </div>
                   <div class="hops-chain">
@@ -245,12 +245,12 @@
 
         @if (cState.value.directMatches.length > 0) {
           <section class="circles-section">
-            <h2 class="section-title">Matchs directs mutuels (A ↔ B)</h2>
+            <h2 class="section-title">Échanges mutuels : vous vous enseignez l'un l'autre</h2>
             <div class="circles-list">
               @for (match of cState.value.directMatches; track match.summary) {
                 <article class="card card-lime circle-card">
                   <div class="circle-head">
-                    <span class="badge badge-info">Double match 2-Way</span>
+                    <span class="badge badge-info">Échange mutuel</span>
                     <span class="score-pill">Compatibilité {{ match.compatibilityScore }}%</span>
                   </div>
                   <div class="hops-chain two-col">

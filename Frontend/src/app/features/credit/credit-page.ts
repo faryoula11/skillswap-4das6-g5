@@ -67,7 +67,7 @@ export class CreditPage {
         unknown: !s,
       },
       {
-        label: 'Bloqués en escrow',
+        label: 'Crédits bloqués',
         icon: 'lock',
         tone: 'peach',
         value: s ? `${formatCredits(s.heldBalance)} cr` : '—',

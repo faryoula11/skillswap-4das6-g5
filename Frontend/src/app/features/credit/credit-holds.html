@@ -4,7 +4,7 @@
     <p class="subtitle">Quand un enseignant accepte ta demande, les crédits sont bloqués. Ils lui sont versés automatiquement à la fin de l'échange, ou te reviennent s'il est annulé.</p>
   </div>
   <div class="toolbar-actions">
-    <div class="pills" role="group" aria-label="Filtrer les réservations par statut">
+    <div class="pills" role="group" aria-label="Filtrer par statut">
       @for (opt of filterOptions; track opt.value) {
         <button type="button" [attr.aria-pressed]="statusFilter() === opt.value" (click)="statusFilter.set(opt.value)">
           {{ opt.label }}
@@ -27,16 +27,16 @@
 
 @if (lookupResult(); as found) {
   @switch (found.state) {
-    @case ('loading') { <app-credit-state kind="loading" heading="Recherche de la réservation…" [rows]="1" /> }
+    @case ('loading') { <app-credit-state kind="loading" heading="Recherche…" [rows]="1" /> }
     @case ('error') {
-      <app-credit-state kind="error" heading="Réservation introuvable" [message]="found.message" />
+      <app-credit-state kind="error" heading="Aucun crédit bloqué pour cet échange" [message]="found.message" />
     }
     @case ('ready') {
       <article class="card card-lavender hold-card">
         <div class="summary">
           <app-credit-icon class="icon" name="lock" />
           <div class="title">
-            <h3>Échange n° {{ found.value.exchangeId }} (recherche directe)</h3>
+            <h3>Échange n° {{ found.value.exchangeId }}</h3>
             <p>{{ roleLabel(found.value) }} · {{ formatCredits(found.value.amount) }} cr · créé le {{ formatDateTime(found.value.createdAt) }}</p>
           </div>
           <span class="badge {{ statuses[found.value.status].badge }}">{{ statuses[found.value.status].label }}</span>
@@ -57,9 +57,9 @@
 
 @let current = holds();
 @switch (current.state) {
-  @case ('loading') { <app-credit-state kind="loading" heading="Chargement de tes réservations…" /> }
+  @case ('loading') { <app-credit-state kind="loading" heading="Chargement de tes crédits bloqués…" /> }
   @case ('error') {
-    <app-credit-state kind="error" heading="Tes réservations n'ont pas pu être chargées" [message]="current.message">
+    <app-credit-state kind="error" heading="Tes crédits bloqués n'ont pas pu être chargés" [message]="current.message">
       <button class="button button-primary" type="button" (click)="changed.emit()">Réessayer</button>
     </app-credit-state>
   }
@@ -99,7 +99,7 @@
               </button>
               <button class="button button-secondary" type="button" [disabled]="running()" (click)="choose(hold.exchangeId, null)">Annuler</button>
             } @else {
-              <span class="muted">En cours · La résolution est automatique à la fin ou annulation d'un échange.</span>
+              <span class="muted">En cours · Versés automatiquement à la fin de l'échange, remboursés s'il est annulé.</span>
               <div class="actions">
                 <button class="button button-primary" type="button" (click)="choose(hold.exchangeId, 'release')">Libérer</button>
                 <button class="button button-secondary" type="button" (click)="choose(hold.exchangeId, 'refund')">Rembourser</button>
@@ -110,8 +110,8 @@
         }
       </article>
     } @empty {
-      <app-credit-state kind="empty" icon="lock" heading="Aucune réservation trouvée"
-        message="Tes réservations apparaîtront dès qu'un échange sera accepté.">
+      <app-credit-state kind="empty" icon="lock" heading="Aucun crédit bloqué"
+        message="Ils apparaîtront ici dès qu'un échange sera accepté.">
         <a routerLink="/mes-echanges" class="button button-primary">Voir mes échanges</a>
       </app-credit-state>
     }

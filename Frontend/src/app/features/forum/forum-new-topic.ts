@@ -31,7 +31,7 @@ import { ForumService, errorMessage } from './forum.service';
             @for (skill of options(); track skill.id) { <option [ngValue]="skill.id">{{ skill.name }}</option> }
           </select>
           @if (skillsState() === 'error') {
-            <p class="field-error">La liste des compétences n'a pas pu être chargée : vérifie que skill-service est lancé.
+            <p class="field-error">La liste des compétences n'a pas pu être chargée.
               <button type="button" class="retry" (click)="loadSkills()">Réessayer</button></p>
           } @else if (skillsState() === 'ready' && options().length === 0) {
             <p class="field-error">Aucune compétence dans le catalogue de skill-service.</p>

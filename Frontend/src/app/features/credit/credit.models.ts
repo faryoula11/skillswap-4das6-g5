@@ -141,7 +141,7 @@ export const TRANSACTION_TYPE: Record<
   { readonly label: string; readonly badge: string; readonly sign: '+' | '-' | '' }
 > = {
   WELCOME_BONUS: { label: 'Bonus de bienvenue', badge: 'badge-success', sign: '+' },
-  HOLD: { label: 'Réservation (escrow)', badge: 'badge-warning', sign: '-' },
+  HOLD: { label: 'Crédits bloqués', badge: 'badge-warning', sign: '-' },
   TRANSFER_IN: { label: 'Crédits reçus', badge: 'badge-success', sign: '+' },
   TRANSFER_OUT: { label: 'Transfert confirmé', badge: 'badge-info', sign: '' },
   REFUND: { label: 'Remboursement', badge: 'badge-info', sign: '+' },

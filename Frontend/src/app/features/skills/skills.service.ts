@@ -146,7 +146,7 @@ export function extractApiError(error: unknown, fallback = 'Le service des comp�
       if (typeof body.message === 'string' && body.message.trim()) return body.message;
       if (typeof body.title === 'string' && body.title.trim()) return body.title;
     }
-    if (error.status === 401) return 'Connecte-toi avec Keycloak pour accéder à cette action.';
+    if (error.status === 401) return 'Connecte-toi pour continuer.';
     if (error.status === 403) return "Tu n'as pas les droits nécessaires pour cette opération.";
     if (error.status === 404) return 'Cette ressource est introuvable.';
     if (error.status === 409) return 'Cette donnée existe déjà ou est encore utilisée.';

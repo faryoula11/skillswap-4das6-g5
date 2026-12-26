@@ -1,7 +1,7 @@
 <header class="intro">
   <div>
     <h1 class="page-title">Découvrir les compétences</h1>
-    <p>Explore le catalogue, repère les compétences en pénurie sur le Radar Marché et découvre nos meilleurs mentors.</p>
+    <p>Trouve une compétence à apprendre, repère celles qui manquent de mentors et découvre les mentors les plus recommandés.</p>
   </div>
   <a class="button button-primary" routerLink="/mes-competences">+ Déclarer une compétence</a>
 </header>
@@ -18,7 +18,7 @@
     Catalogue
   </button>
   <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'radar'" (click)="selectTab('radar')">
-    Radar Marché
+    Offre et demande
   </button>
   <button type="button" role="tab" [attr.aria-selected]="activeTab() === 'mentors'" (click)="selectTab('mentors')">
     Reconnus par la communauté
@@ -127,21 +127,21 @@
             <div class="drawer-header">
               <div>
                 <h2 class="section-title">Mentors disponibles pour « {{ selected.name }} »</h2>
-                <p>Parraine (endorse) un mentor fiable ou lance directement une demande d'échange.</p>
+                <p>Recommande un mentor ou demande-lui directement un échange.</p>
               </div>
               <button class="button button-secondary" type="button" (click)="inspectedSkill.set(null)">Fermer</button>
             </div>
 
             @if (!authenticated()) {
               <div class="card state-card">
-                <p>Connecte-toi pour consulter la liste des mentors actifs et recommander tes pairs.</p>
+                <p>Connecte-toi pour voir les mentors et les recommander.</p>
                 <button class="button button-primary" type="button" (click)="login()">Se connecter</button>
               </div>
             } @else {
               @let mState = skillMentors();
               @switch (mState.state) {
                 @case ('loading') {
-                  <p role="status">Recherche des mentors actifs…</p>
+                  <p role="status">Recherche des mentors…</p>
                 }
                 @case ('error') {
                   <p class="field-error">{{ mState.message }}</p>
@@ -162,7 +162,7 @@
                           </div>
                           @if (m.mentorBadge; as b) {
                             <span class="badge" [class]="badgeMeta[b].tone">
-                              {{ badgeMeta[b].label }} · {{ m.endorsementCount ?? 0 }} parrainage(s)
+                              {{ badgeMeta[b].label }} · {{ m.endorsementCount ?? 0 }} recommandation(s)
                             </span>
                           }
                           <p class="skill-desc">{{ m.description || 'Disponible pour partager cette compétence.' }}</p>
@@ -176,7 +176,7 @@
                                 [disabled]="endorsingId() === m.id"
                                 (click)="endorseMentor(m.id)"
                               >
-                                {{ isEndorsed(m.id) ? '✓ Parrainé · Retirer' : '+1 Endorser' }}
+                                {{ isEndorsed(m.id) ? '✓ Recommandé · Retirer' : '+1 Recommander' }}
                               </button>
                               <a class="button button-primary" routerLink="/mes-echanges">Demander un échange</a>
                             } @else {
@@ -224,7 +224,7 @@
   @let rState = radar();
   @switch (rState.state) {
     @case ('loading') {
-      <div class="card state-card" role="status">Analyse de l'offre et de la demande en cours…</div>
+      <div class="card state-card" role="status">Chargement de l'offre et de la demande…</div>
     }
     @case ('error') {
       <div class="card state-card notice-error" role="alert">
@@ -233,26 +233,26 @@
       </div>
     }
     @case ('ready') {
-      <section class="kpi-grid" aria-label="Synthèse du marché des compétences">
+      <section class="kpi-grid" aria-label="Offre et demande des compétences">
         <div class="card kpi-card peach">
-          <span>Pénuries critiques</span>
+          <span>Très recherchées</span>
           <strong>{{ rState.value.criticalShortagesCount }}</strong>
         </div>
         <div class="card kpi-card card-lavender">
-          <span>Haute demande</span>
+          <span>Recherchées</span>
           <strong>{{ rState.value.highDemandCount }}</strong>
         </div>
         <div class="card kpi-card card-lime">
-          <span>Marché équilibré</span>
+          <span>Équilibrées</span>
           <strong>{{ rState.value.balancedCount }}</strong>
         </div>
         <div class="card kpi-card">
-          <span>Offre abondante</span>
+          <span>Beaucoup de mentors</span>
           <strong>{{ rState.value.saturatedCount }}</strong>
         </div>
       </section>
 
-      <div class="category-pills radar-filters" role="group" aria-label="Filtrer par statut de marché">
+      <div class="category-pills radar-filters" role="group" aria-label="Filtrer par niveau de demande">
         @for (opt of radarStatuses; track opt.label) {
           <button
             type="button"
@@ -289,7 +289,7 @@
             <h3>{{ item.skillName }}</h3>
             <p class="radar-cat">
               {{ item.categoryName }} · Tension : <strong>{{ item.tensionIndex }}</strong> ·
-              Rareté pédagogique : <strong>{{ item.pedagogicalRarityScore }}/100</strong> ({{ item.pedagogicalRarityLabel }})
+              Rareté : <strong>{{ item.pedagogicalRarityScore }}/100</strong> ({{ item.pedagogicalRarityLabel }})
             </p>
 
             <div class="ratio-bar" aria-hidden="true">
@@ -302,7 +302,7 @@
             <p class="radar-note">{{ item.recommendation }}</p>
           </article>
         } @empty {
-          <div class="card state-card">Aucune compétence ne correspond à ce statut de marché.</div>
+          <div class="card state-card">Aucune compétence dans cette catégorie.</div>
         }
       </div>
     }
@@ -313,14 +313,14 @@
 @if (activeTab() === 'mentors') {
   @if (!authenticated()) {
     <div class="card state-card">
-      <h3>Connecte-toi pour découvrir le classement des Top Mentors</h3>
-      <p>Le classement est basé sur les endorsements validés par la communauté et le niveau d'expertise.</p>
+      <h3>Connecte-toi pour voir les mentors les plus recommandés</h3>
+      <p>Classement selon les recommandations des membres et le niveau d'expertise.</p>
       <button class="button button-primary" type="button" (click)="login()">Se connecter</button>
     </div>
   } @else {
     <div class="card mentor-toolbar">
       <p class="radar-cat" style="margin-bottom: 10px;">
-        Classement social basé sur les parrainages (endorsements) entre pairs et le niveau déclaré.
+        Classement selon les recommandations des membres et le niveau déclaré.
       </p>
       <div class="field">
         <label class="field-label" for="mentor-skill-select">Filtrer par compétence</label>
@@ -362,7 +362,7 @@
                 </div>
                 <h3>{{ m.skillName }}</h3>
                 <p class="radar-cat">{{ m.categoryName }} · {{ levelLabels[m.level] }}</p>
-                <p class="endorsement-line"><strong>{{ m.endorsementCount }}</strong> parrainage(s) vérifié(s)</p>
+                <p class="endorsement-line"><strong>{{ m.endorsementCount }}</strong> recommandation(s)</p>
                 <div class="mentor-actions">
                   @if (m.mentorUserId !== currentUserId()) {
                     <button
@@ -373,7 +373,7 @@
                       [disabled]="endorsingId() === m.userSkillId"
                       (click)="endorseMentor(m.userSkillId)"
                     >
-                      {{ isEndorsed(m.userSkillId) ? '✓ Parrainé · Retirer' : '+1 Endorser' }}
+                      {{ isEndorsed(m.userSkillId) ? '✓ Recommandé · Retirer' : '+1 Recommander' }}
                     </button>
                     <a class="button button-primary" routerLink="/mes-echanges">Échanger</a>
                   } @else {
@@ -456,17 +456,17 @@
   <section class="card admin-list" style="margin-bottom: 24px;">
     <div class="drawer-header">
       <div>
-        <h2 class="section-title">Détection &amp; Fusion de doublons</h2>
-        <p class="radar-cat">Repère automatiquement les compétences similaires (ex. « SpringBoot » vs « Spring Boot ») et réaffecte les profils sans perte.</p>
+        <h2 class="section-title">Doublons du catalogue</h2>
+        <p class="radar-cat">Trouve les compétences en double (ex. « SpringBoot » et « Spring Boot ») et fusionne-les sans perdre les déclarations des membres.</p>
       </div>
       <button class="button button-secondary" type="button" (click)="loadDuplicates()">Analyser</button>
     </div>
     @switch (dupState.state) {
-      @case ('loading') { <p role="status">Analyse lexicale du catalogue…</p> }
+      @case ('loading') { <p role="status">Recherche des doublons…</p> }
       @case ('error') { <p class="field-error">{{ dupState.message }}</p> }
       @case ('ready') {
         @if (dupState.value.length === 0) {
-          <p class="radar-cat">Aucun doublon détecté : le catalogue est propre.</p>
+          <p class="radar-cat">Aucun doublon trouvé.</p>
         } @else {
           <div class="admin-cat-rows">
             @for (dup of dupState.value; track dup.sourceSkillId + '-' + dup.targetSkillId) {
