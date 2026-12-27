@@ -3,12 +3,14 @@ package com.skillswap.skillservice;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.skillswap.skillservice.dto.EndorsementRequest;
 import com.skillswap.skillservice.dto.SkillMergeRequest;
+import com.skillswap.skillservice.dto.SkillPrerequisiteRequest;
 import com.skillswap.skillservice.dto.SkillRequest;
 import com.skillswap.skillservice.dto.UserSkillRequest;
 import com.skillswap.skillservice.model.Skill;
 import com.skillswap.skillservice.model.SkillLevel;
 import com.skillswap.skillservice.model.SkillType;
 import com.skillswap.skillservice.repository.SkillRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +20,9 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import static org.hamcrest.Matchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -37,6 +42,9 @@ class AdvancedFeaturesIntegrationTest {
 
     @Autowired
     private SkillRepository skillRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Test
     @DisplayName("GET /api/user-skills/swap-circles - Doit détecter les matchs directs (2-way) et cercles triangulaires (A → B → C → A)")
@@ -240,6 +248,124 @@ class AdvancedFeaturesIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(badJson))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("GET/POST/DELETE /api/skills/{id}/path & prerequisites - Parcours pédagogique, personnalisation et détection de cycles")
+    void shouldManageSkillPathAndPreventCycles() throws Exception {
+        Skill ml = findSkill("Machine Learning");
+        Skill python = findSkill("Python Data Science");
+        Skill angular = findSkill("Angular");
+        Skill react = findSkill("React");
+        var adminJwt = jwt()
+            .jwt(j -> j.subject("admin-path"))
+            .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+
+        // 1. Lecture publique du parcours de Machine Learning -> Python Data Science prérequis initialisé
+        mockMvc.perform(get("/api/skills/{id}/path", ml.getId()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.skillName", is("Machine Learning")))
+            .andExpect(jsonPath("$.totalPrerequisites", greaterThanOrEqualTo(1)))
+            .andExpect(jsonPath("$.prerequisites[*].skillName", hasItem("Python Data Science")))
+            .andExpect(jsonPath("$.readinessPercent", is(0)));
+
+        // 2. Lecture connectée après avoir déclaré Python Data Science en OFFERED -> 100% prêt
+        declareSkill("learner-path-ready", python.getId(), SkillType.OFFERED, SkillLevel.EXPERT);
+        mockMvc.perform(get("/api/skills/{id}/path", ml.getId())
+                .with(userJwt("learner-path-ready")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.masteredPrerequisites", is(1)))
+            .andExpect(jsonPath("$.readinessPercent", is(100)))
+            .andExpect(jsonPath("$.prerequisites[?(@.skillName == 'Python Data Science')].alreadyMastered", hasItem(true)));
+
+        // 3. Python Data Science doit lister Machine Learning dans nextSkills
+        mockMvc.perform(get("/api/skills/{id}/path", python.getId()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.nextSkills[*].skillName", hasItem("Machine Learning")));
+
+        // 4. Non-ADMIN interdit sur POST prerequisites (403)
+        mockMvc.perform(post("/api/skills/{id}/prerequisites", react.getId())
+                .with(userJwt("simple-user"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new SkillPrerequisiteRequest(angular.getId(), "Test", false))))
+            .andExpect(status().isForbidden());
+
+        // 5. Détection de cycle : ajouter Machine Learning comme prérequis de Python Data Science -> 400
+        mockMvc.perform(post("/api/skills/{id}/prerequisites", python.getId())
+                .with(adminJwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new SkillPrerequisiteRequest(ml.getId(), "Cycle interdit", false))))
+            .andExpect(status().isBadRequest());
+
+        // 6. Ajout valide par ADMIN puis suppression
+        mockMvc.perform(post("/api/skills/{id}/prerequisites", react.getId())
+                .with(adminJwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(new SkillPrerequisiteRequest(angular.getId(), "Composants web", false))))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.prerequisites[*].skillName", hasItem("Angular")));
+
+        mockMvc.perform(delete("/api/skills/{id}/prerequisites/{prereqId}", react.getId(), angular.getId())
+                .with(adminJwt))
+            .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("GET /api/user-skills/me/stale & PATCH /api/user-skills/{id}/refresh - Détection d'offres inactives et actualisation")
+    void shouldDetectStaleOffersAndRefreshAvailability() throws Exception {
+        Skill docker = findSkill("Docker");
+        Skill figma = findSkill("Figma UI/UX");
+        var adminJwt = jwt()
+            .jwt(j -> j.subject("admin-stale"))
+            .authorities(new SimpleGrantedAuthority("ROLE_ADMIN"));
+
+        Long offeredId = declareSkill("mentor-stale-1", docker.getId(), SkillType.OFFERED, SkillLevel.INTERMEDIATE);
+        Long wantedId = declareSkill("mentor-stale-1", figma.getId(), SkillType.WANTED, SkillLevel.BEGINNER);
+
+        // Vieillir l'offre de 120 jours directement en base pour simuler une offre « fantôme »
+        Instant oldDate = Instant.now().minus(120, ChronoUnit.DAYS);
+        entityManager.createQuery("UPDATE UserSkill us SET us.updatedAt = :oldDate WHERE us.id = :id")
+            .setParameter("oldDate", oldDate)
+            .setParameter("id", offeredId)
+            .executeUpdate();
+        entityManager.flush();
+        entityManager.clear();
+
+        // 1. Rapport personnel : 1 offre STALE détectée (seuil 90 jours)
+        mockMvc.perform(get("/api/user-skills/me/stale")
+                .param("days", "90")
+                .with(userJwt("mentor-stale-1")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.thresholdDays", is(90)))
+            .andExpect(jsonPath("$.totalActiveOffered", is(1)))
+            .andExpect(jsonPath("$.staleCount", is(1)))
+            .andExpect(jsonPath("$.offers[0].userSkillId", is(offeredId.intValue())))
+            .andExpect(jsonPath("$.offers[0].freshnessStatus", is("STALE")))
+            .andExpect(jsonPath("$.offers[0].daysSinceUpdate", greaterThanOrEqualTo(119)));
+
+        // 2. Rapport global ADMIN : 403 pour USER, 200 pour ADMIN
+        mockMvc.perform(get("/api/skills/stale-offers").param("days", "90").with(userJwt("mentor-stale-1")))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/skills/stale-offers").param("days", "90").with(adminJwt))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.staleCount", greaterThanOrEqualTo(1)));
+
+        // 3. Rafraîchir une compétence WANTED est interdit (400)
+        mockMvc.perform(patch("/api/user-skills/{id}/refresh", wantedId).with(userJwt("mentor-stale-1")))
+            .andExpect(status().isBadRequest());
+
+        // 4. Confirmer la disponibilité de l'offre -> redevient FRESH immédiatement
+        mockMvc.perform(patch("/api/user-skills/{id}/refresh", offeredId).with(userJwt("mentor-stale-1")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id", is(offeredId.intValue())));
+
+        mockMvc.perform(get("/api/user-skills/me/stale")
+                .param("days", "90")
+                .with(userJwt("mentor-stale-1")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.staleCount", is(0)))
+            .andExpect(jsonPath("$.freshCount", is(1)))
+            .andExpect(jsonPath("$.offers[0].freshnessStatus", is("FRESH")));
     }
 
     private Skill findSkill(String name) {

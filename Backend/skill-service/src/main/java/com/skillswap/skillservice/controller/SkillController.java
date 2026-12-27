@@ -5,14 +5,19 @@ import com.skillswap.skillservice.dto.PageResponse;
 import com.skillswap.skillservice.dto.SkillDuplicateCandidateResponse;
 import com.skillswap.skillservice.dto.SkillMergeRequest;
 import com.skillswap.skillservice.dto.SkillMergeResponse;
+import com.skillswap.skillservice.dto.SkillPathResponse;
+import com.skillswap.skillservice.dto.SkillPrerequisiteRequest;
 import com.skillswap.skillservice.dto.SkillRequest;
 import com.skillswap.skillservice.dto.SkillResponse;
 import com.skillswap.skillservice.dto.SkillsStatsResponse;
+import com.skillswap.skillservice.dto.StaleSkillsReportResponse;
 import com.skillswap.skillservice.model.MarketStatus;
 import com.skillswap.skillservice.security.SecurityContextHelper;
 import com.skillswap.skillservice.service.MarketRadarService;
 import com.skillswap.skillservice.service.SkillCatalogMaintenanceService;
+import com.skillswap.skillservice.service.SkillPathService;
 import com.skillswap.skillservice.service.SkillService;
+import com.skillswap.skillservice.service.StaleSkillService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -37,15 +42,21 @@ public class SkillController {
     private final SkillService skillService;
     private final MarketRadarService marketRadarService;
     private final SkillCatalogMaintenanceService maintenanceService;
+    private final SkillPathService skillPathService;
+    private final StaleSkillService staleSkillService;
     private final SecurityContextHelper securityHelper;
 
     public SkillController(SkillService skillService,
                            MarketRadarService marketRadarService,
                            SkillCatalogMaintenanceService maintenanceService,
+                           SkillPathService skillPathService,
+                           StaleSkillService staleSkillService,
                            SecurityContextHelper securityHelper) {
         this.skillService = skillService;
         this.marketRadarService = marketRadarService;
         this.maintenanceService = maintenanceService;
+        this.skillPathService = skillPathService;
+        this.staleSkillService = staleSkillService;
         this.securityHelper = securityHelper;
     }
 
@@ -181,5 +192,74 @@ public class SkillController {
                                                           HttpServletRequest httpRequest) {
         securityHelper.requireAdmin(httpRequest);
         return ResponseEntity.ok(maintenanceService.mergeSkills(request.getSourceSkillId(), request.getTargetSkillId()));
+    }
+
+    @GetMapping("/{id}/path")
+    @Operation(
+        summary = "Consulter le parcours de prérequis (SkillPath) d'une compétence",
+        description = "Accès public. Retourne les prérequis ordonnés dans le catalogue et les compétences débloquées ensuite. " +
+                      "Si connecté, indique les prérequis déjà maîtrisés et le taux de préparation."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Parcours calculé avec succès"),
+        @ApiResponse(responseCode = "404", description = "Compétence introuvable")
+    })
+    public ResponseEntity<SkillPathResponse> getSkillPath(@PathVariable Long id, HttpServletRequest httpRequest) {
+        String optionalUserId = securityHelper.getOptionalUserId(httpRequest);
+        return ResponseEntity.ok(skillPathService.getSkillPath(id, optionalUserId));
+    }
+
+    @PostMapping("/{id}/prerequisites")
+    @Operation(
+        summary = "Ajouter un prérequis pédagogique à une compétence (ADMIN)",
+        description = "Crée un lien dans le graphe SkillPath avec détection anti-cycle."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "Prérequis ajouté"),
+        @ApiResponse(responseCode = "400", description = "Cycle détecté ou auto-prérequis interdit"),
+        @ApiResponse(responseCode = "403", description = "Rôle ADMIN requis"),
+        @ApiResponse(responseCode = "404", description = "Compétence introuvable"),
+        @ApiResponse(responseCode = "409", description = "Lien déjà existant")
+    })
+    public ResponseEntity<SkillPathResponse> addPrerequisite(@PathVariable Long id,
+                                                             @Valid @RequestBody SkillPrerequisiteRequest request,
+                                                             HttpServletRequest httpRequest) {
+        securityHelper.requireAdmin(httpRequest);
+        String optionalUserId = securityHelper.getOptionalUserId(httpRequest);
+        return ResponseEntity.status(HttpStatus.CREATED)
+            .body(skillPathService.addPrerequisite(id, request, optionalUserId));
+    }
+
+    @DeleteMapping("/{id}/prerequisites/{prerequisiteSkillId}")
+    @Operation(summary = "Retirer un prérequis pédagogique (ADMIN)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Prérequis supprimé"),
+        @ApiResponse(responseCode = "403", description = "Rôle ADMIN requis"),
+        @ApiResponse(responseCode = "404", description = "Lien introuvable")
+    })
+    public ResponseEntity<Void> removePrerequisite(@PathVariable Long id,
+                                                   @PathVariable Long prerequisiteSkillId,
+                                                   HttpServletRequest httpRequest) {
+        securityHelper.requireAdmin(httpRequest);
+        skillPathService.removePrerequisite(id, prerequisiteSkillId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/stale-offers")
+    @Operation(
+        summary = "Rapport global des offres inactives / fantômes (ADMIN)",
+        description = "Détecte les offres OFFERED actives non actualisées depuis le seuil indiqué (en jours)."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Rapport généré"),
+        @ApiResponse(responseCode = "403", description = "Rôle ADMIN requis")
+    })
+    public ResponseEntity<StaleSkillsReportResponse> getGlobalStaleOffers(
+        @Parameter(description = "Seuil d'inactivité en jours (0 à 365)", example = "90")
+        @RequestParam(defaultValue = "90") int days,
+        HttpServletRequest httpRequest
+    ) {
+        securityHelper.requireAdmin(httpRequest);
+        return ResponseEntity.ok(staleSkillService.getGlobalStaleOffers(days));
     }
 }

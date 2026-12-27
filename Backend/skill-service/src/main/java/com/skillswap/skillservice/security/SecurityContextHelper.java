@@ -22,6 +22,14 @@ import java.util.stream.Collectors;
 public class SecurityContextHelper {
 
     public String getUserId(HttpServletRequest request) {
+        String userId = getOptionalUserId(request);
+        if (userId != null) {
+            return userId;
+        }
+        throw new ForbiddenException("Identité Keycloak valide requise.");
+    }
+
+    public String getOptionalUserId(HttpServletRequest request) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication instanceof JwtAuthenticationToken jwtAuth) {
             String userId = jwtAuth.getToken().getSubject();
@@ -29,7 +37,7 @@ public class SecurityContextHelper {
                 return userId.trim();
             }
         }
-        throw new ForbiddenException("Identité Keycloak valide requise.");
+        return null;
     }
 
     public Set<String> getRoles(HttpServletRequest request) {

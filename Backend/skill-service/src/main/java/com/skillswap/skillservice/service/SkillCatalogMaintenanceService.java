@@ -10,6 +10,7 @@ import com.skillswap.skillservice.model.SkillEndorsement;
 import com.skillswap.skillservice.model.SkillLevel;
 import com.skillswap.skillservice.model.UserSkill;
 import com.skillswap.skillservice.repository.SkillEndorsementRepository;
+import com.skillswap.skillservice.repository.SkillPrerequisiteRepository;
 import com.skillswap.skillservice.repository.SkillRepository;
 import com.skillswap.skillservice.repository.UserSkillRepository;
 import org.springframework.stereotype.Service;
@@ -34,13 +35,16 @@ public class SkillCatalogMaintenanceService {
     private final SkillRepository skillRepository;
     private final UserSkillRepository userSkillRepository;
     private final SkillEndorsementRepository endorsementRepository;
+    private final SkillPrerequisiteRepository prerequisiteRepository;
 
     public SkillCatalogMaintenanceService(SkillRepository skillRepository,
                                           UserSkillRepository userSkillRepository,
-                                          SkillEndorsementRepository endorsementRepository) {
+                                          SkillEndorsementRepository endorsementRepository,
+                                          SkillPrerequisiteRepository prerequisiteRepository) {
         this.skillRepository = skillRepository;
         this.userSkillRepository = userSkillRepository;
         this.endorsementRepository = endorsementRepository;
+        this.prerequisiteRepository = prerequisiteRepository;
     }
 
     @Transactional(readOnly = true)
@@ -146,6 +150,8 @@ public class SkillCatalogMaintenanceService {
         Skill savedTarget = skillRepository.save(target);
 
         userSkillRepository.flush();
+        prerequisiteRepository.deleteBySkillIdOrPrerequisiteSkillId(sourceSkillId, sourceSkillId);
+        prerequisiteRepository.flush();
         skillRepository.delete(source);
         skillRepository.flush();
 

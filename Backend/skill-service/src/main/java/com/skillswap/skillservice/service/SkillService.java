@@ -10,6 +10,7 @@ import com.skillswap.skillservice.model.Category;
 import com.skillswap.skillservice.model.Skill;
 import com.skillswap.skillservice.model.SkillType;
 import com.skillswap.skillservice.repository.CategoryRepository;
+import com.skillswap.skillservice.repository.SkillPrerequisiteRepository;
 import com.skillswap.skillservice.repository.SkillRepository;
 import com.skillswap.skillservice.repository.UserSkillRepository;
 import org.springframework.data.domain.Page;
@@ -28,13 +29,16 @@ public class SkillService {
     private final SkillRepository skillRepository;
     private final CategoryRepository categoryRepository;
     private final UserSkillRepository userSkillRepository;
+    private final SkillPrerequisiteRepository prerequisiteRepository;
 
     public SkillService(SkillRepository skillRepository,
                         CategoryRepository categoryRepository,
-                        UserSkillRepository userSkillRepository) {
+                        UserSkillRepository userSkillRepository,
+                        SkillPrerequisiteRepository prerequisiteRepository) {
         this.skillRepository = skillRepository;
         this.categoryRepository = categoryRepository;
         this.userSkillRepository = userSkillRepository;
+        this.prerequisiteRepository = prerequisiteRepository;
     }
 
     @Transactional(readOnly = true)
@@ -93,6 +97,7 @@ public class SkillService {
                     + "' car elle est référencée dans l'historique des membres. Utilisez la fusion de doublons pour la consolider.";
             throw new ConflictException(detail);
         }
+        prerequisiteRepository.deleteBySkillIdOrPrerequisiteSkillId(id, id);
         skillRepository.delete(skill);
     }
 
