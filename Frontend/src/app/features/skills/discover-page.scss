@@ -112,7 +112,7 @@
 }
 .skill-card-footer .button, .mentor-actions .button { flex: 1 1 auto; }
 
-.mentor-drawer { margin-top: var(--space-5); display: grid; gap: var(--space-4); }
+.mentor-drawer { margin-top: var(--space-5); display: grid; gap: var(--space-4); scroll-margin-top: 84px; }
 .drawer-header {
   display: flex;
   flex-wrap: wrap;

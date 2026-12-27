@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -36,6 +37,7 @@ export class DiscoverPage {
   private readonly api = inject(SkillsService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
 
   readonly authenticated = this.auth.authenticated;
   readonly currentUserId = computed(() => this.auth.user()?.id ?? '');
@@ -208,6 +210,7 @@ export class DiscoverPage {
     }
     this.inspectedSkill.set(skill);
     this.loadSkillPath(skill.id);
+    this.scrollToSkillDrawer();
     if (!this.authenticated()) {
       this.skillMentors.set({ state: 'ready', value: [] });
       return;
@@ -231,6 +234,13 @@ export class DiscoverPage {
         next: path => this.skillPath.set({ state: 'ready', value: path }),
         error: err => this.skillPath.set({ state: 'error', message: extractApiError(err) }),
       });
+  }
+
+  private scrollToSkillDrawer(): void {
+    setTimeout(() => {
+      const el = this.document.getElementById('skill-detail-drawer');
+      el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }, 60);
   }
 
   openRelatedSkill(skillId: number, skillName: string, categoryName: string): void {
