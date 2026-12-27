@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import {
+  FRESHNESS_META,
   Loadable,
   MENTOR_BADGE_META,
   SKILL_LEVEL_LABELS,
@@ -12,6 +13,8 @@ import {
   Skill,
   SkillLevel,
   SkillType,
+  StaleSkillsReport,
+  StaleUserSkill,
   SwapMatchingResponse,
   UserSkill,
 } from './skills.models';
@@ -41,6 +44,26 @@ export class MySkillsPage {
   readonly mySkills = signal<Loadable<UserSkill[]>>({ state: 'loading' });
   readonly catalogSkills = signal<Skill[]>([]);
   readonly swapCircles = signal<Loadable<SwapMatchingResponse>>({ state: 'loading' });
+  readonly staleReport = signal<StaleSkillsReport | null>(null);
+  readonly staleThresholdDays = signal(90);
+  readonly refreshingId = signal<number | null>(null);
+
+  readonly freshnessByUserSkillId = computed(() => {
+    const map = new Map<number, StaleUserSkill>();
+    const report = this.staleReport();
+    if (report) {
+      for (const item of report.offers) {
+        map.set(item.userSkillId, item);
+      }
+    }
+    return map;
+  });
+
+  readonly staleOffersOnly = computed(() => {
+    const report = this.staleReport();
+    if (!report) return [];
+    return report.offers.filter(item => item.freshnessStatus === 'STALE');
+  });
 
   // --- Compteurs Bento ---
   readonly offeredCount = computed(() => {
@@ -79,6 +102,7 @@ export class MySkillsPage {
   readonly levelLabels = SKILL_LEVEL_LABELS;
   readonly typeLabels = SKILL_TYPE_LABELS;
   readonly badgeMeta = MENTOR_BADGE_META;
+  readonly freshnessMeta = FRESHNESS_META;
   private readonly members = inject(MemberNames);
   /** Nom affiché d'un membre (jamais son identifiant Keycloak). */
   readonly shortMemberId = (userId: string, currentUserId?: string) => this.members.label(userId, currentUserId);
@@ -89,6 +113,7 @@ export class MySkillsPage {
     this.loadCatalogOptions();
     this.loadMySkills();
     this.loadSwapCircles();
+    this.loadStaleOffers();
   }
 
   selectTab(tab: MySkillsTab): void {
@@ -131,6 +156,45 @@ export class MySkillsPage {
       .subscribe({
         next: data => this.swapCircles.set({ state: 'ready', value: data }),
         error: err => this.swapCircles.set({ state: 'error', message: extractApiError(err) }),
+      });
+  }
+
+  loadStaleOffers(): void {
+    this.api
+      .getMyStaleOffers(this.staleThresholdDays())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: report => this.staleReport.set(report),
+        error: () => this.staleReport.set(null),
+      });
+  }
+
+  setStaleThreshold(days: number): void {
+    this.staleThresholdDays.set(days);
+    this.loadStaleOffers();
+  }
+
+  refreshOffer(userSkillId: number, skillName: string): void {
+    if (this.refreshingId() !== null) return;
+    this.refreshingId.set(userSkillId);
+    this.notice.set(null);
+
+    this.api
+      .refreshUserSkill(userSkillId)
+      .pipe(
+        finalize(() => this.refreshingId.set(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.notice.set({
+            success: true,
+            message: `Disponibilité confirmée pour « ${skillName} » : ton offre est de nouveau à jour.`,
+          });
+          this.loadMySkills();
+          this.loadStaleOffers();
+        },
+        error: err => this.notice.set({ success: false, message: extractApiError(err) }),
       });
   }
 
@@ -194,6 +258,7 @@ export class MySkillsPage {
           });
           this.loadMySkills();
           this.loadSwapCircles();
+          this.loadStaleOffers();
         },
         error: err => this.notice.set({ success: false, message: extractApiError(err) }),
       });
@@ -221,6 +286,7 @@ export class MySkillsPage {
           });
           this.loadMySkills();
           this.loadSwapCircles();
+          this.loadStaleOffers();
         },
         error: err => this.notice.set({ success: false, message: extractApiError(err) }),
       });

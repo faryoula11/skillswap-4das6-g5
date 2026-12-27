@@ -2,6 +2,7 @@ export type SkillType = 'OFFERED' | 'WANTED';
 export type SkillLevel = 'BEGINNER' | 'INTERMEDIATE' | 'EXPERT';
 export type MentorBadge = 'NOUVEAU' | 'CONFIRME' | 'MENTOR_VERIFIE' | 'TOP_MENTOR';
 export type MarketStatus = 'PENURIE_CRITIQUE' | 'HAUTE_DEMANDE' | 'EQUILIBRE' | 'SATURE' | 'INACTIF';
+export type OfferFreshnessStatus = 'FRESH' | 'AGING' | 'STALE';
 
 export interface Category {
   readonly id: number;
@@ -107,6 +108,58 @@ export interface SkillMergeResponse {
   readonly targetSkill: Skill;
 }
 
+export interface SkillPrerequisiteRequest {
+  readonly prerequisiteSkillId: number;
+  readonly reason: string;
+  readonly mandatory: boolean;
+}
+
+export interface SkillPathStep {
+  readonly stepOrder: number;
+  readonly skillId: number;
+  readonly skillName: string;
+  readonly categoryName: string;
+  readonly reason: string | null;
+  readonly mandatory: boolean;
+  readonly alreadyMastered: boolean;
+}
+
+export interface SkillPathResponse {
+  readonly skillId: number;
+  readonly skillName: string;
+  readonly categoryName: string;
+  readonly totalPrerequisites: number;
+  readonly masteredPrerequisites: number;
+  readonly readinessPercent: number;
+  readonly readinessMessage: string;
+  readonly prerequisites: readonly SkillPathStep[];
+  readonly nextSkills: readonly SkillPathStep[];
+}
+
+export interface StaleUserSkill {
+  readonly userSkillId: number;
+  readonly userId: string;
+  readonly skillId: number;
+  readonly skillName: string;
+  readonly categoryName: string;
+  readonly level: SkillLevel;
+  readonly lastUpdatedAt: string;
+  readonly daysSinceUpdate: number;
+  readonly endorsementCount: number;
+  readonly freshnessStatus: OfferFreshnessStatus;
+  readonly freshnessLabel: string;
+  readonly suggestedAction: string;
+}
+
+export interface StaleSkillsReport {
+  readonly thresholdDays: number;
+  readonly totalActiveOffered: number;
+  readonly staleCount: number;
+  readonly agingCount: number;
+  readonly freshCount: number;
+  readonly offers: readonly StaleUserSkill[];
+}
+
 export interface MarketRadarResponse {
   readonly totalSkillsAnalyzed: number;
   readonly criticalShortagesCount: number;
@@ -203,6 +256,12 @@ export const MARKET_STATUS_META: Record<MarketStatus, { readonly label: string; 
   EQUILIBRE: { label: 'Équilibré', tone: 'badge-success' },
   SATURE: { label: 'Beaucoup de mentors', tone: 'badge-info' },
   INACTIF: { label: 'Aucune déclaration', tone: '' },
+};
+
+export const FRESHNESS_META: Record<OfferFreshnessStatus, { readonly label: string; readonly tone: string }> = {
+  FRESH: { label: 'À jour', tone: 'badge-success' },
+  AGING: { label: 'Bientôt à vérifier', tone: 'badge-info' },
+  STALE: { label: 'À actualiser', tone: 'badge-warning' },
 };
 
 export function shortMemberId(userId: string, currentUserId?: string): string {

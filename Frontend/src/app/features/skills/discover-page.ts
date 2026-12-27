@@ -15,6 +15,7 @@ import {
   SKILL_LEVEL_LABELS,
   Skill,
   SkillDuplicateCandidate,
+  SkillPathResponse,
   SkillsStats,
   TopMentor,
   UserSkill,
@@ -50,8 +51,9 @@ export class DiscoverPage {
   readonly searchQuery = signal('');
   readonly pageIndex = signal(0);
 
-  // --- Mentors d'une compétence sélectionnée ---
+  // --- Mentors & Parcours de prérequis d'une compétence sélectionnée ---
   readonly inspectedSkill = signal<Skill | null>(null);
+  readonly skillPath = signal<Loadable<SkillPathResponse>>({ state: 'loading' });
   readonly skillMentors = signal<Loadable<UserSkill[]>>({ state: 'loading' });
   readonly endorsingId = signal<number | null>(null);
   readonly endorsedIds = signal<ReadonlySet<number>>(new Set());
@@ -100,6 +102,13 @@ export class DiscoverPage {
   readonly newSkillDesc = signal('');
   readonly newSkillCategoryId = signal<number | null>(null);
   readonly adminSaving = signal(false);
+
+  // --- Admin : Gestion des prérequis (SkillPath) ---
+  readonly prereqTargetSkillId = signal<number | null>(null);
+  readonly prereqSourceSkillId = signal<number | null>(null);
+  readonly prereqReason = signal('');
+  readonly prereqMandatory = signal(false);
+  readonly adminSkillPath = signal<Loadable<SkillPathResponse> | null>(null);
 
   // --- Libellés partagés ---
   readonly levelLabels = SKILL_LEVEL_LABELS;
@@ -198,6 +207,7 @@ export class DiscoverPage {
       return;
     }
     this.inspectedSkill.set(skill);
+    this.loadSkillPath(skill.id);
     if (!this.authenticated()) {
       this.skillMentors.set({ state: 'ready', value: [] });
       return;
@@ -212,12 +222,47 @@ export class DiscoverPage {
       });
   }
 
+  loadSkillPath(skillId: number): void {
+    this.skillPath.set({ state: 'loading' });
+    this.api
+      .getSkillPath(skillId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: path => this.skillPath.set({ state: 'ready', value: path }),
+        error: err => this.skillPath.set({ state: 'error', message: extractApiError(err) }),
+      });
+  }
+
+  openRelatedSkill(skillId: number, skillName: string, categoryName: string): void {
+    const page = this.skillsPage();
+    const fromPage = page.state === 'ready' ? page.value.content.find(s => s.id === skillId) : undefined;
+    const fromAll = this.allCatalogSkills().find(s => s.id === skillId);
+    const skill: Skill = fromPage ?? fromAll ?? {
+      id: skillId,
+      name: skillName,
+      description: null,
+      categoryId: 0,
+      categoryName,
+    };
+    this.inspectedSkill.set(null);
+    this.inspectSkillMentors(skill);
+  }
+
   loadAllCatalogSkills(): void {
     this.api
       .searchSkills({ page: 0, size: 100 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: page => this.allCatalogSkills.set(page.content),
+        next: page => {
+          this.allCatalogSkills.set(page.content);
+          if (!this.prereqTargetSkillId() && page.content.length >= 2) {
+            this.prereqTargetSkillId.set(page.content[0].id);
+            this.prereqSourceSkillId.set(page.content[1].id);
+            if (this.activeTab() === 'admin') {
+              this.loadAdminSkillPath(page.content[0].id);
+            }
+          }
+        },
         error: () => {
           // Garde la liste précédente si le chargement complet échoue
         },
@@ -521,6 +566,70 @@ export class DiscoverPage {
           this.notice.set({ success: true, message: `Catégorie « ${category.name} » supprimée.` });
           this.loadCategories();
           this.loadStats();
+        },
+        error: err => this.notice.set({ success: false, message: extractApiError(err) }),
+      });
+  }
+
+  onPrereqTargetChange(skillId: number): void {
+    this.prereqTargetSkillId.set(skillId);
+    this.loadAdminSkillPath(skillId);
+  }
+
+  loadAdminSkillPath(skillId: number): void {
+    this.adminSkillPath.set({ state: 'loading' });
+    this.api
+      .getSkillPath(skillId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: value => this.adminSkillPath.set({ state: 'ready', value }),
+        error: err => this.adminSkillPath.set({ state: 'error', message: extractApiError(err) }),
+      });
+  }
+
+  addPrerequisite(): void {
+    const targetId = this.prereqTargetSkillId();
+    const prereqId = this.prereqSourceSkillId();
+    if (!targetId || !prereqId || this.adminSaving()) return;
+    this.adminSaving.set(true);
+    this.notice.set(null);
+
+    this.api
+      .addPrerequisite(targetId, {
+        prerequisiteSkillId: prereqId,
+        reason: this.prereqReason().trim(),
+        mandatory: this.prereqMandatory(),
+      })
+      .pipe(
+        finalize(() => this.adminSaving.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: updated => {
+          this.prereqReason.set('');
+          this.prereqMandatory.set(false);
+          this.adminSkillPath.set({ state: 'ready', value: updated });
+          this.notice.set({ success: true, message: `Prérequis ajouté au parcours de « ${updated.skillName} ».` });
+        },
+        error: err => this.notice.set({ success: false, message: extractApiError(err) }),
+      });
+  }
+
+  removePrerequisite(targetId: number, prerequisiteSkillId: number): void {
+    if (this.adminSaving()) return;
+    this.adminSaving.set(true);
+    this.notice.set(null);
+
+    this.api
+      .removePrerequisite(targetId, prerequisiteSkillId)
+      .pipe(
+        finalize(() => this.adminSaving.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: () => {
+          this.notice.set({ success: true, message: 'Prérequis retiré du parcours.' });
+          this.loadAdminSkillPath(targetId);
         },
         error: err => this.notice.set({ success: false, message: extractApiError(err) }),
       });

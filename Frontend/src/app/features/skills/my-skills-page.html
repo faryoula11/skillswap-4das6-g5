@@ -120,6 +120,57 @@
     <button type="button" class="pill-btn" [attr.aria-pressed]="typeFilter() === 'WANTED'" (click)="typeFilter.set('WANTED')">Recherchées</button>
   </div>
 
+  @if (staleReport(); as report) {
+    @if (report.totalActiveOffered > 0) {
+      <section class="card freshness-panel" [class.peach]="report.staleCount > 0" aria-label="Suivi de fraîcheur de mes offres">
+        <div class="freshness-head">
+          <div>
+            <strong>Suivi de fraîcheur de tes offres ({{ report.freshCount }}/{{ report.totalActiveOffered }} à jour)</strong>
+            <p class="meta">
+              @if (report.staleCount > 0) {
+                {{ report.staleCount }} offre(s) sans mise à jour depuis au moins {{ report.thresholdDays }} jour(s) : confirme ta disponibilité ou archive-les.
+              } @else {
+                Toutes tes offres d'enseignement sont récentes (seuil : {{ report.thresholdDays }} jours).
+              }
+            </p>
+          </div>
+          <div class="freshness-thresholds" role="group" aria-label="Seuil d'inactivité">
+            <button type="button" class="pill-btn" [attr.aria-pressed]="staleThresholdDays() === 90" (click)="setStaleThreshold(90)">90 j</button>
+            <button type="button" class="pill-btn" [attr.aria-pressed]="staleThresholdDays() === 30" (click)="setStaleThreshold(30)">30 j</button>
+            <button type="button" class="pill-btn" [attr.aria-pressed]="staleThresholdDays() === 0" (click)="setStaleThreshold(0)">Toutes</button>
+          </div>
+        </div>
+
+        @if (staleOffersOnly().length > 0) {
+          <div class="stale-list">
+            @for (st of staleOffersOnly(); track st.userSkillId) {
+              <div class="stale-row">
+                <div>
+                  <strong>{{ st.skillName }}</strong>
+                  <span class="badge badge-warning" style="margin-left: 8px;">{{ st.daysSinceUpdate }} j sans mise à jour</span>
+                  <p class="meta">{{ st.suggestedAction }}</p>
+                </div>
+                <div class="stale-actions">
+                  <button
+                    class="button button-primary"
+                    type="button"
+                    [disabled]="refreshingId() === st.userSkillId"
+                    (click)="refreshOffer(st.userSkillId, st.skillName)"
+                  >
+                    {{ refreshingId() === st.userSkillId ? 'Confirmation…' : 'Confirmer' }}
+                  </button>
+                  <button class="button button-secondary" type="button" (click)="confirmDeleteId.set(st.userSkillId)">
+                    Archiver
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    }
+  }
+
   @let state = mySkills();
   @switch (state.state) {
     @case ('loading') {
@@ -154,6 +205,13 @@
                 <span class="badge" [class]="badgeMeta[b].tone">
                   {{ badgeMeta[b].label }} · {{ item.endorsementCount ?? 0 }} recommandation(s)
                 </span>
+              }
+              @if (item.type === 'OFFERED' && freshnessByUserSkillId().get(item.id); as fresh) {
+                @if (fresh.freshnessStatus !== 'FRESH') {
+                  <span class="badge" [class]="freshnessMeta[fresh.freshnessStatus].tone">
+                    {{ freshnessMeta[fresh.freshnessStatus].label }} ({{ fresh.daysSinceUpdate }} j)
+                  </span>
+                }
               }
               <p class="desc">{{ item.description || 'Aucune description renseignée.' }}</p>
 

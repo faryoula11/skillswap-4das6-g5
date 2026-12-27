@@ -114,7 +114,7 @@
               <p class="skill-desc">{{ skill.description || 'Compétence disponible pour un échange 1h = 1 crédit.' }}</p>
               <div class="skill-card-footer">
                 <button class="button button-secondary" type="button" (click)="inspectSkillMentors(skill)">
-                  {{ inspectedSkill()?.id === skill.id ? 'Masquer les mentors' : 'Voir les mentors' }}
+                  {{ inspectedSkill()?.id === skill.id ? 'Masquer les détails' : 'Parcours & mentors' }}
                 </button>
                 <a class="button button-dark" routerLink="/mes-echanges">Échanger</a>
               </div>
@@ -126,11 +126,63 @@
           <section class="card card-lavender mentor-drawer" aria-live="polite">
             <div class="drawer-header">
               <div>
-                <h2 class="section-title">Mentors disponibles pour « {{ selected.name }} »</h2>
-                <p>Recommande un mentor ou demande-lui directement un échange.</p>
+                <h2 class="section-title">Parcours et mentors pour « {{ selected.name }} »</h2>
+                <p>Découvre les bases conseillées avant de te lancer, puis choisis un mentor.</p>
               </div>
               <button class="button button-secondary" type="button" (click)="inspectedSkill.set(null)">Fermer</button>
             </div>
+
+            @let pathState = skillPath();
+            @if (pathState.state === 'ready') {
+              <div class="card path-box">
+                <div class="path-head">
+                  <div>
+                    <strong>Parcours conseillé</strong>
+                    <p class="radar-cat">{{ pathState.value.readinessMessage }}</p>
+                  </div>
+                  @if (pathState.value.totalPrerequisites > 0 && authenticated()) {
+                    <span class="badge" [class.badge-success]="pathState.value.readinessPercent === 100" [class.badge-info]="pathState.value.readinessPercent < 100">
+                      Préparation : {{ pathState.value.readinessPercent }}%
+                    </span>
+                  }
+                </div>
+
+                @if (pathState.value.prerequisites.length > 0) {
+                  <div class="path-steps">
+                    @for (step of pathState.value.prerequisites; track step.skillId) {
+                      <div class="path-step" [class.path-step-done]="step.alreadyMastered">
+                        <div class="path-step-top">
+                          <span class="rank-pill">{{ step.stepOrder }}</span>
+                          <button type="button" class="link-btn" (click)="openRelatedSkill(step.skillId, step.skillName, step.categoryName)">
+                            {{ step.skillName }}
+                          </button>
+                          <span class="badge" [class.badge-warning]="step.mandatory" [class.badge-info]="!step.mandatory">
+                            {{ step.mandatory ? 'Indispensable' : 'Recommandé' }}
+                          </span>
+                          @if (step.alreadyMastered) {
+                            <span class="badge badge-success">✓ Déjà maîtrisée</span>
+                          }
+                        </div>
+                        @if (step.reason) {
+                          <p class="radar-cat">{{ step.reason }}</p>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+
+                @if (pathState.value.nextSkills.length > 0) {
+                  <div class="path-next">
+                    <span class="radar-cat">Débloque ensuite :</span>
+                    @for (nxt of pathState.value.nextSkills; track nxt.skillId) {
+                      <button type="button" class="pill-btn" (click)="openRelatedSkill(nxt.skillId, nxt.skillName, nxt.categoryName)">
+                        → {{ nxt.skillName }}
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
 
             @if (!authenticated()) {
               <div class="card state-card">
@@ -488,6 +540,64 @@
             }
           </div>
         }
+      }
+    }
+  </section>
+
+  <section class="card admin-list" style="margin-bottom: 24px;">
+    <h2 class="section-title">Parcours de prérequis entre compétences</h2>
+    <p class="radar-cat">Définis les bases recommandées avant d'apprendre une compétence (vérification automatique anti-cycle).</p>
+
+    <form class="admin-prereq-form" (ngSubmit)="addPrerequisite()">
+      <div class="field">
+        <label class="field-label" for="prereq-target">Compétence cible</label>
+        <select id="prereq-target" class="input" name="prereqTargetSkillId" [ngModel]="prereqTargetSkillId()" (ngModelChange)="onPrereqTargetChange(+$event)">
+          @for (s of allCatalogSkills(); track s.id) {
+            <option [value]="s.id">{{ s.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="prereq-source">Prérequis conseillé</label>
+        <select id="prereq-source" class="input" name="prereqSourceSkillId" [ngModel]="prereqSourceSkillId()" (ngModelChange)="prereqSourceSkillId.set(+$event)">
+          @for (s of allCatalogSkills(); track s.id) {
+            <option [value]="s.id">{{ s.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="prereq-reason">Explication (optionnelle)</label>
+        <input id="prereq-reason" class="input" name="prereqReason" [ngModel]="prereqReason()" (ngModelChange)="prereqReason.set($event)" placeholder="Pourquoi connaître cette base ?" />
+      </div>
+      <label class="prereq-check">
+        <input type="checkbox" name="prereqMandatory" [ngModel]="prereqMandatory()" (ngModelChange)="prereqMandatory.set($event)" />
+        <span>Prérequis indispensable</span>
+      </label>
+      <button class="button button-primary" type="submit" [disabled]="adminSaving() || !prereqTargetSkillId() || !prereqSourceSkillId()">
+        Ajouter le prérequis
+      </button>
+    </form>
+
+    @if (adminSkillPath(); as ap) {
+      @if (ap.state === 'ready' && ap.value.prerequisites.length > 0) {
+        <div class="admin-cat-rows">
+          @for (step of ap.value.prerequisites; track step.skillId) {
+            <div class="admin-cat-row">
+              <div>
+                <strong>{{ step.stepOrder }}. {{ step.skillName }}</strong>
+                <span class="badge" [class.badge-warning]="step.mandatory" [class.badge-info]="!step.mandatory" style="margin-left: 8px;">
+                  {{ step.mandatory ? 'Indispensable' : 'Recommandé' }}
+                </span>
+                @if (step.reason) {
+                  <p class="radar-cat">{{ step.reason }}</p>
+                }
+              </div>
+              <button class="button button-secondary" type="button" [disabled]="adminSaving()" (click)="removePrerequisite(ap.value.skillId, step.skillId)">
+                Retirer
+              </button>
+            </div>
+          }
+        </div>
       }
     }
   </section>

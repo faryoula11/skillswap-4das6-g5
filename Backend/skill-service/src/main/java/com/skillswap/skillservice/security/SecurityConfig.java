@@ -50,12 +50,12 @@ public class SecurityConfig {
                 // Observabilité Actuator & Documentation Swagger
                 .requestMatchers("/actuator/**", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
 
-                // Catalogue et Radar économique en lecture publique
+                // Catalogue, Parcours de prérequis et Radar économique en lecture publique
                 .requestMatchers(HttpMethod.GET, "/api/categories", "/api/categories/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/skills", "/api/skills/{id:[0-9]+}", "/api/skills/market-radar").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/skills", "/api/skills/{id:[0-9]+}", "/api/skills/{id:[0-9]+}/path", "/api/skills/market-radar").permitAll()
 
-                // Administration du catalogue, doublons & statistiques : réservé au rôle ADMIN
-                .requestMatchers(HttpMethod.GET, "/api/skills/stats", "/api/skills/duplicates").hasRole("ADMIN")
+                // Administration du catalogue, doublons, offres inactives & statistiques : réservé au rôle ADMIN
+                .requestMatchers(HttpMethod.GET, "/api/skills/stats", "/api/skills/duplicates", "/api/skills/stale-offers").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/categories/**", "/api/skills/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/categories/**", "/api/skills/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/categories/**", "/api/skills/**").hasRole("ADMIN")

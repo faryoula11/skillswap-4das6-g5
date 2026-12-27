@@ -86,6 +86,7 @@ public class SecurityConfig {
                                 "/api/categories/**",
                                 "/api/skills",
                                 "/api/skills/{id:[0-9]+}",
+                                "/api/skills/{id:[0-9]+}/path",
                                 "/api/skills/market-radar"
                         )
                         .permitAll()

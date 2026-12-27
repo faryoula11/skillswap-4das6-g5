@@ -72,6 +72,10 @@ public class UserSkill {
         this.updatedAt = Instant.now();
     }
 
+    public void touch() {
+        this.updatedAt = Instant.now();
+    }
+
     public Long getId() {
         return id;
     }

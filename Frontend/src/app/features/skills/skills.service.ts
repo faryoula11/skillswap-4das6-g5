@@ -11,9 +11,12 @@ import {
   Skill,
   SkillDuplicateCandidate,
   SkillMergeResponse,
+  SkillPathResponse,
+  SkillPrerequisiteRequest,
   SkillRequest,
   SkillsStats,
   SkillType,
+  StaleSkillsReport,
   SwapMatchingResponse,
   TopMentor,
   UserSkill,
@@ -72,6 +75,32 @@ export class SkillsService {
 
   mergeSkills(sourceSkillId: number, targetSkillId: number): Observable<SkillMergeResponse> {
     return this.http.post<SkillMergeResponse>('/api/skills/merge', { sourceSkillId, targetSkillId });
+  }
+
+  // --- Parcours de prérequis (SkillPath) ---
+  getSkillPath(skillId: number): Observable<SkillPathResponse> {
+    return this.http.get<SkillPathResponse>(`/api/skills/${skillId}/path`);
+  }
+
+  addPrerequisite(skillId: number, request: SkillPrerequisiteRequest): Observable<SkillPathResponse> {
+    return this.http.post<SkillPathResponse>(`/api/skills/${skillId}/prerequisites`, request);
+  }
+
+  removePrerequisite(skillId: number, prerequisiteSkillId: number): Observable<void> {
+    return this.http.delete<void>(`/api/skills/${skillId}/prerequisites/${prerequisiteSkillId}`);
+  }
+
+  // --- Détection des offres inactives / fraîcheur ---
+  getMyStaleOffers(days = 90): Observable<StaleSkillsReport> {
+    return this.http.get<StaleSkillsReport>('/api/user-skills/me/stale', { params: { days } });
+  }
+
+  refreshUserSkill(userSkillId: number): Observable<UserSkill> {
+    return this.http.patch<UserSkill>(`/api/user-skills/${userSkillId}/refresh`, {});
+  }
+
+  getGlobalStaleOffers(days = 90): Observable<StaleSkillsReport> {
+    return this.http.get<StaleSkillsReport>('/api/skills/stale-offers', { params: { days } });
   }
 
   // --- Fonctionnalité avancée : Market Radar ---

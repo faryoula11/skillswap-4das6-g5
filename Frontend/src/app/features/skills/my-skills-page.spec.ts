@@ -98,11 +98,63 @@ describe('MySkillsPage (/mes-competences)', () => {
         },
       ],
     });
+    http.expectOne('/api/user-skills/me/stale?days=90').flush({
+      thresholdDays: 90,
+      totalActiveOffered: 1,
+      staleCount: 1,
+      agingCount: 0,
+      freshCount: 0,
+      offers: [
+        {
+          userSkillId: 10,
+          userId: 'amal-uuid',
+          skillId: 1,
+          skillName: 'Spring Boot',
+          categoryName: 'Développement Web',
+          level: 'EXPERT',
+          lastUpdatedAt: '2026-08-01T10:00:00Z',
+          daysSinceUpdate: 120,
+          endorsementCount: 3,
+          freshnessStatus: 'STALE',
+          freshnessLabel: 'Inactive — à actualiser ou archiver',
+          suggestedAction: 'Confirme ta disponibilité.',
+        },
+      ],
+    });
 
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Spring Boot');
     expect(el.textContent).toContain('Mentor vérifié');
+    expect(el.textContent).toContain('120 j sans mise à jour');
+
+    // Confirmer la disponibilité -> PATCH /api/user-skills/10/refresh
+    fixture.componentInstance.refreshOffer(10, 'Spring Boot');
+    const patchReq = http.expectOne('/api/user-skills/10/refresh');
+    expect(patchReq.request.method).toBe('PATCH');
+    patchReq.flush({
+      id: 10,
+      userId: 'amal-uuid',
+      skillId: 1,
+      skillName: 'Spring Boot',
+      categoryName: 'Développement Web',
+      type: 'OFFERED',
+      level: 'EXPERT',
+      description: 'Microservices',
+      active: true,
+      createdAt: '2026-12-20T10:00:00Z',
+      endorsementCount: 3,
+      mentorBadge: 'MENTOR_VERIFIE',
+    });
+    http.expectOne('/api/user-skills/me').flush([]);
+    http.expectOne('/api/user-skills/me/stale?days=90').flush({
+      thresholdDays: 90,
+      totalActiveOffered: 1,
+      staleCount: 0,
+      agingCount: 0,
+      freshCount: 1,
+      offers: [],
+    });
 
     fixture.componentInstance.selectTab('circles');
     http.expectOne('/api/user-skills/swap-circles?maxCircles=10').flush({

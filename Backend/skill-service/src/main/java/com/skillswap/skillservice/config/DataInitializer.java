@@ -2,7 +2,9 @@ package com.skillswap.skillservice.config;
 
 import com.skillswap.skillservice.model.Category;
 import com.skillswap.skillservice.model.Skill;
+import com.skillswap.skillservice.model.SkillPrerequisite;
 import com.skillswap.skillservice.repository.CategoryRepository;
+import com.skillswap.skillservice.repository.SkillPrerequisiteRepository;
 import com.skillswap.skillservice.repository.SkillRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,18 +25,30 @@ public class DataInitializer implements CommandLineRunner {
 
     private final CategoryRepository categoryRepository;
     private final SkillRepository skillRepository;
+    private final SkillPrerequisiteRepository prerequisiteRepository;
 
-    public DataInitializer(CategoryRepository categoryRepository, SkillRepository skillRepository) {
+    public DataInitializer(CategoryRepository categoryRepository,
+                           SkillRepository skillRepository,
+                           SkillPrerequisiteRepository prerequisiteRepository) {
         this.categoryRepository = categoryRepository;
         this.skillRepository = skillRepository;
+        this.prerequisiteRepository = prerequisiteRepository;
     }
 
     @Override
     public void run(String... args) {
-        if (categoryRepository.count() > 0) {
-            log.info("Le catalogue de compétences contient déjà des données. Initialisation ignorée.");
-            return;
+        if (categoryRepository.count() == 0) {
+            seedCatalog();
+        } else {
+            log.info("Le catalogue de compétences contient déjà des données. Initialisation du catalogue ignorée.");
         }
+
+        if (prerequisiteRepository.count() == 0) {
+            seedDefaultPrerequisites();
+        }
+    }
+
+    private void seedCatalog() {
 
         log.info("Base vide : initialisation du catalogue de démonstration SkillSwap...");
 
@@ -93,5 +107,33 @@ public class DataInitializer implements CommandLineRunner {
         skillRepository.saveAll(musiqueSkills);
 
         log.info("Catalogue initialisé avec succès : 5 catégories et {} compétences disponibles.", skillRepository.count());
+    }
+
+    private void seedDefaultPrerequisites() {
+        linkIfPresent("Machine Learning", "Python Data Science",
+            "Maîtriser Python, NumPy et Pandas permet d'entraîner et évaluer des modèles.", true);
+        linkIfPresent("Neo4j & Graphes", "Python Data Science",
+            "Connaître Python facilite l'exploitation des données issues d'une base graphe.", false);
+        linkIfPresent("Docker", "Spring Boot",
+            "Disposer d'une première API backend aide à mettre en pratique la conteneurisation.", false);
+        linkIfPresent("Angular", "Figma UI/UX",
+            "Comprendre les maquettes UI/UX aide à structurer des écrans clairs et cohérents.", false);
+        linkIfPresent("React", "Figma UI/UX",
+            "Des bases de conception d'interface accélèrent le découpage en composants.", false);
+        linkIfPresent("Guitare Acoustique", "Piano & Solfège",
+            "Quelques notions de solfège et de rythme facilitent l'apprentissage des accords.", false);
+        log.info("Parcours de prérequis (SkillPath) initialisés : {} relation(s).", prerequisiteRepository.count());
+    }
+
+    private void linkIfPresent(String targetName, String prerequisiteName, String reason, boolean mandatory) {
+        var targetOpt = skillRepository.findByNameIgnoreCase(targetName);
+        var prereqOpt = skillRepository.findByNameIgnoreCase(prerequisiteName);
+        if (targetOpt.isPresent() && prereqOpt.isPresent()) {
+            Skill target = targetOpt.get();
+            Skill prereq = prereqOpt.get();
+            if (!prerequisiteRepository.existsBySkillIdAndPrerequisiteSkillId(target.getId(), prereq.getId())) {
+                prerequisiteRepository.save(new SkillPrerequisite(target, prereq, reason, mandatory));
+            }
+        }
     }
 }

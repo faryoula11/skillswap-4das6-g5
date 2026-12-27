@@ -3,6 +3,7 @@ package com.skillswap.skillservice.controller;
 import com.skillswap.skillservice.dto.EndorsementRequest;
 import com.skillswap.skillservice.dto.EndorsementSummaryResponse;
 import com.skillswap.skillservice.dto.PageResponse;
+import com.skillswap.skillservice.dto.StaleSkillsReportResponse;
 import com.skillswap.skillservice.dto.SwapMatchingResponse;
 import com.skillswap.skillservice.dto.TopMentorResponse;
 import com.skillswap.skillservice.dto.UserSkillRequest;
@@ -11,6 +12,7 @@ import com.skillswap.skillservice.model.SkillType;
 import com.skillswap.skillservice.model.UserSkill;
 import com.skillswap.skillservice.security.SecurityContextHelper;
 import com.skillswap.skillservice.service.EndorsementService;
+import com.skillswap.skillservice.service.StaleSkillService;
 import com.skillswap.skillservice.service.SwapMatchingService;
 import com.skillswap.skillservice.service.UserSkillService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,15 +39,18 @@ public class UserSkillController {
     private final UserSkillService userSkillService;
     private final SwapMatchingService swapMatchingService;
     private final EndorsementService endorsementService;
+    private final StaleSkillService staleSkillService;
     private final SecurityContextHelper securityHelper;
 
     public UserSkillController(UserSkillService userSkillService,
                                SwapMatchingService swapMatchingService,
                                EndorsementService endorsementService,
+                               StaleSkillService staleSkillService,
                                SecurityContextHelper securityHelper) {
         this.userSkillService = userSkillService;
         this.swapMatchingService = swapMatchingService;
         this.endorsementService = endorsementService;
+        this.staleSkillService = staleSkillService;
         this.securityHelper = securityHelper;
     }
 
@@ -249,5 +254,40 @@ public class UserSkillController {
     ) {
         String currentUserId = securityHelper.getUserId(httpRequest);
         return ResponseEntity.ok(endorsementService.getTopMentors(skillId, limit, currentUserId));
+    }
+
+    @GetMapping("/me/stale")
+    @Operation(
+        summary = "Détecter mes offres inactives / à actualiser",
+        description = "Analyse la fraîcheur des compétences OFFERED actives du membre connecté par rapport au seuil d'inactivité (en jours)."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Rapport de fraîcheur retourné"),
+        @ApiResponse(responseCode = "401", description = "Jeton JWT Keycloak manquant ou invalide")
+    })
+    public ResponseEntity<StaleSkillsReportResponse> getMyStaleOffers(
+        @Parameter(description = "Seuil d'inactivité en jours (0 à 365)", example = "90")
+        @RequestParam(defaultValue = "90") int days,
+        HttpServletRequest httpRequest
+    ) {
+        String userId = securityHelper.getUserId(httpRequest);
+        return ResponseEntity.ok(staleSkillService.getMyStaleOffers(userId, days));
+    }
+
+    @PatchMapping("/{id}/refresh")
+    @Operation(
+        summary = "Confirmer la disponibilité d'une offre (actualiser sa date d'activité)",
+        description = "Met à jour le timestamp d'activité d'une compétence OFFERED pour la marquer comme fraîche."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Offre confirmée et actualisée"),
+        @ApiResponse(responseCode = "400", description = "Compétence inactive ou non OFFERED"),
+        @ApiResponse(responseCode = "403", description = "Propriétaire ou ADMIN requis"),
+        @ApiResponse(responseCode = "404", description = "Déclaration introuvable")
+    })
+    public ResponseEntity<UserSkillResponse> refreshUserSkill(@PathVariable Long id, HttpServletRequest httpRequest) {
+        String currentUserId = securityHelper.getUserId(httpRequest);
+        boolean admin = securityHelper.isAdmin(httpRequest);
+        return ResponseEntity.ok(staleSkillService.refreshOffer(id, currentUserId, admin));
     }
 }

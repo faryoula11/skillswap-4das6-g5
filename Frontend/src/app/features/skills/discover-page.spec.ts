@@ -182,4 +182,66 @@ describe('DiscoverPage (/decouvrir)', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.isEndorsed(42)).toBe(false);
   });
+
+  it('affiche le parcours de prérequis (SkillPath) lorsqu’on inspecte une compétence', () => {
+    const fixture = TestBed.createComponent(DiscoverPage);
+    fixture.detectChanges();
+
+    http.expectOne('/api/categories').flush([]);
+    http.expectOne('/api/skills?page=0&size=9').flush({
+      content: [
+        { id: 6, name: 'Machine Learning', description: 'IA', categoryId: 2, categoryName: 'Data & IA' },
+      ],
+      page: 0,
+      size: 9,
+      totalElements: 1,
+      totalPages: 1,
+      first: true,
+      last: true,
+    });
+    http.expectOne('/api/skills/market-radar').flush({
+      totalSkillsAnalyzed: 0,
+      criticalShortagesCount: 0,
+      highDemandCount: 0,
+      balancedCount: 0,
+      saturatedCount: 0,
+      skills: [],
+    });
+
+    fixture.componentInstance.inspectSkillMentors({
+      id: 6,
+      name: 'Machine Learning',
+      description: 'IA',
+      categoryId: 2,
+      categoryName: 'Data & IA',
+    });
+
+    http.expectOne('/api/skills/6/path').flush({
+      skillId: 6,
+      skillName: 'Machine Learning',
+      categoryName: 'Data & IA',
+      totalPrerequisites: 1,
+      masteredPrerequisites: 0,
+      readinessPercent: 0,
+      readinessMessage: '1 étape(s) conseillée(s) avant de te lancer.',
+      prerequisites: [
+        {
+          stepOrder: 1,
+          skillId: 5,
+          skillName: 'Python Data Science',
+          categoryName: 'Data & IA',
+          reason: 'Bases Python & Pandas',
+          mandatory: true,
+          alreadyMastered: false,
+        },
+      ],
+      nextSkills: [],
+    });
+
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Parcours conseillé');
+    expect(el.textContent).toContain('Python Data Science');
+    expect(el.textContent).toContain('Indispensable');
+  });
 });
