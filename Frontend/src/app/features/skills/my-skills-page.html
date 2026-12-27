@@ -29,13 +29,37 @@
 }
 
 @if (formOpen()) {
-  <form class="card declare-form" (ngSubmit)="submitForm()">
+  <form id="skill-declare-form" class="card declare-form" (ngSubmit)="submitForm()">
     <div class="form-header">
       <h2 class="section-title">{{ editingId() ? 'Modifier ma compétence' : 'Déclarer une compétence' }}</h2>
       <button class="button button-secondary" type="button" (click)="closeForm()">Annuler</button>
     </div>
 
-    <div class="form-grid">
+    <div class="field">
+      <span class="field-label">Que souhaites-tu faire ?</span>
+      <div class="type-toggle" role="group" aria-label="Type de déclaration">
+        <button
+          type="button"
+          class="pill-btn"
+          [disabled]="editingId() !== null"
+          [attr.aria-pressed]="selectedType() === 'OFFERED'"
+          (click)="selectedType.set('OFFERED')"
+        >
+          Je propose d'enseigner
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          [disabled]="editingId() !== null"
+          [attr.aria-pressed]="selectedType() === 'WANTED'"
+          (click)="selectedType.set('WANTED')"
+        >
+          Je souhaite apprendre
+        </button>
+      </div>
+    </div>
+
+    <div class="form-grid two-col">
       <div class="field">
         <label class="field-label" for="declare-skill">Compétence du catalogue</label>
         <select
@@ -49,21 +73,6 @@
           @for (s of catalogSkills(); track s.id) {
             <option [value]="s.id">{{ s.name }} ({{ s.categoryName }})</option>
           }
-        </select>
-      </div>
-
-      <div class="field">
-        <label class="field-label" for="declare-type">Type</label>
-        <select
-          id="declare-type"
-          class="input"
-          name="selectedType"
-          [disabled]="editingId() !== null"
-          [ngModel]="selectedType()"
-          (ngModelChange)="selectedType.set($event)"
-        >
-          <option value="OFFERED">Je propose d'enseigner</option>
-          <option value="WANTED">Je souhaite apprendre</option>
         </select>
       </div>
 

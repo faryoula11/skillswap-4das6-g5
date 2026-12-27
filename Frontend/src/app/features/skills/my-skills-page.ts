@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -34,6 +35,7 @@ export class MySkillsPage {
   private readonly api = inject(SkillsService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
 
   readonly currentUserId = computed(() => this.auth.user()?.id ?? '');
   readonly activeTab = signal<MySkillsTab>('profile');
@@ -198,16 +200,17 @@ export class MySkillsPage {
       });
   }
 
-  openCreateForm(): void {
+  openCreateForm(defaultType: SkillType = 'OFFERED'): void {
     this.editingId.set(null);
-    this.selectedType.set('OFFERED');
-    this.selectedLevel.set('INTERMEDIATE');
+    this.selectedType.set(defaultType);
+    this.selectedLevel.set(defaultType === 'WANTED' ? 'BEGINNER' : 'INTERMEDIATE');
     this.description.set('');
     if (!this.selectedSkillId() && this.catalogSkills().length > 0) {
       this.selectedSkillId.set(this.catalogSkills()[0].id);
     }
     this.notice.set(null);
     this.formOpen.set(true);
+    this.scrollToForm();
   }
 
   openEditForm(item: UserSkill): void {
@@ -218,6 +221,14 @@ export class MySkillsPage {
     this.description.set(item.description ?? '');
     this.notice.set(null);
     this.formOpen.set(true);
+    this.scrollToForm();
+  }
+
+  private scrollToForm(): void {
+    setTimeout(() => {
+      const el = this.document.getElementById('skill-declare-form');
+      el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }, 60);
   }
 
   closeForm(): void {
