@@ -2,8 +2,8 @@
 
 Mini-projet du module **Applications Web Distribuées (MT-41)** · **ESPRIT** · Classe **4DAS6 – Groupe 5** · Année universitaire 2026-2027
 
-> **Branche active : `integration-feriel-molka-amal`**
-> Intégration complète de **`skill-service`** (Amal Jemli), **`exchange-service`** (Feryel Bassem) et **`credit-service`** (Molka Khlaifi) derrière **`ApiGatewayE` (`:8090`)**, **`discovery-service` / Eureka (`:8761`)** et **Keycloak OAuth2/JWT (`:8180`, realm `skillswap`)**, avec **Swagger UI centralisé**.
+> **Branche active : `integration-feriel-molka-amal-emna`**
+> Intégration complète des **7 microservices métier** (`learning-service`, `skill-service`, `exchange-service`, `credit-service`, `review-service`, `forum-service`, `recommendation-service`) et du **Frontend Angular 21** derrière **`ApiGatewayE` (`:8090`)**, **`discovery-service` / Eureka (`:8761`)**, **Keycloak OAuth2/JWT (`:8180`, realm `skillswap`)** et **RabbitMQ (`skillswap.events`)**, avec **Swagger UI centralisé** et **Docker Compose global**.
 
 ---
 
@@ -23,7 +23,7 @@ Mini-projet du module **Applications Web Distribuées (MT-41)** · **ESPRIT** ·
 ## 2. Architecture & Ports de la branche intégrée
 
 ```text
-Client / Swagger Unifié
+Frontend Angular 21 (:4200) / Swagger Unifié (:8090/swagger-ui.html)
          │
          ▼
    ApiGatewayE (:8090)  ◄────────►  Keycloak (:8180 · realm: skillswap)
@@ -31,9 +31,13 @@ Client / Swagger Unifié
          ├──► discovery-service / Eureka (:8761)
          ├──► config-server (:8888, optionnel)
          │
-         ├──► MS2 · skill-service    (:8082) ──► MySQL (:3306 · skill_db) + RabbitMQ (:5672)
-         ├──► MS3 · exchange-service (:8083) ──► PostgreSQL (:5432 · skillswap_exchange_db)
-         └──► MS4 · credit-service   (:8084) ──► H2 (dev) / MySQL (:3306 · credit_db)
+         ├──► MS1 · learning-service       (:8081) ──► H2 / MySQL + RabbitMQ
+         ├──► MS2 · skill-service          (:8082) ──► MySQL (:3306 · skill_db) + RabbitMQ
+         ├──► MS3 · exchange-service       (:8083) ──► PostgreSQL (:5432 · skillswap_exchange_db) + RabbitMQ
+         ├──► MS4 · credit-service         (:8084) ──► H2 (dev) / MySQL (:3306 · credit_db) + RabbitMQ
+         ├──► MS5 · review-service         (:8085) ──► MySQL (:3306 · review_db) + RabbitMQ
+         ├──► MS6 · forum-service          (:8086) ──► MySQL (:3306 · forum_db) + RabbitMQ
+         └──► MS7 · recommendation-service (:8087) ──► Neo4j (:7687) + RabbitMQ (Python / FastAPI)
 ```
 
 ### Tableau complet des composants & ports
@@ -45,13 +49,15 @@ Client / Swagger Unifié
 | **`config-server`** | Configuration centralisée (`native` + `git`) | **`8888`** | — | Amal Jemli | ✅ Intégré (optionnel) |
 | **`ApiGatewayE`** | Point d'entrée unique, routage `lb://`, validation JWT, Swagger unifié | **`8090`** | — | Équipe | ✅ Intégré |
 | **Keycloak** | Authentification OIDC / JWT (`realm: skillswap`, client `skillswap-swagger`) | **`8180`** | — | Malek Massoudi | ✅ Configuré partout |
-| **RabbitMQ** | Bus d'événements asynchrone (`exchange: skillswap.events`) | **`5672`** / **`15672`** | AMQP / Web UI | Molka / Amal | ✅ Producteur actif sur `skill-service` |
-| **`skill-service`** | Catalogue catégories/compétences, `user-skills`, soft-delete, OpenFeign, stats | **`8082`** | **MySQL** `skill_db` (`:3306`) | **Amal Jemli** | ✅ Intégré & testé |
-| **`exchange-service`** | Cycle de vie des échanges et séances de formation | **`8083`** | **PostgreSQL** `skillswap_exchange_db` (`:5432`) | **Feryel Bassem** | ✅ Intégré |
+| **RabbitMQ** | Bus d'événements asynchrone (`exchange: skillswap.events`) | **`5672`** / **`15672`** | AMQP / Web UI | Molka / Amal | ✅ Actif sur toute la pile |
+| **`learning-service`** | Quiz, progression, badges et certificats vérifiables | **`8081`** | **H2** | **Emna Trabelsi** | ✅ Intégré & testé |
+| **`skill-service`** | Catalogue, `user-skills`, soft-delete, Cercles 2/3-Way, Market Radar + Rareté, Endorsements/Top Mentors, Doublons/Fusion, `SkillPath`, Fraîcheur offres | **`8082`** | **MySQL** `skill_db` (`:3306`) | **Amal Jemli** | ✅ Intégré & testé (20 tests) |
+| **`exchange-service`** | Cycle de vie des échanges et séances de formation | **`8083`** | **PostgreSQL** `skillswap_exchange_db` (`:5432`) | **Feryel Bassem** | ✅ Intégré & testé |
 | **`credit-service`** | Portefeuille de crédits-temps (solde, blocage, transfert, remboursement) | **`8084`** | **H2** (`dev`) / **MySQL** `credit_db` | **Molka Khlaifi** | ✅ Intégré & testé |
+| **`review-service`** | Avis, notes et publication asynchrone `review.created` / `review.deleted` | **`8085`** | **MySQL** `review_db` (`:3306`) | **Malek Massoudi** | ✅ Intégré & testé |
 | **`forum-service`** | Forum Q/R par compétence : sujets, réponses, votes, meilleure réponse, signalements, badge expert | **`8086`** | **MySQL** `forum_db` (`:3306`) | **Wiem Jlassi** | ✅ Intégré & testé |
-| **`review-service`** | Avis et notes moyennes *(à intégrer ensuite)* | **`8085`** | H2 | Malek Massoudi | ⏳ Autre branche |
-| **`recommendation-service`** | Service commun de recommandation *(à intégrer ensuite)* | **`8087`** | Neo4j | Toute l'équipe | ⏳ À venir |
+| **`recommendation-service`** | Service commun de recommandation (filtrage collaboratif + meilleurs enseignants + stats) | **`8087`** | **Neo4j** (`:7687`) · Python/FastAPI | Toute l'équipe *(coord. Amal)* | ✅ Intégré & testé (8 tests pytest) |
+| **`Frontend`** | Application Angular 21 (9 pages métier + vérification certificat) | **`4200`** | Angular 21 / Nginx | Feryel & Équipe | ✅ Intégré & testé (151 tests Vitest) |
 
 > **Note périmètre :** Conformément au retour de l'enseignante en validation de conception, `user-service` (identité portée directement par Keycloak) et `notification-service` ont été retirés de l'architecture cible.
 
@@ -61,10 +67,13 @@ Client / Swagger Unifié
 
 | Service cible (Eureka) | Préfixes routés | OpenAPI via Gateway | Sécurité Gateway |
 |---|---|---|---|
-| `SKILL-SERVICE` (`:8082`) | `/api/skills/**`, `/api/categories/**`, `/api/user-skills/**` | `/skill/v3/api-docs` | `GET /api/categories/**` et `GET /api/skills` publics ; écritures, `/api/skills/stats` (`ADMIN`) et `/api/user-skills/**` protégés JWT |
+| `SKILL-SERVICE` (`:8082`) | `/api/skills/**`, `/api/categories/**`, `/api/user-skills/**` | `/skill/v3/api-docs` | `GET /api/categories/**`, `/api/skills`, `/api/skills/{id}`, `/api/skills/{id}/path`, `/api/skills/market-radar` publics ; écritures, `/stats`, `/duplicates`, `/stale-offers` (`ADMIN`) et `/api/user-skills/**` protégés JWT |
 | `EXCHANGE-SERVICE` (`:8083`) | `/api/exchanges/**`, `/api/training-sessions/**`, `/api/auth/**` | `/exchange/v3/api-docs` | Protégé JWT Keycloak |
 | `CREDIT-SERVICE` (`:8084`) | `/api/credits/**` | `/credit/v3/api-docs` | Protégé JWT Keycloak |
-| `FORUM-SERVICE` (`:8086`) | `/api/forum/**` | `/forum/v3/api-docs` | `GET /api/forum/topics/**` publics ; écritures et `/api/forum/admin/**` (`ADMIN`) protégés JWT |
+| `REVIEW-SERVICE` (`:8085`) | `/api/reviews/**` | `/review/v3/api-docs` | Protégé JWT Keycloak |
+| `FORUM-SERVICE` (`:8086`) | `/api/forum/**` | `/forum/v3/api-docs` | `GET /api/forum/topics/**` et `/api/forum/stats` publics ; écritures et `/api/forum/admin/**` (`ADMIN`) protégés JWT |
+| `LEARNING-SERVICE` (`:8081`) | `/api/learning/**` | `/learning/v3/api-docs` | Protégé JWT Keycloak *(vérification certificat publique)* |
+| `RECOMMENDATION-SERVICE` (`:8087`) | `/api/recommendations/**` | `/recommendation/v3/api-docs` | Protégé JWT Keycloak (`USER`/`ADMIN`, `/stats` réservé `ADMIN`) |
 
 **Portail Swagger UI centralisé :** http://localhost:8090/swagger-ui.html
 *(Sélectionner **`Exchange Service`**, **`Credit Service`** ou **`Skill Service`** dans le menu déroulant en haut à droite, puis cliquer sur **Authorize** avec Keycloak OAuth2 PKCE.)*
@@ -148,7 +157,7 @@ docker compose down
 cd Backend\skill-service
 .\mvnw.cmd test
 ```
-Exécute **9 tests d'intégration** contre MySQL (`skill_db_test`) : catalogue public, recherche, `401` sans JWT, `403` sans rôle `ADMIN`, `201`/`409` ADMIN, cycle complet `UserSkill` (création, OpenFeign `GET /{id}`, soft-delete `204` → `active: false`, réactivation, publication RabbitMQ) et statistiques ADMIN.
+Exécute **20 tests d'intégration** contre MySQL (`skill_db_test`) : catalogue public, recherche, `401`/`403`/`409`/`400`, cycle complet `UserSkill` (OpenFeign, soft-delete, réactivation, RabbitMQ), consommateur idempotent `review.created`/`review.deleted`, Cercles 2-Way & 3-Way, Market Radar + Rareté, Endorsements/Badges/Top Mentors, Doublons/Fusion, `SkillPath` anti-cycle et détection des offres inactives.
 
 ---
 

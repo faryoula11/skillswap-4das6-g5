@@ -24,11 +24,9 @@ public class RabbitMQConfig {
 
     public static final String EVENTS_EXCHANGE = "skillswap.events";
 
-    // File sortante / historique des événements UserSkill
-    public static final String USERSKILL_QUEUE = "skillswap.userskill.queue";
+    // Clés de routage sortantes pour les événements UserSkill (consommées par MS6 forum-service & MS7 recommendation-service)
     public static final String ROUTING_KEY_CREATED = "userskill.created";
     public static final String ROUTING_KEY_DELETED = "userskill.deleted";
-    public static final String ROUTING_KEY_ALL = "userskill.*";
 
     // File entrante dédiée aux avis provenant de review-service (Malek)
     public static final String REVIEW_QUEUE = "skill.review.queue";
@@ -37,18 +35,6 @@ public class RabbitMQConfig {
     @Bean
     public TopicExchange skillswapEventsExchange() {
         return new TopicExchange(EVENTS_EXCHANGE, true, false);
-    }
-
-    @Bean
-    public Queue userSkillQueue() {
-        return new Queue(USERSKILL_QUEUE, true);
-    }
-
-    @Bean
-    public Binding userSkillBinding(Queue userSkillQueue, TopicExchange skillswapEventsExchange) {
-        return BindingBuilder.bind(userSkillQueue)
-                .to(skillswapEventsExchange)
-                .with(ROUTING_KEY_ALL);
     }
 
     @Bean

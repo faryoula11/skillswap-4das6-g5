@@ -248,6 +248,12 @@ class AdvancedFeaturesIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(badJson))
             .andExpect(status().isBadRequest());
+
+        // Paramètre obligatoire manquant ou mauvais type -> 400 Bad Request (pas 500)
+        mockMvc.perform(get("/api/user-skills/members").with(userJwt("member-ref-check")))
+            .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/skills/not-a-number").with(userJwt("member-ref-check")))
+            .andExpect(status().isBadRequest());
     }
 
     @Test
