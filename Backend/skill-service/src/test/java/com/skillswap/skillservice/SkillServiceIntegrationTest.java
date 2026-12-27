@@ -202,4 +202,22 @@ class SkillServiceIntegrationTest {
             .andExpect(jsonPath("$.totalSkills", greaterThan(0)))
             .andExpect(jsonPath("$.skillsByCategory", notNullValue()));
     }
+
+    @Test
+    @DisplayName("GET /api/user-skills/members - Renvoie le nom affiché des membres déjà vus (au lieu de leur identifiant)")
+    void shouldReturnDisplayNamesOfKnownMembers() throws Exception {
+        // Une première requête de « Nina » enregistre son nom depuis son JWT.
+        mockMvc.perform(get("/api/user-skills/me")
+                .with(jwt().jwt(j -> j.subject("member-nina").claim("name", "Nina Trabelsi"))
+                    .authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+            .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/user-skills/members").param("ids", "member-nina,inconnu")
+                .with(jwt().jwt(j -> j.subject("member-other"))
+                    .authorities(new SimpleGrantedAuthority("ROLE_USER"))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)))
+            .andExpect(jsonPath("$[0].userId", is("member-nina")))
+            .andExpect(jsonPath("$[0].name", is("Nina Trabelsi")));
+    }
 }
