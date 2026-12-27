@@ -126,7 +126,7 @@ describe('MySkillsPage (/mes-competences)', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Spring Boot');
     expect(el.textContent).toContain('Mentor vérifié');
-    expect(el.textContent).toContain('120 j sans mise à jour');
+    expect(el.textContent).toContain('il y a 120 j');
 
     // Confirmer la disponibilité -> PATCH /api/user-skills/10/refresh
     fixture.componentInstance.refreshOffer(10, 'Spring Boot');

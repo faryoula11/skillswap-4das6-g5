@@ -48,6 +48,7 @@ export class MySkillsPage {
   readonly swapCircles = signal<Loadable<SwapMatchingResponse>>({ state: 'loading' });
   readonly staleReport = signal<StaleSkillsReport | null>(null);
   readonly staleThresholdDays = signal(90);
+  readonly showAllFreshnessDetails = signal(false);
   readonly refreshingId = signal<number | null>(null);
 
   readonly freshnessByUserSkillId = computed(() => {
@@ -65,6 +66,14 @@ export class MySkillsPage {
     const report = this.staleReport();
     if (!report) return [];
     return report.offers.filter(item => item.freshnessStatus === 'STALE');
+  });
+
+  readonly visibleFreshnessOffers = computed(() => {
+    const report = this.staleReport();
+    if (!report) return [];
+    return this.showAllFreshnessDetails()
+      ? report.offers
+      : report.offers.filter(item => item.freshnessStatus === 'STALE');
   });
 
   // --- Compteurs Bento ---
