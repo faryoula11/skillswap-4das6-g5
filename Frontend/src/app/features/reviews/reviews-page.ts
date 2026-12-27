@@ -2,7 +2,7 @@ import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Observable, forkJoin } from 'rxjs';
+import { Observable, catchError, forkJoin, of } from 'rxjs';
 import { ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { MemberNames } from '../../core/members/member-names';
@@ -24,8 +24,7 @@ export class ReviewsPage {
   private readonly requestedExchange = Number(inject(ActivatedRoute).snapshot.queryParamMap.get('exchange')) || null;
 
   private readonly members = inject(MemberNames);
-  /** Nom affiché d'un membre (jamais son identifiant Keycloak). */
-  readonly shortMemberId = (userId: string, currentUserId?: string) => this.members.label(userId, currentUserId);
+  private readonly skills = signal(new Map<number, string>());
   readonly loading = signal(true);
   readonly saving = signal(false);
   readonly error = signal('');
@@ -45,6 +44,30 @@ export class ReviewsPage {
 
   constructor() {
     this.load();
+  }
+
+  /** Nom affiché d'un membre (jamais son identifiant Keycloak). */
+  memberName(userId: string): string {
+    return this.members.label(userId);
+  }
+
+  skillName(exchangeId: number): string {
+    const skillId = this.completed().find(e => e.id === exchangeId)?.skillId;
+    return (skillId && this.skills().get(skillId)) || 'Compétence non précisée';
+  }
+
+  stars(note: number): string {
+    const full = Math.round(note);
+    return '★'.repeat(full) + '☆'.repeat(5 - full);
+  }
+
+  private loadSkills(exchanges: Exchange[]): void {
+    for (const skillId of new Set(exchanges.map(e => e.skillId))) {
+      if (!skillId) continue;
+      this.exchanges.getSkill(skillId).pipe(catchError(() => of(null))).subscribe(skill => {
+        if (skill) this.skills.update(map => new Map(map).set(skillId, skill.name));
+      });
+    }
   }
 
   load(): void {
@@ -70,6 +93,7 @@ export class ReviewsPage {
           this.exchangeId = this.requestedExchange;
         }
         this.loading.set(false);
+        this.loadSkills(this.completed());
       },
       error: (err: HttpErrorResponse) => {
         this.error.set(reviewError(err));

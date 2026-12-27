@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { formatCredits } from '../../features/credit/credit.models';
 import { CreditService } from '../../features/credit/credit.service';
+import { RatingCard } from '../../features/reviews/rating-card';
 
 /** Raccourci de l'accueil vers une page de l'application. */
 interface QuickLink {
@@ -31,7 +32,7 @@ const VISITOR_LINKS: readonly QuickLink[] = [
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink],
+  imports: [RouterLink, RatingCard],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
