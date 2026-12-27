@@ -202,9 +202,14 @@ async def get_recommended_teachers(
     request: Request,
     skillId: int = Query(..., gt=0, description="Identifiant de la compétence recherchée"),
     limit: int = Query(default=5, ge=1, le=50, description="Nombre maximum d'enseignants (1 à 50)"),
-    _current_user: AuthenticatedUser = Depends(get_current_user),
+    current_user: AuthenticatedUser = Depends(get_current_user),
 ):
-    return await recommend_teachers_for_skill(request.app.state.neo4j_driver, skillId, limit)
+    return await recommend_teachers_for_skill(
+        request.app.state.neo4j_driver,
+        skillId,
+        limit,
+        exclude_user_id=current_user.sub,
+    )
 
 
 @app.get(

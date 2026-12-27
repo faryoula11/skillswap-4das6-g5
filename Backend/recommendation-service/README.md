@@ -15,7 +15,7 @@ Microservice commun de recommandations migré en **Python / FastAPI + Neo4j (Cyp
 | Méthode | Endpoint | Sécurité | Description |
 |---|---|---|---|
 | `GET` | `/api/recommendations/skills?userId=&limit=5` | JWT (`USER`/`ADMIN`) | Filtrage collaboratif Cypher : compétences recommandées à apprendre |
-| `GET` | `/api/recommendations/teachers?skillId=1&limit=5` | JWT (`USER`/`ADMIN`) | Meilleurs enseignants classés par note moyenne (`RATED`), échanges (`TAUGHT`) et niveau |
+| `GET` | `/api/recommendations/teachers?skillId=1&limit=5` | JWT (`USER`/`ADMIN`) | Meilleurs enseignants classés par note moyenne sur cette compétence (`RATED`), échanges (`TAUGHT`) et niveau (exclut l'utilisateur connecté) |
 | `GET` | `/api/recommendations/stats` | JWT (`ADMIN`) | Statistiques globales du graphe Neo4j (`Member`, `Skill`, relations) |
 | `GET` | `/actuator/health` & `/actuator/info` | Public | Santé & informations du service pour Eureka |
 
@@ -27,7 +27,7 @@ Microservice commun de recommandations migré en **Python / FastAPI + Neo4j (Cyp
 |---|---|---|---|---|
 | **Amal** | `skill-service` | `userskill.*` | `recommendation.userskill.queue` | `OFFERS` / `WANTS` |
 | **Feryel** | `exchange-service` | `exchange.completed` | `recommendation.exchange.queue` | `LEARNED` / `TAUGHT` |
-| **Malek** | `review-service` | `review.created` | `recommendation.review.queue` | `RATED {score}` |
+| **Malek** | `review-service` | `review.created`, `review.deleted` | `recommendation.review.queue` | `RATED {score, skillId}` créé / supprimé |
 | **Wiem** | `forum-service` | `forum.topic.created` | `recommendation.forum.queue` | `ASKED_ABOUT {topicId}` (pris en compte dans le filtrage collaboratif) |
 
 ---

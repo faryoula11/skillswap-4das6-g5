@@ -136,6 +136,24 @@ async def record_review_created(driver, event: ReviewCreatedEvent):
     )
 
 
+async def remove_review_rating(driver, event: ReviewCreatedEvent):
+    """Supprime la relation RATED dans Neo4j depuis review.deleted (review-service)."""
+    cypher = """
+        MATCH (r:Member {userId: $reviewerId})-[rt:RATED {exchangeId: $exchangeId}]->(t:Member {userId: $reviewedId})
+        DELETE rt
+    """
+
+    await driver.execute_query(
+        cypher,
+        parameters_={
+            "reviewerId": event.reviewerId,
+            "reviewedId": event.reviewedId,
+            "exchangeId": event.exchangeId or 0,
+        },
+        database_="neo4j",
+    )
+
+
 async def record_forum_topic_created(driver, event: ForumTopicCreatedEvent):
     """Crée la relation ASKED_ABOUT depuis forum.topic.created (forum-service) :
     le membre a posé une question sur cette compétence = signal d'intérêt."""
@@ -253,12 +271,16 @@ async def recommend_teachers_for_skill(
     driver,
     skill_id: int,
     limit: int = 5,
+    exclude_user_id: str | None = None,
 ) -> List[RecommendedTeacherResponse]:
     safe_limit = max(1, min(limit, 50))
+    normalized_exclude = exclude_user_id.strip() if exclude_user_id and exclude_user_id.strip() else None
 
     cypher = """
         MATCH (t:Member)-[o:OFFERS]->(s:Skill {skillId: $skillId})
+        WHERE $excludeUserId IS NULL OR t.userId <> $excludeUserId
         OPTIONAL MATCH ()-[r:RATED]->(t)
+        WHERE r.skillId = $skillId OR r.skillId = 0
         OPTIONAL MATCH (t)-[taught:TAUGHT]->(s)
         WITH t, s, o,
              coalesce(avg(r.score), 0.0) AS avgRating,
@@ -280,7 +302,11 @@ async def recommend_teachers_for_skill(
 
     records, _, _ = await driver.execute_query(
         cypher,
-        parameters_={"skillId": skill_id, "limit": safe_limit},
+        parameters_={
+            "skillId": skill_id,
+            "limit": safe_limit,
+            "excludeUserId": normalized_exclude,
+        },
         database_="neo4j",
     )
 

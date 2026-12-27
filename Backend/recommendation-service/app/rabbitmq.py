@@ -15,6 +15,7 @@ from app.graph_service import (
     record_exchange_completed,
     record_forum_topic_created,
     record_review_created,
+    remove_review_rating,
     remove_user_skill_relation,
     upsert_user_skill,
 )
@@ -31,13 +32,14 @@ USERSKILL_ROUTING_KEY = "userskill.*"
 
 REVIEW_QUEUE = "recommendation.review.queue"
 REVIEW_ROUTING_KEY = "review.created"
+REVIEW_ROUTING_KEYS = ("review.created", "review.deleted")
 
 FORUM_QUEUE = "recommendation.forum.queue"
 FORUM_ROUTING_KEY = "forum.topic.created"
 
 
 async def start_consumers(driver):
-    """Démarre les 4 consommateurs RabbitMQ (exchange.completed, userskill.*, review.created, forum.topic.created)."""
+    """Démarre les 4 consommateurs RabbitMQ (exchange.completed, userskill.*, review.created/deleted, forum.topic.created)."""
     connection = await aio_pika.connect_robust(
         os.getenv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")
     )
@@ -134,10 +136,11 @@ async def start_consumers(driver):
         log.info("Consommateur RabbitMQ actif : %s (%s)", USERSKILL_QUEUE, USERSKILL_ROUTING_KEY)
 
         # -----------------------------------------------------------------
-        # 3. Consommateur Malek : review.created -> RATED
+        # 3. Consommateur Malek : review.created / review.deleted -> RATED
         # -----------------------------------------------------------------
         review_queue = await channel.declare_queue(REVIEW_QUEUE, durable=True)
-        await review_queue.bind(exchange, routing_key=REVIEW_ROUTING_KEY)
+        for routing_key in REVIEW_ROUTING_KEYS:
+            await review_queue.bind(exchange, routing_key=routing_key)
         processed_review_ids: set[str] = set()
 
         async def handle_review_message(message):
@@ -145,29 +148,47 @@ async def start_consumers(driver):
                 try:
                     event = ReviewCreatedEvent.model_validate_json(message.body)
                 except ValidationError:
-                    log.warning("Événement review.created invalide")
+                    log.warning("Événement review invalide")
                     return
 
                 if event.eventId and event.eventId in processed_review_ids:
-                    log.info("Événement review.created déjà traité : %s", event.eventId)
+                    log.info("Événement review déjà traité : %s", event.eventId)
                     return
 
+                event_type = (
+                    event.eventType
+                    or getattr(message, "routing_key", None)
+                    or "review.created"
+                ).strip().lower()
+
                 try:
-                    await record_review_created(driver, event)
+                    if event_type == "review.deleted":
+                        await remove_review_rating(driver, event)
+                    elif event_type == "review.created":
+                        if event.rating is None:
+                            log.warning("Événement review.created sans rating ignoré")
+                            return
+                        await record_review_created(driver, event)
+                    else:
+                        log.warning("Type d'événement review inconnu : %s", event_type)
+                        return
+
                     if event.eventId:
                         processed_review_ids.add(event.eventId)
                     log.info(
-                        "Neo4j mis à jour [review.created] : reviewedId=%s, rating=%s",
+                        "Neo4j mis à jour [%s] : reviewedId=%s, exchangeId=%s, rating=%s",
+                        event_type,
                         event.reviewedId,
+                        event.exchangeId,
                         event.rating,
                     )
                 except Exception:
-                    log.exception("Erreur de traitement review.created")
+                    log.exception("Erreur de traitement %s", event_type)
                     await asyncio.sleep(2)
                     raise
 
         await review_queue.consume(handle_review_message)
-        log.info("Consommateur RabbitMQ actif : %s (%s)", REVIEW_QUEUE, REVIEW_ROUTING_KEY)
+        log.info("Consommateur RabbitMQ actif : %s (%s)", REVIEW_QUEUE, ", ".join(REVIEW_ROUTING_KEYS))
 
         # -----------------------------------------------------------------
         # 4. Consommateur Wiem : forum.topic.created -> ASKED_ABOUT

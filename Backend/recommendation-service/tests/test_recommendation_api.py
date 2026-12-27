@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import AsyncMock
 
 import pytest
@@ -10,6 +11,7 @@ from app.events import (
     ReviewCreatedEvent,
     UserSkillEvent,
 )
+from app.graph_service import remove_review_rating
 from app.main import app
 from app.security import AuthenticatedUser, extract_keycloak_roles, get_current_user
 
@@ -45,6 +47,7 @@ def test_events_validation_and_aliases():
     rev = ReviewCreatedEvent.model_validate(
         {
             "eventId": "e3",
+            "eventType": "review.created",
             "exchangeId": 42,
             "reviewerId": "feryel-sub",
             "ratedUserId": "amal-sub",
@@ -54,6 +57,41 @@ def test_events_validation_and_aliases():
     )
     assert rev.reviewedId == "amal-sub"
     assert rev.rating == 5
+    assert rev.eventType == "review.created"
+
+    rev_deleted = ReviewCreatedEvent.model_validate(
+        {
+            "eventId": "e4",
+            "eventType": "review.deleted",
+            "exchangeId": 42,
+            "reviewerId": "feryel-sub",
+            "reviewedId": "amal-sub",
+            "skillId": 1,
+        }
+    )
+    assert rev_deleted.eventType == "review.deleted"
+    assert rev_deleted.rating is None
+
+
+def test_remove_review_rating_deletes_rated_relation():
+    fake_driver = AsyncMock()
+    event = ReviewCreatedEvent(
+        eventId="e5",
+        eventType="review.deleted",
+        exchangeId=42,
+        reviewerId="feryel-sub",
+        reviewedId="amal-sub",
+        skillId=1,
+    )
+    asyncio.run(remove_review_rating(fake_driver, event))
+    fake_driver.execute_query.assert_awaited_once()
+    cypher, kwargs = fake_driver.execute_query.call_args.args[0], fake_driver.execute_query.call_args.kwargs
+    assert "DELETE rt" in cypher
+    assert kwargs["parameters_"] == {
+        "reviewerId": "feryel-sub",
+        "reviewedId": "amal-sub",
+        "exchangeId": 42,
+    }
 
 
 def test_forum_event_envelope_is_flattened():
@@ -119,7 +157,7 @@ def test_recommend_skills_and_teachers_with_mocked_neo4j():
         fake_driver.execute_query.return_value = (
             [
                 {
-                    "userId": "amal-sub",
+                    "userId": "feryel-sub",
                     "skillId": 1,
                     "skillName": "Spring Boot",
                     "level": "EXPERT",
@@ -133,8 +171,14 @@ def test_recommend_skills_and_teachers_with_mocked_neo4j():
         resp_teachers = client.get("/api/recommendations/teachers?skillId=1&limit=5")
         assert resp_teachers.status_code == 200
         teachers = resp_teachers.json()
-        assert teachers[0]["userId"] == "amal-sub"
+        assert teachers[0]["userId"] == "feryel-sub"
         assert teachers[0]["averageRating"] == 4.9
+
+        teacher_cypher = fake_driver.execute_query.call_args.args[0]
+        teacher_params = fake_driver.execute_query.call_args.kwargs["parameters_"]
+        assert "r.skillId = $skillId OR r.skillId = 0" in teacher_cypher
+        assert "t.userId <> $excludeUserId" in teacher_cypher
+        assert teacher_params == {"skillId": 1, "limit": 5, "excludeUserId": "amal-sub"}
     finally:
         app.dependency_overrides.clear()
 

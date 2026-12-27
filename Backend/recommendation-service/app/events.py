@@ -35,10 +35,11 @@ class UserSkillEvent(BaseModel):
 
 
 class ReviewCreatedEvent(BaseModel):
-    """Contrat JSON publié par review-service (Malek) sur skillswap.events (review.created)."""
+    """Contrat JSON publié par review-service (Malek) sur skillswap.events (review.created / review.deleted)."""
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     eventId: str | None = None
+    eventType: str | None = None
     reviewId: int | None = None
     exchangeId: int | None = None
 
@@ -49,12 +50,16 @@ class ReviewCreatedEvent(BaseModel):
     )
 
     skillId: int | None = None
-    rating: int = Field(
+    rating: int | None = Field(
+        default=None,
         ge=1,
         le=5,
         validation_alias=AliasChoices("rating", "score"),
     )
     occurredAt: datetime | None = None
+
+
+ReviewEvent = ReviewCreatedEvent
 
 
 class ForumTopicCreatedEvent(BaseModel):
