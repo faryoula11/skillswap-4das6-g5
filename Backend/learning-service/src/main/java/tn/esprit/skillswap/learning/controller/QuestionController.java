@@ -1,5 +1,7 @@
 package tn.esprit.skillswap.learning.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -26,7 +28,14 @@ public class QuestionController {
         this.service = service;
     }
 
-    /** 200, 400, 401, 403, 404, 409 - Modifier une question (options remplacees). */
+    @Operation(summary = "Modifier une question",
+            description = "Les options sont remplacees. Quiz en brouillon seulement, par son createur ou un ADMIN.")
+    @ApiResponse(responseCode = "200", description = "Question modifiee")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @PutMapping("/{id}")
     public QuizResponse.QuestionResponse update(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -36,7 +45,14 @@ public class QuestionController {
         return service.updateQuestion(id, request, userId, Auth.isAdmin(roles));
     }
 
-    /** 204, 401, 403, 404, 409 - Supprimer une question. */
+    @Operation(summary = "Supprimer une question",
+            description = "Quiz en brouillon seulement, par son createur ou un ADMIN.")
+    @ApiResponse(responseCode = "204", description = "Question supprimee")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
             @RequestHeader(Auth.USER_ID) String userId,

@@ -15,7 +15,7 @@ attribue un badge de réussite et suit la progression de chaque apprenant.
 ## Lancer
 
 ```bash
-mvn test              # 50 tests (6 unitaires, 2 RabbitMQ, 9 exchange-service, 3 skill-service, 4 JWT, 26 d'API)
+mvn test              # 54 tests (6 unitaires, 2 RabbitMQ, 9 exchange-service, 3 skill-service, 4 JWT, 26 d'API, 4 OpenAPI)
 mvn spring-boot:run   # http://localhost:8081
 ```
 
@@ -134,6 +134,13 @@ Un client ne peut donc pas se faire passer pour un autre utilisateur ni s'ajoute
 | GET | `/api/certificates/verify/{code}` | Vérification publique, sans token | 200, 404 |
 | PATCH | `/api/certificates/{id}/revoke` | Révoquer `{"reason": …}` (ADMIN) | 200, 400, 401, 403, 404, 409 |
 
+### Documentation OpenAPI
+
+- Via la Gateway : http://localhost:8090/swagger-ui.html
+- Chaque opération a un résumé, ses codes de retour et un exemple. Les réponses d'erreur (400, 401, 403, 404, 409) sont définies une seule fois dans `OpenApiConfig`, au format Problem Details.
+- **Authorize** : connexion Keycloak, ou jeton `bearer` collé à la main.
+- `OpenApiDocTests` fait échouer le build si une opération n'est plus documentée.
+
 ## Règles métier
 
 - Un quiz est modifiable seulement en `DRAFT` ; il n'est passable qu'une fois `PUBLISHED`.
@@ -240,6 +247,13 @@ npm test -- --watch=false
 ```
 
 Le client Keycloak `skillswap-frontend` est dans `learning-keycloak/skillswap-realm.json`. Les noms de compétences et la liste des échanges terminés viennent de skill-service et d'exchange-service ; s'ils ne répondent pas, l'interface affiche ou demande le numéro.
+
+## Intégration continue (GitHub Actions)
+
+[`learning-service-ci.yml`](../../.github/workflows/learning-service-ci.yml) se lance à chaque push ou pull request qui modifie ce module :
+
+1. **tests** : compilation et tests Maven avec Java 17, rapports gardés 7 jours ;
+2. **docker** (seulement si les tests passent) : construction de l'image, démarrage du conteneur, puis vérification de `/actuator/health`, de la documentation OpenAPI et du 401 sans identité.
 
 ## Docker
 
