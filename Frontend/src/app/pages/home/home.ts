@@ -20,8 +20,7 @@ const MEMBER_LINKS: readonly QuickLink[] = [
   { path: '/apprentissage', title: 'Mon apprentissage', text: 'Suis tes quiz et ta progression.', icon: '↗', tone: 'lime' },
   { path: '/forum', title: 'Forum', text: 'Pose une question à la communauté.', icon: '?', tone: 'peach' },
   { path: '/recommandations', title: 'Pour toi', text: 'Découvre tes recommandations.', icon: '✳', tone: 'peach' },
-  { path: '/avis', title: 'Mes avis', text: 'Note tes échanges terminés.', icon: '★', tone: 'lavender' },
-  { path: '/profil', title: 'Mon profil', text: 'Ton nom, ton avatar, ton compte.', icon: '◉', tone: 'lime' },
+    { path: '/profil', title: 'Mon profil', text: 'Ton nom, ton avatar, ton compte.', icon: '◉', tone: 'lime' },
 ];
 
 /** Raccourcis d'un visiteur : seulement les pages publiques. */

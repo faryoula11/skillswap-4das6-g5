@@ -218,6 +218,7 @@
                             </span>
                           }
                           <p class="skill-desc">{{ m.description || 'Disponible pour partager cette compétence.' }}</p>
+                          <app-mentor-rating [userId]="m.userId" />
                           <div class="mentor-actions">
                             @if (m.userId !== currentUserId()) {
                               <button

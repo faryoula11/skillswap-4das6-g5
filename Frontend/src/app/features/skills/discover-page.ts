@@ -26,10 +26,11 @@ import { SkillsService, extractApiError } from './skills.service';
 type DiscoverTab = 'catalog' | 'radar' | 'mentors' | 'admin';
 
 import { MemberNames } from '../../core/members/member-names';
+import { MentorRating } from '../reviews/mentor-rating';
 
 @Component({
   selector: 'app-discover-page',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, MentorRating],
   templateUrl: './discover-page.html',
   styleUrl: './discover-page.scss',
 })
