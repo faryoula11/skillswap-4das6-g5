@@ -1,0 +1,106 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: learning-service
+spec:
+  # Une seule instance au premier demarrage : elle cree les tables et les badges.
+  # demo.sh passe ensuite a 2 instances (kubectl scale).
+  replicas: 1
+  selector:
+    matchLabels:
+      app: learning-service
+  template:
+    metadata:
+      labels:
+        app: learning-service
+    spec:
+      containers:
+        - name: learning-service
+          image: docker.io/library/learning-service:k8s
+          imagePullPolicy: Never   # image construite et chargee par demo.sh, pas de registre
+          ports:
+            - containerPort: 8081
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://learning-db:5432/learningdb
+            - name: SPRING_DATASOURCE_USERNAME
+              value: learning
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: learning-db
+                  key: password
+            - name: SPRING_H2_CONSOLE_ENABLED
+              value: "false"
+            # Kubernetes fait deja la decouverte (Service) et la configuration (env)
+            - name: EUREKA_CLIENT_ENABLED
+              value: "false"
+            - name: SPRING_CLOUD_CONFIG_ENABLED
+              value: "false"
+            # /actuator/info renvoie le nom du pod : on voit quelle instance repond
+            - name: INFO_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: MANAGEMENT_INFO_ENV_ENABLED
+              value: "true"
+            - name: MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE
+              value: health,info
+            - name: MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED
+              value: "true"
+            - name: MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE
+              value: readinessState,db
+            # Arret propre : les requetes en cours se terminent
+            - name: SERVER_SHUTDOWN
+              value: graceful
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:MaxRAMPercentage=60
+          # Laisse le temps de demarrer (5 min au maximum)
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+            periodSeconds: 5
+            failureThreshold: 60
+          # Echec : le pod ne recoit plus de requetes (la base est verifiee ici)
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8081
+            periodSeconds: 5
+            timeoutSeconds: 5
+          # Echec repete : Kubernetes redemarre le conteneur
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+            periodSeconds: 10
+            timeoutSeconds: 5
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]   # le Service retire le pod avant l'arret
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+---
+# Adresse stable devant toutes les instances, avec repartition de charge
+apiVersion: v1
+kind: Service
+metadata:
+  name: learning-service
+spec:
+  type: NodePort
+  selector:
+    app: learning-service
+  ports:
+    - port: 8081
+      targetPort: 8081
+      nodePort: 30081
