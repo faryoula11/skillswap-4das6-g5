@@ -200,6 +200,12 @@ export class MySkillsPage {
       });
   }
 
+  selectFormType(type: SkillType): void {
+    if (this.editingId() !== null) return;
+    this.selectedType.set(type);
+    this.selectedLevel.set(type === 'WANTED' ? 'BEGINNER' : 'INTERMEDIATE');
+  }
+
   openCreateForm(defaultType: SkillType = 'OFFERED'): void {
     this.editingId.set(null);
     this.selectedType.set(defaultType);

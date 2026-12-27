@@ -9,6 +9,7 @@
   margin-bottom: var(--space-5);
 }
 .intro p { margin: var(--space-2) 0 0; color: var(--color-muted); max-width: 68ch; }
+.intro-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 .statistics {
   display: grid;
@@ -41,7 +42,8 @@
 .declare-form { display: grid; gap: var(--space-4); margin-bottom: var(--space-5); scroll-margin-top: 84px; }
 .form-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .type-toggle { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.type-toggle .pill-btn { flex: 1 1 200px; justify-content: center; }
+.type-toggle .button { flex: 1 1 220px; }
+.readonly-type { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 .form-grid.two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .form-actions { display: flex; justify-content: flex-end; }

@@ -3,7 +3,10 @@
     <h1 class="page-title">Mes compétences</h1>
     <p>Déclare ce que tu sais enseigner et ce que tu veux apprendre, puis découvre les membres avec qui échanger.</p>
   </div>
-  <button class="button button-primary" type="button" (click)="openCreateForm()">+ Déclarer une compétence</button>
+  <div class="intro-actions">
+    <button class="button button-primary" type="button" (click)="openCreateForm('OFFERED')">+ J'enseigne</button>
+    <button class="button button-secondary" type="button" (click)="openCreateForm('WANTED')">+ Je souhaite apprendre</button>
+  </div>
 </header>
 
 <section class="statistics" aria-label="Synthèse de mes compétences">
@@ -37,26 +40,37 @@
 
     <div class="field">
       <span class="field-label">Que souhaites-tu faire ?</span>
-      <div class="type-toggle" role="group" aria-label="Type de déclaration">
-        <button
-          type="button"
-          class="pill-btn"
-          [disabled]="editingId() !== null"
-          [attr.aria-pressed]="selectedType() === 'OFFERED'"
-          (click)="selectedType.set('OFFERED')"
-        >
-          Je propose d'enseigner
-        </button>
-        <button
-          type="button"
-          class="pill-btn"
-          [disabled]="editingId() !== null"
-          [attr.aria-pressed]="selectedType() === 'WANTED'"
-          (click)="selectedType.set('WANTED')"
-        >
-          Je souhaite apprendre
-        </button>
-      </div>
+      @if (editingId() !== null) {
+        <div class="readonly-type">
+          <span class="badge" [class.badge-success]="selectedType() === 'OFFERED'" [class.badge-info]="selectedType() === 'WANTED'">
+            {{ selectedType() === 'OFFERED' ? "Je propose d'enseigner" : 'Je souhaite apprendre' }}
+          </span>
+          <span class="field-hint">En modification, seuls le niveau et la description changent.</span>
+        </div>
+      } @else {
+        <div class="type-toggle" role="group" aria-label="Type de déclaration">
+          <button
+            type="button"
+            class="button"
+            [class.button-primary]="selectedType() === 'OFFERED'"
+            [class.button-secondary]="selectedType() !== 'OFFERED'"
+            [attr.aria-pressed]="selectedType() === 'OFFERED'"
+            (click)="selectFormType('OFFERED')"
+          >
+            {{ selectedType() === 'OFFERED' ? '✓ ' : '' }}Je propose d'enseigner
+          </button>
+          <button
+            type="button"
+            class="button"
+            [class.button-primary]="selectedType() === 'WANTED'"
+            [class.button-secondary]="selectedType() !== 'WANTED'"
+            [attr.aria-pressed]="selectedType() === 'WANTED'"
+            (click)="selectFormType('WANTED')"
+          >
+            {{ selectedType() === 'WANTED' ? '✓ ' : '' }}Je souhaite apprendre
+          </button>
+        </div>
+      }
     </div>
 
     <div class="form-grid two-col">
@@ -106,7 +120,15 @@
 
     <div class="form-actions">
       <button class="button button-primary" type="submit" [disabled]="saving() || !selectedSkillId()">
-        {{ saving() ? 'Enregistrement…' : (editingId() ? 'Enregistrer les modifications' : 'Ajouter à mes compétences') }}
+        {{
+          saving()
+            ? 'Enregistrement…'
+            : editingId()
+              ? 'Enregistrer les modifications'
+              : selectedType() === 'WANTED'
+                ? 'Ajouter à ce que je souhaite apprendre'
+                : "Ajouter à ce que j'enseigne"
+        }}
       </button>
     </div>
   </form>
@@ -271,7 +293,10 @@
         <div class="card state-card">
           <h3>Aucun cercle d'échange détecté pour l'instant</h3>
           <p>Assure-toi d'avoir déclaré au moins une compétence <strong>proposée</strong> et une compétence <strong>recherchée</strong>.</p>
-          <button class="button button-primary" type="button" (click)="openCreateForm()">+ Déclarer une compétence</button>
+          <div class="intro-actions">
+    <button class="button button-primary" type="button" (click)="openCreateForm('OFFERED')">+ J'enseigne</button>
+    <button class="button button-secondary" type="button" (click)="openCreateForm('WANTED')">+ Je souhaite apprendre</button>
+  </div>
         </div>
       } @else {
         @if (cState.value.triangularCircles.length > 0) {
