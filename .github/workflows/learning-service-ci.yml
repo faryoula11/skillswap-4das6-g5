@@ -1,4 +1,4 @@
-# CI de learning-service : tests, puis construction et essai de l'image Docker.
+# CI de learning-service : tests, puis essai de l'image Docker et du deploiement Kubernetes.
 # Se lance seulement quand le module (ou ce fichier) change, ou a la main (onglet Actions).
 name: learning-service CI
 
@@ -73,3 +73,21 @@ jobs:
       - name: Afficher les logs si echec
         if: failure()
         run: docker logs learning
+
+  kubernetes:
+    name: Deploiement Kubernetes
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Creer un cluster temporaire (kind)
+        run: kind create cluster --name learning --wait 120s
+      - name: Deployer et jouer le scenario (charge, panne, base)
+        run: bash Backend/learning-service/k8s/demo.sh tout
+      - name: Diagnostic si echec
+        if: failure()
+        run: |
+          kubectl -n learning get pods,svc,pvc -o wide
+          kubectl -n learning describe pods
+          kubectl -n learning logs -l app=learning-service --tail=100 --prefix

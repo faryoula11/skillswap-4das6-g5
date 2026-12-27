@@ -248,12 +248,37 @@ npm test -- --watch=false
 
 Le client Keycloak `skillswap-frontend` est dans `learning-keycloak/skillswap-realm.json`. Les noms de compétences et la liste des échanges terminés viennent de skill-service et d'exchange-service ; s'ils ne répondent pas, l'interface affiche ou demande le numéro.
 
+## Kubernetes
+
+Le dossier [`k8s/`](k8s) déploie le service sur un cluster (KillerCoda, kind...) avec sa base PostgreSQL :
+
+| Fichier | Contenu |
+|---|---|
+| `postgres.yaml` | base `learningdb`, volume persistant, Service interne |
+| `learning-service.yaml` | Deployment (sondes de santé, limites de ressources), Service `NodePort` 30081 |
+| `demo.sh` | construction de l'image, déploiement et scénario de démonstration |
+
+```bash
+bash k8s/demo.sh tout        # tout le scénario, ou étape par étape :
+bash k8s/demo.sh image       # construire l'image et la charger dans le cluster
+bash k8s/demo.sh deployer    # base + service, puis 2 instances
+bash k8s/demo.sh charge      # répartition de charge entre les 2 instances
+bash k8s/demo.sh panne       # supprimer une instance pendant que des requêtes arrivent
+bash k8s/demo.sh base        # supprimer le pod PostgreSQL : les données restent
+bash k8s/demo.sh nettoyer    # tout supprimer
+```
+
+- Avec H2 en mémoire, chaque instance aurait ses propres données : ici les instances partagent PostgreSQL. Sans Kubernetes, H2 reste la base par défaut.
+- Dans ce déploiement, le Service Kubernetes remplace Eureka et `lb://`. La Gateway et Keycloak ne sont pas déployés : l'identité est envoyée avec l'en-tête `X-User-Id`, comme en appel direct.
+- Le mot de passe de la base est généré au déploiement et gardé dans un Secret, il n'est pas dans le dépôt.
+
 ## Intégration continue (GitHub Actions)
 
 [`learning-service-ci.yml`](../../.github/workflows/learning-service-ci.yml) se lance à chaque push ou pull request qui modifie ce module :
 
 1. **tests** : compilation et tests Maven avec Java 17, rapports gardés 7 jours ;
-2. **docker** (seulement si les tests passent) : construction de l'image, démarrage du conteneur, puis vérification de `/actuator/health`, de la documentation OpenAPI et du 401 sans identité.
+2. **docker** (seulement si les tests passent) : construction de l'image, démarrage du conteneur, puis vérification de `/actuator/health`, de la documentation OpenAPI et du 401 sans identité ;
+3. **kubernetes** (seulement si les tests passent) : création d'un cluster temporaire (kind) et exécution de `k8s/demo.sh tout`.
 
 ## Docker
 

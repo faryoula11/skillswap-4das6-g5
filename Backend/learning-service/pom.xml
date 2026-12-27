@@ -41,6 +41,12 @@
             <artifactId>h2</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- PostgreSQL : utilise dans Kubernetes (k8s/), ou plusieurs instances partagent la meme base. H2 reste la base par defaut. -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
         <!-- Client Spring Cloud Config : lit la configuration servie par learning-config-server (port 8888) -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
