@@ -7,3 +7,9 @@ form { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
 section .section-title { margin-top: 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.stars, .rating label { color: #e8a000; font-size: 1.4rem; }
+.rating { border: 0; padding: 0; }
+.rating label { position: relative; cursor: pointer; color: var(--color-muted); padding-right: 4px; }
+.rating label.on { color: #e8a000; }
+.rating input { position: absolute; opacity: 0; }
+.rating label:focus-within { outline: 2px solid currentColor; }

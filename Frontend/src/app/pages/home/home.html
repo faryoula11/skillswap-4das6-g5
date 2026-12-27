@@ -19,6 +19,9 @@
     <a routerLink="/mes-echanges" class="card card-interactive exchange-card">
       <div><h2>Mes échanges</h2><p>Demandes et séances</p></div><span class="round-arrow" aria-hidden="true">→</span>
     </a>
+    @if (auth.user()) {
+      <app-rating-card />
+    }
   </div>
 </section>
 <section class="quick-section">
