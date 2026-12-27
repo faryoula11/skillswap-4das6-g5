@@ -1,5 +1,7 @@
 package tn.esprit.skillswap.learning.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -33,25 +35,41 @@ public class BadgeController {
         this.service = service;
     }
 
-    /** 200 - Catalogue des badges, du plus facile au plus difficile. */
+    @Operation(summary = "Catalogue des badges",
+            description = "Du plus facile au plus difficile a obtenir.")
+    @ApiResponse(responseCode = "200", description = "Liste des badges")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
     @GetMapping
     public List<BadgeResponse> list() {
         return service.list();
     }
 
-    /** 200, 401 - Mes badges obtenus. */
+    @Operation(summary = "Mes badges obtenus",
+            description = "Badges de l'utilisateur connecte.")
+    @ApiResponse(responseCode = "200", description = "Liste des badges obtenus")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
     @GetMapping("/me")
     public List<UserBadgeResponse> mine(@RequestHeader(Auth.USER_ID) String userId) {
         return service.myBadges(userId);
     }
 
-    /** 200, 404 - Un badge du catalogue par son id. */
+    @Operation(summary = "Consulter un badge du catalogue")
+    @ApiResponse(responseCode = "200", description = "Badge trouve")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
     @GetMapping("/{id}")
     public BadgeResponse get(@PathVariable Long id) {
         return service.get(id);
     }
 
-    /** 201, 400, 401, 403, 409 - Creer un badge (ADMIN). */
+    @Operation(summary = "Creer un badge (ADMIN)",
+            description = "Le code du badge doit etre unique.")
+    @ApiResponse(responseCode = "201", description = "Badge cree")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @PostMapping
     public ResponseEntity<BadgeResponse> create(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -63,7 +81,14 @@ public class BadgeController {
         return ResponseEntity.created(location).body(created);
     }
 
-    /** 200, 400, 401, 403, 404, 409 - Modifier un badge (ADMIN). */
+    @Operation(summary = "Modifier un badge (ADMIN)",
+            description = "Le code du badge doit rester unique.")
+    @ApiResponse(responseCode = "200", description = "Badge modifie")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @PutMapping("/{id}")
     public BadgeResponse update(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -73,7 +98,14 @@ public class BadgeController {
         return service.update(id, request, Auth.isAdmin(roles));
     }
 
-    /** 204, 401, 403, 404, 409 - Supprimer un badge (ADMIN). */
+    @Operation(summary = "Supprimer un badge (ADMIN)",
+            description = "Impossible si le badge a deja ete attribue.")
+    @ApiResponse(responseCode = "204", description = "Badge supprime")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
             @RequestHeader(Auth.USER_ID) String userId,

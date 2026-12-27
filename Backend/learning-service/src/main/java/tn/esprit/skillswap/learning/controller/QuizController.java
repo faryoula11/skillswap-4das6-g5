@@ -1,5 +1,7 @@
 package tn.esprit.skillswap.learning.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -40,7 +42,11 @@ public class QuizController {
         this.service = service;
     }
 
-    /** 201, 400 - Creer un quiz (statut DRAFT). */
+    @Operation(summary = "Creer un quiz",
+            description = "Le quiz est cree en brouillon (DRAFT). L'appelant en devient le createur.")
+    @ApiResponse(responseCode = "201", description = "Quiz cree")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
     @PostMapping
     public ResponseEntity<QuizResponse> create(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -51,7 +57,11 @@ public class QuizController {
         return ResponseEntity.created(location).body(created);
     }
 
-    /** 200, 400 - Rechercher des quiz (pagine), filtres facultatifs skillId et status. */
+    @Operation(summary = "Rechercher des quiz",
+            description = "Liste paginee. Filtres facultatifs : skillId et status.")
+    @ApiResponse(responseCode = "200", description = "Page de quiz")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
     @GetMapping
     public PageResponse<QuizSummary> search(
             @RequestParam(required = false) Long skillId,
@@ -61,7 +71,13 @@ public class QuizController {
         return service.search(skillId, status, page, size);
     }
 
-    /** 200, 401, 403, 404 - Vue complete avec les bonnes reponses (createur ou ADMIN). */
+    @Operation(summary = "Consulter un quiz complet",
+            description = "Avec les bonnes reponses : reserve au createur ou a un ADMIN.")
+    @ApiResponse(responseCode = "200", description = "Quiz trouve")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
     @GetMapping("/{id}")
     public QuizResponse get(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -70,13 +86,26 @@ public class QuizController {
         return service.get(id, userId, Auth.isAdmin(roles));
     }
 
-    /** 200, 404, 409 - Vue apprenant sans les bonnes reponses (quiz publie). */
+    @Operation(summary = "Afficher un quiz a passer",
+            description = "Vue apprenant, sans les bonnes reponses. Le quiz doit etre publie.")
+    @ApiResponse(responseCode = "200", description = "Quiz a passer")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @GetMapping("/{id}/take")
     public QuizTakeResponse take(@PathVariable Long id) {
         return service.getForTake(id);
     }
 
-    /** 200, 400, 401, 403, 404, 409 - Modifier un quiz en brouillon. */
+    @Operation(summary = "Modifier un quiz",
+            description = "Quiz en brouillon seulement, par son createur ou un ADMIN.")
+    @ApiResponse(responseCode = "200", description = "Quiz modifie")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @PutMapping("/{id}")
     public QuizResponse update(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -86,7 +115,14 @@ public class QuizController {
         return service.update(id, request, userId, Auth.isAdmin(roles));
     }
 
-    /** 204, 401, 403, 404, 409 - Supprimer un quiz sans tentative. */
+    @Operation(summary = "Supprimer un quiz",
+            description = "Impossible si le quiz a deja des tentatives.")
+    @ApiResponse(responseCode = "204", description = "Quiz supprime")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -96,7 +132,14 @@ public class QuizController {
         return ResponseEntity.noContent().build();
     }
 
-    /** 200, 401, 403, 404, 409 - Publier : le quiz devient passable. */
+    @Operation(summary = "Publier un quiz",
+            description = "DRAFT devient PUBLISHED. Il faut au moins une question.")
+    @ApiResponse(responseCode = "200", description = "Quiz publie")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @PatchMapping("/{id}/publish")
     public QuizResponse publish(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -105,7 +148,14 @@ public class QuizController {
         return service.publish(id, userId, Auth.isAdmin(roles));
     }
 
-    /** 200, 401, 403, 404, 409 - Archiver un quiz publie. */
+    @Operation(summary = "Archiver un quiz",
+            description = "PUBLISHED devient ARCHIVED.")
+    @ApiResponse(responseCode = "200", description = "Quiz archive")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @PatchMapping("/{id}/archive")
     public QuizResponse archive(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -114,7 +164,14 @@ public class QuizController {
         return service.archive(id, userId, Auth.isAdmin(roles));
     }
 
-    /** 201, 400, 401, 403, 404, 409 - Ajouter une question a un quiz en brouillon. */
+    @Operation(summary = "Ajouter une question",
+            description = "Quiz en brouillon seulement. 2 a 6 options, au moins une bonne et une mauvaise.")
+    @ApiResponse(responseCode = "201", description = "Question ajoutee")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @PostMapping("/{id}/questions")
     public ResponseEntity<QuizResponse.QuestionResponse> addQuestion(
             @RequestHeader(Auth.USER_ID) String userId,

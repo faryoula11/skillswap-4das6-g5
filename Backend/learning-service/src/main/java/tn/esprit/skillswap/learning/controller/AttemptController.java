@@ -1,5 +1,7 @@
 package tn.esprit.skillswap.learning.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -32,7 +34,13 @@ public class AttemptController {
         this.service = service;
     }
 
-    /** 201, 400, 401, 404, 409 - Passer un quiz : correction, score, validation, badge. */
+    @Operation(summary = "Passer un quiz",
+            description = "Corrige les reponses, calcule le score, valide la competence et attribue un badge. Quiz publie, nombre de tentatives limite.")
+    @ApiResponse(responseCode = "201", description = "Tentative corrigee")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @PostMapping("/api/quizzes/{quizId}/attempts")
     public ResponseEntity<AttemptResponse> submit(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -44,7 +52,11 @@ public class AttemptController {
         return ResponseEntity.created(location).body(result);
     }
 
-    /** 200, 400, 401 - Mes tentatives (pagine, la plus recente d'abord). */
+    @Operation(summary = "Mes tentatives",
+            description = "Liste paginee, la plus recente d'abord.")
+    @ApiResponse(responseCode = "200", description = "Page de tentatives")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
     @GetMapping("/api/attempts/me")
     public PageResponse<AttemptSummary> mine(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -53,7 +65,13 @@ public class AttemptController {
         return service.myAttempts(userId, page, size);
     }
 
-    /** 200, 401, 403, 404 - Consulter une tentative (proprietaire ou ADMIN). */
+    @Operation(summary = "Consulter une tentative",
+            description = "Reserve au proprietaire de la tentative ou a un ADMIN.")
+    @ApiResponse(responseCode = "200", description = "Tentative trouvee")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
     @GetMapping("/api/attempts/{id}")
     public AttemptSummary get(
             @RequestHeader(Auth.USER_ID) String userId,

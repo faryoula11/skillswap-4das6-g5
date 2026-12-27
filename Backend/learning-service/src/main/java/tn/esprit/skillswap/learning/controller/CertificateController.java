@@ -1,5 +1,7 @@
 package tn.esprit.skillswap.learning.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -34,10 +36,14 @@ public class CertificateController {
         this.service = service;
     }
 
-    /**
-     * 201, 400, 401, 403, 404, 409 - Demander un certificat a partir d'une tentative reussie.
-     * Verifie l'echange (exchange-service), l'avis (review-service) et la competence (skill-service).
-     */
+    @Operation(summary = "Demander un certificat",
+            description = "A partir d'une tentative reussie, liee a un echange termine dont l'appelant est l'apprenant. Un seul certificat valide par competence.")
+    @ApiResponse(responseCode = "201", description = "Certificat delivre")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @PostMapping
     public ResponseEntity<CertificateResponse> issue(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -48,7 +54,11 @@ public class CertificateController {
         return ResponseEntity.created(location).body(created);
     }
 
-    /** 200, 401, 403 - Tous les certificats, du plus recent au plus ancien (ADMIN). */
+    @Operation(summary = "Tous les certificats (ADMIN)",
+            description = "Du plus recent au plus ancien.")
+    @ApiResponse(responseCode = "200", description = "Liste des certificats")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
     @GetMapping
     public List<CertificateResponse> all(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -56,7 +66,13 @@ public class CertificateController {
         return service.all(Auth.isAdmin(roles));
     }
 
-    /** 200, 401, 403, 404 - Un certificat par son id (proprietaire ou ADMIN). */
+    @Operation(summary = "Consulter un certificat",
+            description = "Reserve au proprietaire du certificat ou a un ADMIN.")
+    @ApiResponse(responseCode = "200", description = "Certificat trouve")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
     @GetMapping("/{id}")
     public CertificateResponse get(
             @RequestHeader(Auth.USER_ID) String userId,
@@ -65,20 +81,33 @@ public class CertificateController {
         return service.get(id, userId, Auth.isAdmin(roles));
     }
 
-    /** 200, 401 - Mes certificats (valides et revoques). */
+    @Operation(summary = "Mes certificats",
+            description = "Certificats valides et revoques de l'utilisateur connecte.")
+    @ApiResponse(responseCode = "200", description = "Liste des certificats")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
     @GetMapping("/me")
     public List<CertificateResponse> mine(@RequestHeader(Auth.USER_ID) String userId) {
         return service.mine(userId);
     }
 
-    /** 200, 404 - Verification publique d'un certificat par son code (sans connexion). */
+    @Operation(summary = "Verifier un certificat par son code",
+            description = "Verification publique, sans connexion. L'identite de l'apprenant n'est pas renvoyee.")
+    @ApiResponse(responseCode = "200", description = "Certificat trouve : le champ valid indique s'il est encore valide")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
     @GetMapping("/verify/{code}")
     @SecurityRequirements
     public CertificateVerification verify(@PathVariable String code) {
         return service.verify(code);
     }
 
-    /** 200, 400, 401, 403, 404, 409 - Revoquer un certificat (ADMIN). */
+    @Operation(summary = "Revoquer un certificat (ADMIN)",
+            description = "Le motif est obligatoire. Un certificat deja revoque renvoie 409.")
+    @ApiResponse(responseCode = "200", description = "Certificat revoque")
+    @ApiResponse(responseCode = "400", ref = "BadRequest")
+    @ApiResponse(responseCode = "401", ref = "Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "Forbidden")
+    @ApiResponse(responseCode = "404", ref = "NotFound")
+    @ApiResponse(responseCode = "409", ref = "Conflict")
     @PatchMapping("/{id}/revoke")
     public CertificateResponse revoke(
             @RequestHeader(Auth.USER_ID) String userId,
