@@ -1,0 +1,75 @@
+# CI de learning-service : tests, puis construction et essai de l'image Docker.
+# Se lance seulement quand le module (ou ce fichier) change, ou a la main (onglet Actions).
+name: learning-service CI
+
+on:
+  push:
+    paths:
+      - "Backend/learning-service/**"
+      - ".github/workflows/learning-service-ci.yml"
+  pull_request:
+    paths:
+      - "Backend/learning-service/**"
+      - ".github/workflows/learning-service-ci.yml"
+  workflow_dispatch:
+
+# Le workflow lit le code, il n'ecrit rien dans le depot
+permissions:
+  contents: read
+
+# Un nouveau push annule l'execution precedente de la meme branche
+concurrency:
+  group: learning-service-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Compilation et tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Backend/learning-service
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: Backend/learning-service/pom.xml
+      - name: Lancer les tests
+        run: mvn -B -ntp verify
+      - name: Garder les rapports de tests
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapports-tests
+          path: Backend/learning-service/target/surefire-reports/
+          retention-days: 7
+
+  docker:
+    name: Image Docker
+    needs: tests   # pas d'image si un test echoue
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Construire l'image
+        run: docker build -t learning-service:${{ github.sha }} Backend/learning-service
+      - name: Demarrer le conteneur et verifier l'API
+        # Le service est seul ici : pas d'Eureka ni de Config Server
+        run: |
+          docker run -d --name learning -p 8081:8081 -e EUREKA_CLIENT_ENABLED=false learning-service:${{ github.sha }}
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:8081/actuator/health; then break; fi
+            sleep 3
+          done
+          curl -fsS http://localhost:8081/actuator/health | grep '"UP"'
+          curl -fsS http://localhost:8081/v3/api-docs | grep -q '/api/quizzes'
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/api/quizzes/1)
+          echo "Sans identite : HTTP $code"
+          test "$code" = 401
+      - name: Afficher les logs si echec
+        if: failure()
+        run: docker logs learning
