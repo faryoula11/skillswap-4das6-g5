@@ -1,8 +1,14 @@
 spring:
   application:
     name: skill-service
+  cloud:
+    config:
+      enabled: true
   config:
     import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
+
+welcome:
+  message: "Welcome to SkillSwap Skill Service (configuration locale)"
 
   # Base de données officielle MySQL (MS2 skill_db)
   datasource:
@@ -60,7 +66,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,prometheus
+        include: health,info,metrics,prometheus,refresh
   metrics:
     tags:
       application: ${spring.application.name}
