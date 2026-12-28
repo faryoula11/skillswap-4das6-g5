@@ -123,11 +123,63 @@
 .stale-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .stale-actions { display: flex; gap: var(--space-2); }
 
+.whatif-card { display: grid; gap: var(--space-4); margin-bottom: var(--space-5); }
+.whatif-controls {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.4fr) auto minmax(150px, 1fr) auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+.whatif-toggle { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.whatif-submit { display: flex; align-items: flex-end; }
+.whatif-result {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+}
+.whatif-metrics { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.whatif-counts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.whatif-msg { margin: 0; font-weight: 650; }
+.whatif-preview-list { display: grid; gap: var(--space-2); }
+.whatif-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border-radius: var(--radius-sm);
+  font-size: .9rem;
+}
+.whatif-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.whatif-action-btns { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.triangle-canvas {
+  position: relative;
+  background: var(--color-surface);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  overflow: hidden;
+}
+.triangle-svg { display: block; width: 100%; max-width: 720px; height: auto; margin: 0 auto; }
+.edge-pill {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(26, 26, 46, .08);
+}
+.edge-left { left: 26%; top: 38%; }
+.edge-right { left: 74%; top: 38%; }
+.edge-bottom { left: 50%; top: 82%; }
+.badge-primary-pill { background: var(--color-primary); color: #ffffff; }
+
 @media (max-width: 1024px) {
   .skills-grid, .hops-chain { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .form-grid, .whatif-controls { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .statistics, .skills-grid, .hops-chain, .hops-chain.two-col { grid-template-columns: minmax(0, 1fr); }
   .intro .button { width: 100%; }
+  .edge-pill { font-size: .72rem; padding: 3px 8px; }
 }

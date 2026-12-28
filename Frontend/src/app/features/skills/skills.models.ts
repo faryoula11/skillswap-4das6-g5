@@ -197,6 +197,23 @@ export interface SwapMatchingResponse {
   readonly triangularCircles: readonly SwapCircle[];
 }
 
+export interface SwapSimulationResponse {
+  readonly skillId: number;
+  readonly skillName: string;
+  readonly categoryName: string;
+  readonly simulatedType: SkillType;
+  readonly simulatedLevel: SkillLevel;
+  readonly alreadyDeclared: boolean;
+  readonly oppositeTypeConflict: boolean;
+  readonly message: string;
+  readonly currentTotalCircles: number;
+  readonly simulatedTotalCircles: number;
+  readonly newlyUnlockedCount: number;
+  readonly bestNewCompatibilityScore: number;
+  readonly newlyUnlockedDirectMatches: readonly SwapCircle[];
+  readonly newlyUnlockedTriangularCircles: readonly SwapCircle[];
+}
+
 export interface EndorsementItem {
   readonly id: number;
   readonly endorserUserId: string;

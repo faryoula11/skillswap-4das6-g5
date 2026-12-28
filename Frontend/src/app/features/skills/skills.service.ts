@@ -10,6 +10,7 @@ import {
   PageResponse,
   Skill,
   SkillDuplicateCandidate,
+  SkillLevel,
   SkillMergeResponse,
   SkillPathResponse,
   SkillPrerequisiteRequest,
@@ -18,6 +19,7 @@ import {
   SkillType,
   StaleSkillsReport,
   SwapMatchingResponse,
+  SwapSimulationResponse,
   TopMentor,
   UserSkill,
   UserSkillRequest,
@@ -143,6 +145,18 @@ export class SkillsService {
   getMySwapCircles(maxCircles = 10): Observable<SwapMatchingResponse> {
     return this.http.get<SwapMatchingResponse>('/api/user-skills/swap-circles', {
       params: { maxCircles },
+    });
+  }
+
+  // --- Fonctionnalité avancée : Simulateur "Et si..." (What-If) en lecture seule ---
+  simulateSwapCircles(
+    skillId: number,
+    type: SkillType,
+    level: SkillLevel = 'INTERMEDIATE',
+    maxCircles = 10,
+  ): Observable<SwapSimulationResponse> {
+    return this.http.get<SwapSimulationResponse>('/api/user-skills/swap-circles/simulate', {
+      params: { skillId, type, level, maxCircles },
     });
   }
 

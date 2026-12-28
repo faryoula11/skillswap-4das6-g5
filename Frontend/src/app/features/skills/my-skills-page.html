@@ -287,6 +287,156 @@
 
 <!-- ==================== ONGLET 2 : CERCLES D'ÉCHANGE ==================== -->
 @if (activeTab() === 'circles') {
+  <!-- Simulateur What-If (« Et si… ? ») -->
+  <section class="card whatif-card" aria-label="Simulateur de cercles d'échange">
+    <div class="whatif-head">
+      <div>
+        <h2 class="section-title">✨ Simuler un ajout (Et si… ?)</h2>
+        <p class="section-sub">Teste l'impact d'une compétence sur tes cercles d'échange avant de l'ajouter à ton profil.</p>
+      </div>
+    </div>
+
+    <div class="whatif-controls">
+      <div class="field">
+        <label class="field-label" for="sim-skill">Compétence</label>
+        <select
+          id="sim-skill"
+          class="input"
+          name="simSkillId"
+          [ngModel]="simSkillId()"
+          (ngModelChange)="simSkillId.set(+$event); simResult.set(null)"
+        >
+          @for (s of catalogSkills(); track s.id) {
+            <option [value]="s.id">{{ s.name }} ({{ s.categoryName }})</option>
+          }
+        </select>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Relation</span>
+        <div class="whatif-toggle" role="group" aria-label="Type à simuler">
+          <button
+            type="button"
+            class="pill-btn"
+            [attr.aria-pressed]="simType() === 'OFFERED'"
+            (click)="simType.set('OFFERED'); simResult.set(null)"
+          >
+            {{ simType() === 'OFFERED' ? '✓ ' : '' }}J'enseigne
+          </button>
+          <button
+            type="button"
+            class="pill-btn"
+            [attr.aria-pressed]="simType() === 'WANTED'"
+            (click)="simType.set('WANTED'); simResult.set(null)"
+          >
+            {{ simType() === 'WANTED' ? '✓ ' : '' }}Je souhaite apprendre
+          </button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="sim-level">Niveau</label>
+        <select
+          id="sim-level"
+          class="input"
+          name="simLevel"
+          [ngModel]="simLevel()"
+          (ngModelChange)="simLevel.set($event); simResult.set(null)"
+        >
+          @for (lvl of levels; track lvl) {
+            <option [value]="lvl">{{ levelLabels[lvl] }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="whatif-submit">
+        <button
+          type="button"
+          class="button button-primary"
+          [disabled]="!simSkillId() || simResult()?.state === 'loading'"
+          (click)="runSimulation()"
+        >
+          {{ simResult()?.state === 'loading' ? 'Calcul…' : 'Simuler' }}
+        </button>
+      </div>
+    </div>
+
+    @if (simResult(); as simState) {
+      @switch (simState.state) {
+        @case ('loading') {
+          <div class="whatif-result" role="status">Simulation sur le graphe des compétences en cours…</div>
+        }
+        @case ('error') {
+          <div class="whatif-result notice-error" role="alert"><p>{{ simState.message }}</p></div>
+        }
+        @case ('ready') {
+          @let sim = simState.value;
+          <div class="whatif-result card-lavender">
+            <div class="whatif-metrics">
+              <div class="whatif-counts">
+                <span class="meta">Actuels : <strong>{{ sim.currentTotalCircles }}</strong> cercle(s)</span>
+                <span aria-hidden="true">→</span>
+                <span>Après ajout : <strong>{{ sim.simulatedTotalCircles }} cercle(s)</strong></span>
+                @if (sim.newlyUnlockedCount > 0) {
+                  <span class="badge badge-success">+{{ sim.newlyUnlockedCount }} nouveau(x) cercle(s) débloqué(s) !</span>
+                }
+              </div>
+              @if (sim.bestNewCompatibilityScore > 0) {
+                <span class="score-pill">Meilleure compatibilité : {{ sim.bestNewCompatibilityScore }}%</span>
+              }
+            </div>
+
+            <p class="whatif-msg">{{ sim.message }}</p>
+
+            @if (sim.newlyUnlockedTriangularCircles.length > 0 || sim.newlyUnlockedDirectMatches.length > 0) {
+              <div class="whatif-preview-list">
+                @for (tri of sim.newlyUnlockedTriangularCircles; track tri.summary) {
+                  <div class="whatif-preview-row">
+                    <span class="badge badge-warning">Cercle à 3 · {{ tri.compatibilityScore }}%</span>
+                    <span>
+                      @for (h of tri.hops; track h.skillId + h.fromUserId; let last = $last) {
+                        <strong>{{ shortMemberId(h.fromUserId, currentUserId()) }}</strong>
+                        ({{ h.skillName }}) →{{ last ? ' ' + shortMemberId(h.toUserId, currentUserId()) : ' ' }}
+                      }
+                    </span>
+                  </div>
+                }
+                @for (dir of sim.newlyUnlockedDirectMatches; track dir.summary) {
+                  <div class="whatif-preview-row">
+                    <span class="badge badge-info">Échange mutuel · {{ dir.compatibilityScore }}%</span>
+                    <span>
+                      @for (h of dir.hops; track h.skillId + h.fromUserId; let first = $first) {
+                        @if (!first) { ↔ }
+                        <strong>{{ shortMemberId(h.fromUserId, currentUserId()) }}</strong> ({{ h.skillName }})
+                      }
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+
+            <div class="whatif-actions">
+              <span class="meta">Simulation en lecture seule (aucune écriture en base).</span>
+              <div class="whatif-action-btns">
+                <button type="button" class="button button-secondary" (click)="resetSimulation()">Réinitialiser</button>
+                @if (!sim.alreadyDeclared && !sim.oppositeTypeConflict) {
+                  <button
+                    type="button"
+                    class="button button-primary"
+                    [disabled]="applyingSim()"
+                    (click)="applySimulatedSkill(sim)"
+                  >
+                    {{ applyingSim() ? 'Ajout…' : '+ Ajouter vraiment à mon profil' }}
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      }
+    }
+  </section>
+
   @let cState = swapCircles();
   @switch (cState.state) {
     @case ('loading') {
@@ -314,12 +464,56 @@
             <h2 class="section-title">Cercles à 3 membres : chacun enseigne au suivant</h2>
             <p class="section-sub">Quand aucun échange direct n'est possible : chacun enseigne ce qu'il maîtrise et apprend ce qu'il cherche.</p>
             <div class="circles-list">
-              @for (circle of cState.value.triangularCircles; track circle.summary) {
+              @for (circle of cState.value.triangularCircles; track circle.summary; let cIdx = $index) {
                 <article class="card card-lavender circle-card">
                   <div class="circle-head">
                     <span class="badge badge-warning">Cercle à 3</span>
                     <span class="score-pill">Compatibilité {{ circle.compatibilityScore }}%</span>
                   </div>
+
+                  @if (circle.hops.length === 3) {
+                    <div class="triangle-canvas" aria-label="Graphe visuel du cercle d'échange à 3 membres">
+                      <svg class="triangle-svg" viewBox="0 0 720 265" role="img" aria-hidden="true">
+                        <defs>
+                          <marker [attr.id]="'tri-arrow-' + cIdx" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                            <path d="M 0 1 L 10 5 L 0 9 z" fill="#2d2654" />
+                          </marker>
+                        </defs>
+                        <!-- Arête 1 : Sommet haut (A) -> Bas gauche (B) -->
+                        <path d="M 318 54 Q 208 82 172 162" fill="none" stroke="#2d2654" stroke-width="2.2" [attr.marker-end]="'url(#tri-arrow-' + cIdx + ')'" />
+                        <!-- Arête 2 : Bas gauche (B) -> Bas droit (C) -->
+                        <path d="M 206 208 Q 360 248 514 208" fill="none" stroke="#2d2654" stroke-width="2.2" [attr.marker-end]="'url(#tri-arrow-' + cIdx + ')'" />
+                        <!-- Arête 3 : Bas droit (C) -> Sommet haut (A) -->
+                        <path d="M 548 162 Q 512 82 402 54" fill="none" stroke="#2d2654" stroke-width="2.2" [attr.marker-end]="'url(#tri-arrow-' + cIdx + ')'" />
+
+                        <!-- Nœud A (haut) -->
+                        <circle cx="360" cy="48" r="28" fill="#4b3ce8" />
+                        <text x="360" y="55" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="800">{{ memberInitials(circle.hops[0].fromUserId) }}</text>
+                        <text x="360" y="96" text-anchor="middle" fill="#1a1a2e" font-size="14" font-weight="700">{{ shortMemberId(circle.hops[0].fromUserId, currentUserId()) }}</text>
+
+                        <!-- Nœud B (bas gauche) -->
+                        <circle cx="164" cy="198" r="28" fill="#10b981" />
+                        <text x="164" y="205" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="800">{{ memberInitials(circle.hops[1].fromUserId) }}</text>
+                        <text x="164" y="246" text-anchor="middle" fill="#1a1a2e" font-size="14" font-weight="700">{{ shortMemberId(circle.hops[1].fromUserId, currentUserId()) }}</text>
+
+                        <!-- Nœud C (bas droit) -->
+                        <circle cx="556" cy="198" r="28" fill="#f97316" />
+                        <text x="556" y="205" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="800">{{ memberInitials(circle.hops[2].fromUserId) }}</text>
+                        <text x="556" y="246" text-anchor="middle" fill="#1a1a2e" font-size="14" font-weight="700">{{ shortMemberId(circle.hops[2].fromUserId, currentUserId()) }}</text>
+                      </svg>
+
+                      <span class="edge-pill edge-left badge badge-success">
+                        {{ circle.hops[0].skillName }} · {{ levelLabels[circle.hops[0].mentorLevel] }}
+                      </span>
+                      <span class="edge-pill edge-bottom badge badge-primary-pill">
+                        {{ circle.hops[1].skillName }} · {{ levelLabels[circle.hops[1].mentorLevel] }}
+                      </span>
+                      <span class="edge-pill edge-right badge badge-warning">
+                        {{ circle.hops[2].skillName }} · {{ levelLabels[circle.hops[2].mentorLevel] }}
+                      </span>
+                    </div>
+                  }
+
                   <div class="hops-chain">
                     @for (hop of circle.hops; track hop.skillId + hop.fromUserId) {
                       <div class="card hop-box">

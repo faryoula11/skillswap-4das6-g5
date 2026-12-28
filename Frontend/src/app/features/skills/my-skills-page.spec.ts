@@ -185,5 +185,31 @@ describe('MySkillsPage (/mes-competences)', () => {
     });
     fixture.detectChanges();
     expect(el.textContent).toContain('Compatibilité 92%');
+
+    // Simulateur "Et si... ?" (What-If) en lecture seule
+    fixture.componentInstance.simSkillId.set(1);
+    fixture.componentInstance.simType.set('OFFERED');
+    fixture.componentInstance.simLevel.set('EXPERT');
+    fixture.componentInstance.runSimulation();
+    const simReq = http.expectOne('/api/user-skills/swap-circles/simulate?skillId=1&type=OFFERED&level=EXPERT&maxCircles=10');
+    expect(simReq.request.method).toBe('GET');
+    simReq.flush({
+      skillId: 1,
+      skillName: 'Spring Boot',
+      categoryName: 'Développement Web',
+      simulatedType: 'OFFERED',
+      simulatedLevel: 'EXPERT',
+      alreadyDeclared: false,
+      oppositeTypeConflict: false,
+      message: 'En proposant Spring Boot, tu débloquerais +2 nouveaux cercles.',
+      currentTotalCircles: 1,
+      simulatedTotalCircles: 3,
+      newlyUnlockedCount: 2,
+      bestNewCompatibilityScore: 95,
+      newlyUnlockedDirectMatches: [],
+      newlyUnlockedTriangularCircles: [],
+    });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('En proposant Spring Boot');
   });
 });

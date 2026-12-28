@@ -18,6 +18,7 @@ import {
   StaleUserSkill,
   SwapCircle,
   SwapMatchingResponse,
+  SwapSimulationResponse,
   UserSkill,
 } from './skills.models';
 import { SkillsService, extractApiError } from './skills.service';
@@ -108,6 +109,13 @@ export class MySkillsPage {
   readonly description = signal('');
   readonly saving = signal(false);
 
+  // --- Simulateur What-If (« Et si… ? ») ---
+  readonly simSkillId = signal<number | null>(null);
+  readonly simType = signal<SkillType>('WANTED');
+  readonly simLevel = signal<SkillLevel>('INTERMEDIATE');
+  readonly simResult = signal<Loadable<SwapSimulationResponse> | null>(null);
+  readonly applyingSim = signal(false);
+
   // --- Confirmation de suppression ---
   readonly confirmDeleteId = signal<number | null>(null);
   readonly deletingId = signal<number | null>(null);
@@ -127,6 +135,17 @@ export class MySkillsPage {
     return incomingHop ? preparedRequestState(incomingHop.fromUserId, incomingHop.skillId) : undefined;
   }
 
+  /** Initiales à 2 lettres d'un membre pour les nœuds du graphe triangulaire SVG. */
+  memberInitials(userId: string): string {
+    if (userId === this.currentUserId()) {
+      return this.auth.user()?.initials || 'MOI';
+    }
+    const label = this.shortMemberId(userId, this.currentUserId()).trim();
+    const parts = label.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return label.slice(0, 2).toUpperCase() || '?';
+  }
+
   readonly levels: readonly SkillLevel[] = ['BEGINNER', 'INTERMEDIATE', 'EXPERT'];
 
   constructor() {
@@ -141,6 +160,54 @@ export class MySkillsPage {
     if (tab === 'circles') this.loadSwapCircles();
   }
 
+  runSimulation(): void {
+    const skillId = this.simSkillId();
+    if (!skillId) return;
+    this.simResult.set({ state: 'loading' });
+    this.api
+      .simulateSwapCircles(skillId, this.simType(), this.simLevel(), 10)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: value => this.simResult.set({ state: 'ready', value }),
+        error: err => this.simResult.set({ state: 'error', message: extractApiError(err) }),
+      });
+  }
+
+  resetSimulation(): void {
+    this.simResult.set(null);
+  }
+
+  applySimulatedSkill(sim: SwapSimulationResponse): void {
+    if (this.applyingSim() || sim.alreadyDeclared || sim.oppositeTypeConflict) return;
+    this.applyingSim.set(true);
+    this.notice.set(null);
+
+    this.api
+      .declareSkill({
+        skillId: sim.skillId,
+        type: sim.simulatedType,
+        level: sim.simulatedLevel,
+        description: '',
+      })
+      .pipe(
+        finalize(() => this.applyingSim.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: saved => {
+          this.simResult.set(null);
+          this.notice.set({
+            success: true,
+            message: `Compétence « ${saved.skillName} » ajoutée à ton profil (${this.typeLabels[saved.type]}) : tes cercles ont été mis à jour !`,
+          });
+          this.loadMySkills();
+          this.loadSwapCircles();
+          this.loadStaleOffers();
+        },
+        error: err => this.notice.set({ success: false, message: extractApiError(err) }),
+      });
+  }
+
   loadCatalogOptions(): void {
     this.api
       .searchSkills({ page: 0, size: 100 })
@@ -151,6 +218,10 @@ export class MySkillsPage {
           this.catalogSkills.set(list);
           if (!this.selectedSkillId() && list.length > 0) {
             this.selectedSkillId.set(list[0].id);
+          }
+          if (!this.simSkillId() && list.length > 0) {
+            const docker = list.find(s => s.name.toLowerCase().includes('docker'));
+            this.simSkillId.set(docker ? docker.id : list[0].id);
           }
         },
         error: () => undefined,

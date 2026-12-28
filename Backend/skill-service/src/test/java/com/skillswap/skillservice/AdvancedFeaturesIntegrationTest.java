@@ -82,6 +82,25 @@ class AdvancedFeaturesIntegrationTest {
             .andExpect(jsonPath("$.triangularCircles[0].hops[0].toUserId", is("molka-tri")))
             .andExpect(jsonPath("$.triangularCircles[0].hops[1].toUserId", is("feryel-tri")))
             .andExpect(jsonPath("$.triangularCircles[0].hops[2].toUserId", is("amal-tri")));
+
+        // Simulation What-If en lecture seule : si un nouveau membre 'sim-user' n'a que Spring Boot (OFFERED)
+        // et simule l'ajout de Figma UI/UX (WANTED), il doit prévoir au moins 2 nouveaux cercles sans rien persister.
+        declareSkill("sim-user", springBoot.getId(), SkillType.OFFERED, SkillLevel.EXPERT);
+        mockMvc.perform(get("/api/user-skills/swap-circles/simulate")
+                .param("skillId", figma.getId().toString())
+                .param("type", "WANTED")
+                .param("level", "BEGINNER")
+                .with(userJwt("sim-user")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.skillName", is("Figma UI/UX")))
+            .andExpect(jsonPath("$.currentTotalCircles", is(0)))
+            .andExpect(jsonPath("$.newlyUnlockedCount", greaterThanOrEqualTo(2)))
+            .andExpect(jsonPath("$.bestNewCompatibilityScore", greaterThan(60)));
+
+        // Vérifier que la simulation n'a rien enregistré en base (toujours 1 seule compétence pour sim-user)
+        mockMvc.perform(get("/api/user-skills/me").with(userJwt("sim-user")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(1)));
     }
 
     @Test
