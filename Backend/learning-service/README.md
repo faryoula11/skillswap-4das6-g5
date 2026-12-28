@@ -49,6 +49,20 @@ Dashboard Eureka (http://localhost:8761) : `LEARNING-SERVICE` en 2 instances (80
 
 ![Statut du serveur Eureka](docs/images/eureka-dashboard-status.png)
 
+### Changer la configuration sans redémarrer
+
+Exemple avec la limite de tentatives, sans arrêter learning-service :
+
+1. dans `learning-config-repo/learning-service.properties`, remplacer `learning.attempts.max-per-quiz=3` par `5` ;
+2. demander au service de relire sa configuration :
+
+```bash
+curl -X POST http://localhost:8081/actuator/refresh
+# ["learning.attempts.max-per-quiz"] : les propriétés qui ont changé
+```
+
+La limite est lue dans `AttemptRules`, un bean `@RefreshScope` recréé après le refresh. Le refresh ne concerne que l'instance appelée : avec deux instances, il faut appeler 8081 puis 8091 (Spring Cloud Bus permettrait de le faire en une fois). Les propriétés utilisées au démarrage (base de données, `learning.exchange.verify`, `learning.rabbitmq.enabled`) demandent toujours un redémarrage.
+
 ## Sécurité Keycloak
 
 learning-service vérifie lui-même le JWT (`JwtUserFilter`) et en tire l'utilisateur et ses rôles. Il fonctionne donc derrière `learning-api-gateway` comme derrière la Gateway commune `ApiGatewayE`, et un client ne peut pas falsifier `X-User-Id`.
@@ -147,7 +161,7 @@ Un client ne peut donc pas se faire passer pour un autre utilisateur ni s'ajoute
 - Une question a 2 à 6 options, au moins une bonne et une mauvaise réponse.
 - Une question est juste si les options choisies sont exactement les bonnes options.
 - Score = points obtenus / points totaux × 100 (arrondi). Réussite si score ≥ seuil du quiz.
-- 3 tentatives maximum par quiz et par apprenant (`learning.attempts.max-per-quiz`).
+- 3 tentatives maximum par quiz et par apprenant (`learning.attempts.max-per-quiz`, modifiable sans redémarrage : voir « Changer la configuration sans redémarrer »).
 - Le badge attribué est le plus élevé dont le seuil est atteint (BRONZE 70, SILVER 85, GOLD 95), une seule fois par compétence.
 
 ## Certificat de compétence
