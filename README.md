@@ -116,7 +116,7 @@ Frontend Angular 21 (:4200) / Swagger Unifié (:8090/swagger-ui.html)
    * **`recommendation-service`** (`Backend/recommendation-service` → FastAPI + Neo4j, port **`8087`**)
 
 ### Lancement complet en une seule commande (Docker Compose global)
-Un fichier [`docker-compose.yml`](docker-compose.yml) à la racine orchestre l'ensemble des **16 conteneurs** (MySQL avec [`infra/mysql/init.sql`](infra/mysql/init.sql), PostgreSQL, RabbitMQ, Neo4j, Keycloak avec [`infra/keycloak/skillswap-realm.json`](infra/keycloak/skillswap-realm.json), Eureka, Config Server, API Gateway, les 7 microservices métier et le Frontend Angular servi par Nginx) :
+Un fichier [`docker-compose.yml`](docker-compose.yml) à la racine orchestre l'ensemble des **18 conteneurs** (MySQL avec [`infra/mysql/init.sql`](infra/mysql/init.sql), PostgreSQL, RabbitMQ, Neo4j, Keycloak avec [`infra/keycloak/skillswap-realm.json`](infra/keycloak/skillswap-realm.json), Eureka, Config Server avec montage live `file:/config`, API Gateway, les 7 microservices métier, le Frontend Angular servi par Nginx, ainsi que **Prometheus** et **Grafana**) :
 
 ```powershell
 # Démarrer toute la stack (compilation multi-stage automatique)
@@ -130,8 +130,21 @@ docker compose down
 ```
 
 * **Application Angular** : http://localhost:4200 *(comptes prêts : `amal` / `amal123` en `ADMIN`+`USER`, `learner` / `learner123`, `teacher` / `teacher123`, `molka` / `molka123`)*
-* **Swagger unifié Gateway** : http://localhost:8090/swagger-ui.html
-* **Eureka** : http://localhost:8761 · **Keycloak** : http://localhost:8180 (`admin`/`admin`) · **RabbitMQ** : http://localhost:15672 (`guest`/`guest`) · **Neo4j** : http://localhost:7474 (`neo4j`/`skillswap123`)
+* **Swagger unifié Gateway (OAuth2 + Bearer JWT)** : http://localhost:8090/swagger-ui.html
+* **Monitoring Grafana & Prometheus** : http://localhost:3000 (`admin`/`admin`, dashboard `skill-service` pré-chargé) · http://localhost:9090/targets
+* **Eureka** : http://localhost:8761 · **Config Server** : http://localhost:8888 · **Keycloak** : http://localhost:8180 (`admin`/`admin`) · **RabbitMQ** : http://localhost:15672 (`guest`/`guest`) · **Neo4j** : http://localhost:7474 (`neo4j`/`skillswap123`)
+
+---
+
+## 4bis. Valeur ajoutée DevOps, Monitoring, CI/CD, Kubernetes & Cloud (`skill-service` / `learning-service`)
+
+| Axe | Implémentation | Emplacement |
+|---|---|---|
+| **Monitoring temps réel** | Micrometer + **Prometheus** (`/actuator/prometheus` + 4 métriques métier custom) + **Grafana** (dashboard pré-provisionné) | [`infra/monitoring/`](infra/monitoring/) · [`docker-compose.yml`](docker-compose.yml) |
+| **CI/CD GitHub Actions** | Pipeline 4 jobs verts : tests Maven MySQL 8.4, build & smoke test Docker, `pytest` MS7, validation YAML Kubernetes | [`.github/workflows/skill-service-ci.yml`](.github/workflows/skill-service-ci.yml) · [`.github/workflows/learning-service-ci.yml`](.github/workflows/learning-service-ci.yml) |
+| **Orchestration Kubernetes** | `Deployment` 2 replicas (`RollingUpdate`), `readinessProbe`/`livenessProbe`, `Service` NodePort, `HPA` (2→5 pods), ConfigMap/Secret | [`Backend/skill-service/k8s/`](Backend/skill-service/k8s/) · [`Backend/learning-service/k8s/`](Backend/learning-service/k8s/) |
+| **Déploiement Cloud Docker** | Stack cloud légère + scripts 1-commande pour **GitHub Codespaces (Azure)**, **KillerCoda** et **AWS EC2** | [`Backend/skill-service/deploy/cloud/`](Backend/skill-service/deploy/cloud/) |
+| **Config Server dynamique** | `@EnableConfigServer` + `@EnableDiscoveryClient` + volume `file:/config` + `@RefreshScope` (`/api/skills/welcome` + `POST /actuator/refresh`) | [`Backend/config-server/`](Backend/config-server/) |
 
 ---
 
