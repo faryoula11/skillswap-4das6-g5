@@ -11,6 +11,14 @@ scrape_configs:
           service: "skill-service"
           team: "4DAS6-G5"
 
+  - job_name: "learning-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["learning-service:8081"]
+        labels:
+          service: "learning-service"
+          team: "4DAS6-G5"
+
   - job_name: "prometheus"
     static_configs:
       - targets: ["localhost:9090"]
