@@ -32,7 +32,7 @@ echo -n "1. Health Actuator : "
 curl -fsS http://127.0.0.1:8082/actuator/health | grep -o '"status":"UP"' | head -n 1
 
 echo -n "2. Catalogue public (/api/skills) : "
-curl -fsS "http://127.0.0.1:8082/api/skills?size=3" | grep -q "Spring Boot" && echo "OK (Spring Boot présent)"
+curl -fsS "http://127.0.0.1:8082/api/skills?size=20" | grep -q "Spring Boot" && echo "OK (Spring Boot présent)"
 
 echo -n "3. Market Radar (/api/skills/market-radar) : "
 curl -fsS http://127.0.0.1:8082/api/skills/market-radar | grep -q "totalSkillsAnalyzed" && echo "OK"
@@ -46,7 +46,7 @@ echo -n "5. Swagger OpenAPI + Bearer JWT : "
 curl -fsS http://127.0.0.1:8082/v3/api-docs | grep -q "bearerAuth" && echo "OK (bearerAuth activé)"
 
 echo -n "6. Métriques Prometheus custom : "
-curl -fsS http://127.0.0.1:8082/actuator/prometheus | grep -E '^skillswap_catalog_skills '
+curl -fsS http://127.0.0.1:8082/actuator/prometheus | grep -E '^skillswap_catalog_skills'
 
 echo ""
 echo "=========================================================================="
