@@ -16,10 +16,12 @@ import {
   SkillType,
   StaleSkillsReport,
   StaleUserSkill,
+  SwapCircle,
   SwapMatchingResponse,
   UserSkill,
 } from './skills.models';
 import { SkillsService, extractApiError } from './skills.service';
+import { preparedRequestState } from '../exchange/exchange.models';
 
 type MySkillsTab = 'profile' | 'circles';
 
@@ -117,6 +119,13 @@ export class MySkillsPage {
   private readonly members = inject(MemberNames);
   /** Nom affiché d'un membre (jamais son identifiant Keycloak). */
   readonly shortMemberId = (userId: string, currentUserId?: string) => this.members.label(userId, currentUserId);
+
+  /** Pré-remplit « Mes échanges » avec le mentor qui enseigne la compétence recherchée par le membre. */
+  circleRequestState(circle: SwapCircle) {
+    const me = this.currentUserId();
+    const incomingHop = circle.hops.find(h => h.toUserId === me) ?? circle.hops[0];
+    return incomingHop ? preparedRequestState(incomingHop.fromUserId, incomingHop.skillId) : undefined;
+  }
 
   readonly levels: readonly SkillLevel[] = ['BEGINNER', 'INTERMEDIATE', 'EXPERT'];
 

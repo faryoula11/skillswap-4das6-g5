@@ -217,6 +217,15 @@ class AdvancedFeaturesIntegrationTest {
             .andExpect(jsonPath("$[1].endorsementCount", is(0)))
             .andExpect(jsonPath("$[1].endorsedByMe", is(false)));
 
+        // 2.5 Vérifier que GET /api/user-skills renvoie bien endorsedByMe=true pour peer-1
+        mockMvc.perform(get("/api/user-skills")
+                .param("skillId", angular.getId().toString())
+                .param("type", "OFFERED")
+                .with(userJwt("peer-1")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[?(@.userId == 'mentor-amal')].endorsedByMe", hasItem(true)))
+            .andExpect(jsonPath("$.content[?(@.userId == 'mentor-zero-endorse')].endorsedByMe", hasItem(false)));
+
         // 7. Retrait d'un endorsement -> 204 No Content et retour à count = 2 (CONFIRME)
         mockMvc.perform(delete("/api/user-skills/{id}/endorse", mentorOfferId).with(userJwt("peer-3")))
             .andExpect(status().isNoContent());

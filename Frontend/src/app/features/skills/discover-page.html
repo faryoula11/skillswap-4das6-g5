@@ -231,7 +231,7 @@
                               >
                                 {{ isEndorsed(m.id) ? '✓ Recommandé · Retirer' : '+1 Recommander' }}
                               </button>
-                              <a class="button button-primary" routerLink="/mes-echanges">Demander un échange</a>
+                              <a class="button button-primary" routerLink="/mes-echanges" [state]="requestState(m.userId, m.skillId)">Demander un échange</a>
                             } @else {
                               <span class="badge badge-info">Ton offre</span>
                             }

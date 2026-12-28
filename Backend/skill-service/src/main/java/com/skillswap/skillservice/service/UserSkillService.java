@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -42,6 +43,20 @@ public class UserSkillService {
 
     public UserSkillResponse declareUserSkill(String userId, UserSkillRequest request) {
         Skill skill = skillService.findSkillOrThrow(request.getSkillId());
+
+        SkillType oppositeType = (request.getType() == SkillType.OFFERED) ? SkillType.WANTED : SkillType.OFFERED;
+        boolean activeInOppositeType = userSkillRepository
+            .findByUserIdAndSkillIdAndType(userId, request.getSkillId(), oppositeType)
+            .map(UserSkill::isActive)
+            .orElse(false);
+        if (activeInOppositeType) {
+            String message = (request.getType() == SkillType.WANTED)
+                ? "Vous proposez déjà d'enseigner « " + skill.getName()
+                    + " » : impossible de la déclarer aussi en recherche."
+                : "Vous recherchez déjà à apprendre « " + skill.getName()
+                    + " » : retirez-la de vos recherches avant de la proposer comme mentor.";
+            throw new ConflictException(message);
+        }
 
         Optional<UserSkill> existing = userSkillRepository.findByUserIdAndSkillIdAndType(
             userId, request.getSkillId(), request.getType()
@@ -89,9 +104,18 @@ public class UserSkillService {
 
     @Transactional(readOnly = true)
     public PageResponse<UserSkillResponse> searchUserSkills(String userId, Long skillId, SkillType type, Pageable pageable) {
+        return searchUserSkills(userId, skillId, type, pageable, null);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<UserSkillResponse> searchUserSkills(String userId, Long skillId, SkillType type,
+                                                            Pageable pageable, String currentUserId) {
         String filterUserId = (userId != null && !userId.trim().isEmpty()) ? userId.trim() : null;
         Page<UserSkill> page = userSkillRepository.searchUserSkills(filterUserId, skillId, type, pageable);
-        Page<UserSkillResponse> dtoPage = page.map(this::mapToResponse);
+        Set<Long> endorsedByCurrentUser = (currentUserId != null && !currentUserId.isBlank())
+            ? endorsementRepository.findEndorsedUserSkillIdsByEndorser(currentUserId)
+            : Set.of();
+        Page<UserSkillResponse> dtoPage = page.map(us -> mapToResponse(us, endorsedByCurrentUser.contains(us.getId())));
         return PageResponse.of(dtoPage);
     }
 
@@ -105,6 +129,7 @@ public class UserSkillService {
         userSkill.setLevel(request.getLevel());
         userSkill.setDescription(request.getDescription());
         UserSkill saved = userSkillRepository.save(userSkill);
+        userSkillProducer.publishUserSkillCreated(saved);
         return mapToResponse(saved);
     }
 
@@ -121,6 +146,10 @@ public class UserSkillService {
     }
 
     public UserSkillResponse mapToResponse(UserSkill userSkill) {
+        return mapToResponse(userSkill, false);
+    }
+
+    public UserSkillResponse mapToResponse(UserSkill userSkill, boolean endorsedByMe) {
         long endorsementCount = (userSkill.getId() != null && userSkill.getType() == SkillType.OFFERED)
             ? endorsementRepository.countByUserSkillId(userSkill.getId())
             : 0L;
@@ -138,7 +167,8 @@ public class UserSkillService {
             userSkill.isActive(),
             userSkill.getCreatedAt(),
             endorsementCount,
-            badge
+            badge,
+            endorsedByMe
         );
     }
 }

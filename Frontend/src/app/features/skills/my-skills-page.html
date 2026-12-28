@@ -337,7 +337,7 @@
                     }
                   </div>
                   <div class="circle-footer">
-                    <a class="button button-primary" routerLink="/mes-echanges">Lancer un échange →</a>
+                    <a class="button button-primary" routerLink="/mes-echanges" [state]="circleRequestState(circle)">Lancer un échange →</a>
                   </div>
                 </article>
               }
@@ -372,7 +372,7 @@
                     }
                   </div>
                   <div class="circle-footer">
-                    <a class="button button-dark" routerLink="/mes-echanges">Proposer l'échange →</a>
+                    <a class="button button-dark" routerLink="/mes-echanges" [state]="circleRequestState(match)">Proposer l'échange →</a>
                   </div>
                 </article>
               }

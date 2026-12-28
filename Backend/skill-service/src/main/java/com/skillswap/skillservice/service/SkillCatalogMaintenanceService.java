@@ -9,6 +9,7 @@ import com.skillswap.skillservice.model.Skill;
 import com.skillswap.skillservice.model.SkillEndorsement;
 import com.skillswap.skillservice.model.SkillLevel;
 import com.skillswap.skillservice.model.UserSkill;
+import com.skillswap.skillservice.producer.UserSkillProducer;
 import com.skillswap.skillservice.repository.SkillEndorsementRepository;
 import com.skillswap.skillservice.repository.SkillPrerequisiteRepository;
 import com.skillswap.skillservice.repository.SkillRepository;
@@ -36,15 +37,18 @@ public class SkillCatalogMaintenanceService {
     private final UserSkillRepository userSkillRepository;
     private final SkillEndorsementRepository endorsementRepository;
     private final SkillPrerequisiteRepository prerequisiteRepository;
+    private final UserSkillProducer userSkillProducer;
 
     public SkillCatalogMaintenanceService(SkillRepository skillRepository,
                                           UserSkillRepository userSkillRepository,
                                           SkillEndorsementRepository endorsementRepository,
-                                          SkillPrerequisiteRepository prerequisiteRepository) {
+                                          SkillPrerequisiteRepository prerequisiteRepository,
+                                          UserSkillProducer userSkillProducer) {
         this.skillRepository = skillRepository;
         this.userSkillRepository = userSkillRepository;
         this.endorsementRepository = endorsementRepository;
         this.prerequisiteRepository = prerequisiteRepository;
+        this.userSkillProducer = userSkillProducer;
     }
 
     @Transactional(readOnly = true)
@@ -109,13 +113,21 @@ public class SkillCatalogMaintenanceService {
         int migratedEndorsements = 0;
 
         for (UserSkill sourceUs : sourceDeclarations) {
+            boolean wasActive = sourceUs.isActive();
+            if (wasActive) {
+                userSkillProducer.publishUserSkillDeleted(sourceUs);
+            }
+
             Optional<UserSkill> targetExistingOpt = userSkillRepository.findByUserIdAndSkillIdAndType(
                 sourceUs.getUserId(), targetSkillId, sourceUs.getType()
             );
 
             if (targetExistingOpt.isEmpty()) {
                 sourceUs.setSkill(target);
-                userSkillRepository.save(sourceUs);
+                UserSkill savedReassigned = userSkillRepository.save(sourceUs);
+                if (savedReassigned.isActive()) {
+                    userSkillProducer.publishUserSkillCreated(savedReassigned);
+                }
                 reassigned++;
             } else {
                 UserSkill targetUs = targetExistingOpt.get();
@@ -126,7 +138,10 @@ public class SkillCatalogMaintenanceService {
                 if (levelRank(sourceUs.getLevel()) > levelRank(targetUs.getLevel())) {
                     targetUs.setLevel(sourceUs.getLevel());
                 }
-                userSkillRepository.save(targetUs);
+                UserSkill savedTargetUs = userSkillRepository.save(targetUs);
+                if (savedTargetUs.isActive()) {
+                    userSkillProducer.publishUserSkillCreated(savedTargetUs);
+                }
 
                 // Migrer les endorsements sans doublon d'endorser
                 List<SkillEndorsement> endorsements = endorsementRepository.findByUserSkillIdOrderByCreatedAtDesc(sourceUs.getId());

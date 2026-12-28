@@ -45,6 +45,7 @@ export interface UserSkill {
   readonly createdAt: string;
   readonly endorsementCount?: number;
   readonly mentorBadge?: MentorBadge;
+  readonly endorsedByMe?: boolean;
 }
 
 export interface UserSkillRequest {

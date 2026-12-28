@@ -26,6 +26,7 @@ import { SkillsService, extractApiError } from './skills.service';
 type DiscoverTab = 'catalog' | 'radar' | 'mentors' | 'admin';
 
 import { MemberNames } from '../../core/members/member-names';
+import { preparedRequestState } from '../exchange/exchange.models';
 import { MentorRating } from '../reviews/mentor-rating';
 
 @Component({
@@ -78,7 +79,7 @@ export class DiscoverPage {
     { value: 'HAUTE_DEMANDE', label: 'Recherchées' },
     { value: 'EQUILIBRE', label: 'Équilibrées' },
     { value: 'SATURE', label: 'Beaucoup de mentors' },
-    { value: 'INACTIF', label: 'Sans mentor' },
+    { value: 'INACTIF', label: 'Aucune déclaration' },
   ];
 
   // --- Top Mentors ---
@@ -120,6 +121,8 @@ export class DiscoverPage {
   private readonly members = inject(MemberNames);
   /** Nom affiché d'un membre (jamais son identifiant Keycloak). */
   readonly shortMemberId = (userId: string, currentUserId?: string) => this.members.label(userId, currentUserId);
+  /** Pré-remplit « Mes échanges » avec le mentor et la compétence ciblés. */
+  readonly requestState = preparedRequestState;
 
   constructor() {
     this.loadCategories();
@@ -221,7 +224,16 @@ export class DiscoverPage {
       .searchUserSkills({ skillId: skill.id, type: 'OFFERED', page: 0, size: 12 })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: page => this.skillMentors.set({ state: 'ready', value: [...page.content] }),
+        next: page => {
+          const items = [...page.content];
+          this.skillMentors.set({ state: 'ready', value: items });
+          const endorsed = new Set(this.endorsedIds());
+          for (const item of items) {
+            if (item.endorsedByMe) endorsed.add(item.id);
+            else if (item.endorsedByMe === false) endorsed.delete(item.id);
+          }
+          this.endorsedIds.set(endorsed);
+        },
         error: err => this.skillMentors.set({ state: 'error', message: extractApiError(err) }),
       });
   }
