@@ -83,7 +83,7 @@ describe('DiscoverPage (/decouvrir)', () => {
           pedagogicalRarityLabel: 'Très rare',
           marketStatus: 'PENURIE_CRITIQUE',
           suggestedCreditMultiplier: 1.5,
-          recommendation: 'Pénurie critique : bonus 1.5x suggéré.',
+          recommendation: '3 membre(s) veulent l\'apprendre et aucun mentor ne la propose encore.',
         },
       ],
     });
@@ -93,6 +93,49 @@ describe('DiscoverPage (/decouvrir)', () => {
     expect(el.textContent).toContain('Spring Boot');
     expect(el.textContent).toContain('4.8');
     expect(el.textContent).toContain('Développement Web');
+
+    fixture.componentInstance.selectTab('radar');
+    http.expectOne('/api/skills/market-radar').flush({
+      totalSkillsAnalyzed: 2,
+      criticalShortagesCount: 1,
+      highDemandCount: 1,
+      balancedCount: 0,
+      saturatedCount: 0,
+      skills: [
+        {
+          skillId: 1,
+          skillName: 'Spring Boot',
+          categoryName: 'Développement Web',
+          offeredCount: 0,
+          wantedCount: 3,
+          expertMentorsCount: 0,
+          tensionIndex: 6,
+          pedagogicalRarityScore: 100,
+          pedagogicalRarityLabel: 'Très rare',
+          marketStatus: 'PENURIE_CRITIQUE',
+          suggestedCreditMultiplier: 1.5,
+          recommendation: '3 membre(s) veulent l\'apprendre et aucun mentor ne la propose encore.',
+        },
+        {
+          skillId: 2,
+          skillName: 'Angular',
+          categoryName: 'Développement Web',
+          offeredCount: 2,
+          wantedCount: 3,
+          expertMentorsCount: 1,
+          tensionIndex: 1.5,
+          pedagogicalRarityScore: 60,
+          pedagogicalRarityLabel: 'Rare',
+          marketStatus: 'HAUTE_DEMANDE',
+          suggestedCreditMultiplier: 1.25,
+          recommendation: '3 membres veulent l\'apprendre pour 2 mentor(s).',
+        },
+      ],
+    });
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Priorité mentors');
+    expect(el.textContent).toContain('Mentors recherchés');
+    expect(el.textContent).not.toContain('Bonus 1.5x');
   });
 
   it('permet de basculer un parrainage (endorsement / retrait) dans Top Mentors', () => {

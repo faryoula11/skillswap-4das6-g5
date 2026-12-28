@@ -335,8 +335,10 @@
               <span class="badge" [class]="marketMeta[item.marketStatus].tone">
                 {{ marketMeta[item.marketStatus].label }}
               </span>
-              @if (item.suggestedCreditMultiplier > 1) {
-                <span class="badge badge-success">Bonus {{ item.suggestedCreditMultiplier }}x crédit</span>
+              @if (item.marketStatus === 'PENURIE_CRITIQUE') {
+                <span class="badge badge-success">Priorité mentors</span>
+              } @else if (item.marketStatus === 'HAUTE_DEMANDE') {
+                <span class="badge badge-info">Mentors recherchés</span>
               }
             </div>
             <h3>{{ item.skillName }}</h3>
