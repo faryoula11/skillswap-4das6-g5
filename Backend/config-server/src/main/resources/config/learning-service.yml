@@ -35,7 +35,14 @@ learning:
     verify: false
 
   rabbitmq:
-    enabled: false
+    enabled: ${LEARNING_RABBITMQ_ENABLED:true}
+
+# Actuator (exposition de /actuator/refresh pour Spring Cloud Config)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,refresh
 
 # Configuration OpenFeign
 spring:

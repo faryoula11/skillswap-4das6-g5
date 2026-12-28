@@ -150,6 +150,9 @@ services:
         condition: service_healthy
     environment:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config
+    volumes:
+      - ./Backend/config-server/src/main/resources/config:/config:ro
     networks:
       - skillswap-net
 
@@ -309,6 +312,7 @@ services:
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_PORT: "5672"
+      LEARNING_RABBITMQ_ENABLED: "true"
       KEYCLOAK_ISSUER: http://localhost:8180/realms/skillswap
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/skillswap/protocol/openid-connect/certs
     networks:
