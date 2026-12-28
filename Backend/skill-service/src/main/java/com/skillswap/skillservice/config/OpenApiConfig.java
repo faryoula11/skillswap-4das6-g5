@@ -25,7 +25,17 @@ import org.springframework.context.annotation.Configuration;
             email = "Amal.Jemli@esprit.tn"
         )
     ),
-    security = @SecurityRequirement(name = "keycloak")
+    security = {
+        @SecurityRequirement(name = "bearerAuth"),
+        @SecurityRequirement(name = "keycloak")
+    }
+)
+@SecurityScheme(
+    name = "bearerAuth",
+    type = SecuritySchemeType.HTTP,
+    scheme = "bearer",
+    bearerFormat = "JWT",
+    description = "Jeton JWT Keycloak (coller le token Bearer obtenu depuis Keycloak)"
 )
 @SecurityScheme(
     name = "keycloak",

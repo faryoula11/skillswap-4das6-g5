@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: skill-service-config
+  namespace: skillswap
+data:
+  DB_HOST: "mysql"
+  DB_PORT: "3306"
+  DB_NAME: "skill_db"
+  RABBITMQ_HOST: "rabbitmq"
+  RABBITMQ_PORT: "5672"
+  EUREKA_URL: "http://discovery-service:8761/eureka/"
+  CONFIG_SERVER_URL: "http://config-server:8888"
+  KEYCLOAK_ISSUER_URI: "http://localhost:8180/realms/skillswap"
+  KEYCLOAK_JWK_SET_URI: "http://keycloak:8080/realms/skillswap/protocol/openid-connect/certs"
+  EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"

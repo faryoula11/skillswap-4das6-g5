@@ -96,6 +96,12 @@ def custom_openapi():
     ]
     components = schema.setdefault("components", {})
     security_schemes = components.setdefault("securitySchemes", {})
+    security_schemes["bearerAuth"] = {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Jeton JWT Keycloak (Bearer Token)",
+    }
     security_schemes["keycloak_oauth2"] = {
         "type": "oauth2",
         "description": "Authentification Keycloak OAuth2 (PKCE - client skillswap-swagger)",
@@ -107,7 +113,7 @@ def custom_openapi():
             }
         },
     }
-    schema["security"] = [{"keycloak_oauth2": ["openid"]}]
+    schema["security"] = [{"bearerAuth": []}, {"keycloak_oauth2": ["openid"]}]
     app.openapi_schema = schema
     return app.openapi_schema
 
