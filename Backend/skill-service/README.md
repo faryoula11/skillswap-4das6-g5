@@ -1,101 +1,55 @@
-# skill-service (MS2)
+# `skill-service` (MS2) — SkillSwap
 
-Microservice souverain de SkillSwap responsable de la gestion du catalogue officiel et des compétences déclarées par chaque membre.
+Microservice souverain de SkillSwap responsable du catalogue officiel, des compétences déclarées par les membres (`OFFERED` / `WANTED`) et des fonctionnalités métier avancées (Cercles d'échange, Market Radar, Endorsements & Badges, Fusion de doublons, Parcours de prérequis `SkillPath`, Fraîcheur des offres).
 
-- **Port** : `8082`
-- **Nom dans Eureka** : `SKILL-SERVICE`
-- **Swagger UI** : `http://localhost:8082/swagger-ui.html`
-- **Santé & Observabilité Actuator** : `http://localhost:8082/actuator/health`, `/actuator/info`, `/actuator/metrics`
-- **Base de données** : MySQL `skill_db` (`localhost:3306`)
+- **Port** : `8082` · **Eureka** : `SKILL-SERVICE`
+- **API Gateway** : `http://localhost:8090/api/skills/**`, `/api/categories/**`, `/api/user-skills/**`
+- **Swagger UI (OAuth2 + Bearer JWT)** : `http://localhost:8090/swagger-ui.html` (direct : `http://localhost:8082/swagger-ui.html`)
+- **Actuator & Prometheus** : `/actuator/health`, `/actuator/info`, `/actuator/metrics`, `/actuator/prometheus`, `POST /actuator/refresh`
+- **Base de données** : MySQL `skill_db` (`:3306`, zéro H2)
 - **Responsable** : Amal Jemli (`Amal.Jemli@esprit.tn`)
 
 ---
 
-## 📌 Architecture et Fonctionnalités
+## 1. Fonctionnalités métier & Règles d'intégrité
 
-### 1. Modèle de Données (Database-per-Service)
-- **`Category`** : Catégories du catalogue (`id`, `name` unique, `description`).
-- **`Skill`** : Compétences du catalogue rattachées à une catégorie (`id`, `name` unique, `description`, `category_id`).
-- **`UserSkill`** : Association membre-compétence (`id`, `user_id` [sub Keycloak], `skill_id`, `type` [OFFERED/WANTED], `level` [BEGINNER/INTERMEDIATE/EXPERT], `description`, `active`).
-  - **Contrainte d'intégrité** : Unicité sur le triplet `(user_id, skill_id, type)`.
-  - **Découplage** : Le `user_id` est un identifiant logique texte sans clé étrangère SQL.
-
-### 2. Suppression Logique & Réactivation (Soft Delete)
-- `DELETE /api/user-skills/{id}` désactive la compétence (`active = false`) sans supprimer la ligne en base, protégeant ainsi l'historique des échanges dans `exchange-service`.
-- Si un membre redéclare ultérieurement la même compétence, l'enregistrement existant est **automatiquement réactivé** et mis à jour, évitant les violations de contrainte d'unicité.
-
-### 3. Gestion Normalisée des Erreurs (RFC 7807 Problem Details)
-Toutes les erreurs renvoient une structure standard avec `type`, `title`, `status`, `detail`, `instance`, `timestamp` et une table `errors` détaillée par champ en cas d'erreur de validation.
+- **CRUD complet + Soft Delete & Réactivation** : `DELETE /api/user-skills/{id}` désactive (`active = false`) pour préserver l'historique d'`exchange-service` ; une redéclaration réactive proprement l'enregistrement.
+- **Anti-contradiction `OFFERED` ↔ `WANTED`** : impossible de déclarer la même compétence active à la fois en enseignement et en recherche (`409 Conflict`).
+- **Cercles d'échange 2-Way (`A ↔ B`) et 3-Way (`A → B → C → A`)** : détection de cycles orientés avec score de compatibilité `/100` (`GET /api/user-skills/swap-circles`).
+- **Market Radar + Score de rareté pédagogique (`/100`)** : analyse offre/demande (`PENURIE_CRITIQUE`, `HAUTE_DEMANDE`, `EQUILIBRE`, `SATURE`, `INACTIF`) et rareté pondérée par niveau des mentors (`GET /api/skills/market-radar`).
+- **Endorsements entre pairs, Badges dynamiques & Top Mentors** : anti auto-endorsement (`400`), unicité par pair (`409`), progression automatique `NOUVEAU` → `CONFIRME` → `MENTOR_VERIFIE` → `TOP_MENTOR`.
+- **Parcours de prérequis (`SkillPath`)** : graphe pédagogique MySQL avec résolution topologique, taux de préparation personnalisé et détection anti-cycle BFS (`GET /api/skills/{id}/path`).
+- **Détection des offres inactives / fraîcheur** : détection des offres non actualisées + confirmation de disponibilité (`GET /api/user-skills/me/stale`, `PATCH /api/user-skills/{id}/refresh`).
+- **Détection & fusion de doublons (`ADMIN`)** : similarité lexicale (normalisation + Levenshtein) et fusion transactionnelle avec réaffectation des `UserSkill`, migration des endorsements et synchronisation RabbitMQ (`GET /api/skills/duplicates`, `POST /api/skills/merge`).
+- **Gestion d'erreurs normalisée RFC 7807** (`400`, `401`, `403`, `404`, `409`).
 
 ---
 
-## 📡 Endpoints REST
+## 2. Sécurité Keycloak, Config Server & Communication
 
-### Catégories (`/api/categories`)
-| Méthode | Endpoint | Description | Rôle requis |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/categories` | Lister toutes les catégories avec le nombre de compétences | Public |
-| `GET` | `/api/categories/{id}` | Consulter une catégorie par son ID | Public |
-| `POST` | `/api/categories` | Ajouter une catégorie (unicité du nom) | `ADMIN` |
-| `PUT` | `/api/categories/{id}` | Modifier une catégorie | `ADMIN` |
-| `DELETE` | `/api/categories/{id}` | Supprimer une catégorie (refusé si non vide) | `ADMIN` |
-
-### Catalogue des Compétences (`/api/skills`)
-| Méthode | Endpoint | Description | Rôle requis |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/skills?categoryId=&q=&page=&size=&sort=` | Recherche paginée par mot-clé et catégorie | Public |
-| `GET` | `/api/skills/{id}` | Consulter les détails d'une compétence | Public |
-| `POST` | `/api/skills` | Ajouter une compétence au catalogue | `ADMIN` |
-| `PUT` | `/api/skills/{id}` | Modifier une compétence | `ADMIN` |
-| `DELETE` | `/api/skills/{id}` | Supprimer une compétence du catalogue | `ADMIN` |
-| `GET` | `/api/skills/stats` | Statistiques globales (offertes vs recherchées, par catégorie) | `ADMIN` |
-
-### Compétences des Membres (`/api/user-skills`)
-| Méthode | Endpoint | Description | Rôle requis |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/user-skills` | Déclarer ou réactiver une compétence | `USER` (`X-User-Id`) |
-| `GET` | `/api/user-skills/me` | Consulter mes compétences actives | `USER` (`X-User-Id`) |
-| `GET` | `/api/user-skills/{id}` | **Endpoint OpenFeign** : vérification par `exchange-service` | Public / Inter-services |
-| `GET` | `/api/user-skills?userId=&skillId=&type=&page=&size=` | Recherche paginée (ex: qui enseigne telle compétence ?) | Public |
-| `PUT` | `/api/user-skills/{id}` | Modifier niveau ou description | Propriétaire uniquement |
-| `DELETE` | `/api/user-skills/{id}` | Désactiver une compétence (Soft delete) | Propriétaire ou `ADMIN` |
+- **Keycloak OAuth2 Resource Server (JWT)** : validation cryptographique via `jwk-set-uri` / `issuer-uri`, extraction des rôles `ROLE_USER` et `ROLE_ADMIN`, identité lue exclusivement depuis le claim `sub` du JWT (`401` sans token, `403` sans rôle `ADMIN`).
+- **Swagger Bearer JWT + OAuth2** : schémas `bearerAuth` (`HTTP Bearer JWT`) et `keycloak` (`OAuth2 PKCE`) accessibles via la Gateway.
+- **RabbitMQ (`skillswap.events`)** :
+  - **Producteur** : publie `userskill.created` (création, réactivation, mise à jour de niveau, fusion) et `userskill.deleted` vers `recommendation-service` (Neo4j).
+  - **Consommateur idempotent** : écoute `review.created` et `review.deleted` avec table `processed_events` pour recalculer `averageRating` sans double comptage.
+- **Spring Cloud Config Server (`@RefreshScope`)** : `GET /api/skills/welcome` lit `welcome.message` depuis `config-server` (`:8888`) et se recharge à chaud via `POST /actuator/refresh` sans redémarrage.
 
 ---
 
-## 🔐 Authentification & Tests Swagger
+## 3. Valeur ajoutée (Monitoring, CI/CD, Kubernetes & Cloud)
 
-En phase de développement (avant l'activation du Keycloak mutualisé en séance 8) :
-1. Ouvrez `http://localhost:8082/swagger-ui.html`.
-2. Cliquez sur le bouton vert **Authorize**.
-3. Renseignez :
-   - `X-User-Id` : votre identifiant (ex: `user-123`).
-   - `X-User-Roles` : vos rôles (ex: `USER` ou `USER,ADMIN`).
+- **Monitoring Prometheus + Grafana** : `micrometer-registry-prometheus` + 4 métriques métier custom (`skillswap_catalog_skills`, `skillswap_catalog_categories`, `skillswap_userskills_offered`, `skillswap_userskills_wanted`) scrapées par Prometheus (`:9090`) et visualisées sur le dashboard Grafana pré-provisionné (`:3000`, `admin`/`admin`).
+- **CI/CD GitHub Actions** : [`.github/workflows/skill-service-ci.yml`](../../.github/workflows/skill-service-ci.yml) — 4 jobs automatisés (20 tests Maven MySQL 8.4, build & smoke test Docker, `pytest` MS7, validation Kubernetes).
+- **Kubernetes** : [`k8s/`](k8s/) — `Deployment` **2 replicas** (`RollingUpdate`), `readinessProbe` + `livenessProbe`, `Service` (`NodePort :30082`), `HorizontalPodAutoscaler` (**2 → 5 pods** à 70% CPU), `ConfigMap` & `Secret`.
+- **Déploiement Cloud Docker** : [`deploy/cloud/`](deploy/cloud/) — stack cloud légère (`MySQL + skill-service + Prometheus + Grafana`) avec déploiement 1-commande sur **GitHub Codespaces (Azure)**, **KillerCoda** et **AWS EC2**.
 
 ---
 
-## 🧪 Tests Automatisés
+## 4. Tests Automatisés
 
-Le projet inclut une suite complète de tests d'intégration avec Spring MockMvc :
-```bash
-./mvnw test        # Linux / macOS
-mvnw.cmd test      # Windows
+```powershell
+cd Backend\skill-service
+.\mvnw.cmd test
 ```
-Résultats : **8/8 tests réussis** couvrant :
-- L'initialisation du catalogue (`DataInitializer`).
-- La recherche paginée par mot-clé et par catégorie.
-- Le contrôle d'accès RBAC (403 Forbidden pour un non-admin).
-- La gestion des conflits (409 Conflict sur les doublons).
-- Le cycle de vie complet `UserSkill` : déclaration, doublon 409, consultation `/me`, vérification OpenFeign, soft delete (204) et réactivation avec le même identifiant.
-- Le calcul des statistiques pour l'administrateur.
 
----
-
-## 🚀 Démarrage
-
-1. Démarrer MySQL (XAMPP / Wamp / MySQL Service sur le port `3306`). La base `skill_db` est créée automatiquement.
-2. Lancer `eureka-server` (port `8761`) et `config-server` (port `8888`).
-3. Démarrer `skill-service` :
-
-```bash
-mvnw.cmd spring-boot:run
-```
+**20/20 tests d'intégration MySQL PASS** : catalogue, sécurité `401`/`403`, gestion `400`/`409`, cycle `UserSkill` (anti-contradiction, soft-delete, réactivation), consommateur RabbitMQ idempotent, Cercles 2/3-Way, Market Radar + Rareté, Endorsements/Badges + `endorsedByMe`, Fusion de doublons, `SkillPath` anti-cycle et fraîcheur des offres.
