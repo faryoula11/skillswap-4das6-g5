@@ -45,17 +45,26 @@ public class UserSkillResponse {
     @Schema(description = "Badge de fiabilité dynamique du mentor", example = "MENTOR_VERIFIE")
     private MentorBadge mentorBadge;
 
+    @Schema(description = "Indique si l'utilisateur connecté a déjà recommandé cette compétence mentor", example = "false")
+    private boolean endorsedByMe;
+
     public UserSkillResponse() {
     }
 
     public UserSkillResponse(Long id, String userId, Long skillId, String skillName, String categoryName,
                              SkillType type, SkillLevel level, String description, boolean active, Instant createdAt) {
-        this(id, userId, skillId, skillName, categoryName, type, level, description, active, createdAt, 0L, MentorBadge.NOUVEAU);
+        this(id, userId, skillId, skillName, categoryName, type, level, description, active, createdAt, 0L, MentorBadge.NOUVEAU, false);
     }
 
     public UserSkillResponse(Long id, String userId, Long skillId, String skillName, String categoryName,
                              SkillType type, SkillLevel level, String description, boolean active, Instant createdAt,
                              long endorsementCount, MentorBadge mentorBadge) {
+        this(id, userId, skillId, skillName, categoryName, type, level, description, active, createdAt, endorsementCount, mentorBadge, false);
+    }
+
+    public UserSkillResponse(Long id, String userId, Long skillId, String skillName, String categoryName,
+                             SkillType type, SkillLevel level, String description, boolean active, Instant createdAt,
+                             long endorsementCount, MentorBadge mentorBadge, boolean endorsedByMe) {
         this.id = id;
         this.userId = userId;
         this.skillId = skillId;
@@ -68,6 +77,7 @@ public class UserSkillResponse {
         this.createdAt = createdAt;
         this.endorsementCount = endorsementCount;
         this.mentorBadge = mentorBadge;
+        this.endorsedByMe = endorsedByMe;
     }
 
     public Long getId() {
@@ -164,5 +174,13 @@ public class UserSkillResponse {
 
     public void setMentorBadge(MentorBadge mentorBadge) {
         this.mentorBadge = mentorBadge;
+    }
+
+    public boolean isEndorsedByMe() {
+        return endorsedByMe;
+    }
+
+    public void setEndorsedByMe(boolean endorsedByMe) {
+        this.endorsedByMe = endorsedByMe;
     }
 }

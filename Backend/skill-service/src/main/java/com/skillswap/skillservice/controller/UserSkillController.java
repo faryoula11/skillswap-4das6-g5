@@ -115,9 +115,11 @@ public class UserSkillController {
         @Parameter(description = "Filtrer par type : OFFERED ou WANTED (optionnel)")
         @RequestParam(required = false) SkillType type,
 
-        @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+        @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+        HttpServletRequest httpRequest
     ) {
-        return ResponseEntity.ok(userSkillService.searchUserSkills(userId, skillId, type, pageable));
+        String currentUserId = securityHelper.getOptionalUserId(httpRequest);
+        return ResponseEntity.ok(userSkillService.searchUserSkills(userId, skillId, type, pageable, currentUserId));
     }
 
     @PutMapping("/{id}")

@@ -158,6 +158,20 @@ class SkillServiceIntegrationTest {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.status", is(409)));
 
+        // 3bis. Déclarer la même compétence active dans le type opposé (WANTED alors qu'elle est OFFERED) -> 409 Conflict
+        UserSkillRequest oppositeRequest = new UserSkillRequest(
+            springBoot.getId(),
+            SkillType.WANTED,
+            SkillLevel.BEGINNER,
+            "Contradiction métier attendue"
+        );
+        mockMvc.perform(post("/api/user-skills")
+                .with(userJwt)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(oppositeRequest)))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.status", is(409)));
+
         // 4. Consultation de mes compétences GET /api/user-skills/me
         mockMvc.perform(get("/api/user-skills/me").with(userJwt))
             .andExpect(status().isOk())
