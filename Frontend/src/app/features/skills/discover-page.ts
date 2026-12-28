@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
@@ -457,7 +457,7 @@ export class DiscoverPage {
       });
   }
 
-  createCategory(): void {
+  createCategory(form?: NgForm): void {
     const name = this.newCategoryName().trim();
     if (!name || this.adminSaving()) return;
     this.adminSaving.set(true);
@@ -473,6 +473,7 @@ export class DiscoverPage {
         next: created => {
           this.newCategoryName.set('');
           this.newCategoryDesc.set('');
+          form?.resetForm({ newCategoryName: '', newCategoryDesc: '' });
           this.notice.set({ success: true, message: `Catégorie « ${created.name} » créée.` });
           this.loadCategories();
           this.loadStats();
@@ -481,7 +482,7 @@ export class DiscoverPage {
       });
   }
 
-  createSkill(): void {
+  createSkill(form?: NgForm): void {
     const name = this.newSkillName().trim();
     const categoryId = this.newSkillCategoryId();
     if (!name || !categoryId || this.adminSaving()) return;
@@ -498,6 +499,7 @@ export class DiscoverPage {
         next: created => {
           this.newSkillName.set('');
           this.newSkillDesc.set('');
+          form?.resetForm({ newSkillName: '', newSkillDesc: '', newSkillCategoryId: categoryId });
           this.notice.set({ success: true, message: `Compétence « ${created.name} » ajoutée au catalogue.` });
           this.loadCatalog();
           this.loadAllCatalogSkills();

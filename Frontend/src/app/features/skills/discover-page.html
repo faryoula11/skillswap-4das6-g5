@@ -469,11 +469,11 @@
   }
 
   <div class="admin-grid">
-    <form class="card admin-form" (ngSubmit)="createCategory()">
+    <form #catForm="ngForm" class="card admin-form" (ngSubmit)="createCategory(catForm)">
       <h2 class="section-title">Nouvelle catégorie</h2>
       <div class="field">
         <label class="field-label" for="cat-name">Nom de la catégorie</label>
-        <input id="cat-name" class="input" name="newCategoryName" required [ngModel]="newCategoryName()" (ngModelChange)="newCategoryName.set($event)" placeholder="ex. Cloud & DevOps" />
+        <input id="cat-name" class="input" name="newCategoryName" [ngModel]="newCategoryName()" (ngModelChange)="newCategoryName.set($event)" placeholder="ex. Cloud & DevOps" />
       </div>
       <div class="field">
         <label class="field-label" for="cat-desc">Description</label>
@@ -482,11 +482,11 @@
       <button class="button button-primary" type="submit" [disabled]="adminSaving() || !newCategoryName().trim()">Créer la catégorie</button>
     </form>
 
-    <form class="card admin-form" (ngSubmit)="createSkill()">
+    <form #skillForm="ngForm" class="card admin-form" (ngSubmit)="createSkill(skillForm)">
       <h2 class="section-title">Nouvelle compétence</h2>
       <div class="field">
         <label class="field-label" for="sk-name">Nom de la compétence</label>
-        <input id="sk-name" class="input" name="newSkillName" required [ngModel]="newSkillName()" (ngModelChange)="newSkillName.set($event)" placeholder="ex. Kubernetes" />
+        <input id="sk-name" class="input" name="newSkillName" [ngModel]="newSkillName()" (ngModelChange)="newSkillName.set($event)" placeholder="ex. Kubernetes" />
       </div>
       <div class="field">
         <label class="field-label" for="sk-cat">Catégorie parente</label>
