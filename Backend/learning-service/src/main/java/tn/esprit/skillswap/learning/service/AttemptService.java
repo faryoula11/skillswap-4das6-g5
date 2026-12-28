@@ -1,6 +1,5 @@
 package tn.esprit.skillswap.learning.service;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -56,7 +55,7 @@ public class AttemptService {
     private final UserBadgeRepository userBadges;
     private final ExchangeGateway exchangeGateway;
     private final ApplicationEventPublisher events;
-    private final int maxAttempts;
+    private final AttemptRules rules;
 
     public AttemptService(QuizRepository quizzes,
                           AttemptRepository attempts,
@@ -65,7 +64,7 @@ public class AttemptService {
                           UserBadgeRepository userBadges,
                           ExchangeGateway exchangeGateway,
                           ApplicationEventPublisher events,
-                          @Value("${learning.attempts.max-per-quiz:3}") int maxAttempts) {
+                          AttemptRules rules) {
         this.quizzes = quizzes;
         this.attempts = attempts;
         this.progressRepository = progressRepository;
@@ -73,7 +72,7 @@ public class AttemptService {
         this.userBadges = userBadges;
         this.exchangeGateway = exchangeGateway;
         this.events = events;
-        this.maxAttempts = maxAttempts;
+        this.rules = rules;
     }
 
     @Transactional
@@ -85,6 +84,7 @@ public class AttemptService {
         if (quiz.getStatus() != QuizStatus.PUBLISHED) {
             throw new BusinessRuleException("Ce quiz n'est pas publie.");
         }
+        int maxAttempts = rules.maxPerQuiz();
         if (attempts.countByQuizIdAndLearnerId(quizId, learnerId) >= maxAttempts) {
             throw new BusinessRuleException("Nombre maximal de tentatives atteint (" + maxAttempts + ").");
         }
