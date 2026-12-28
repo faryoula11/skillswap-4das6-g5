@@ -13,6 +13,8 @@ public interface CertificateRepository extends JpaRepository<Certificate, Long> 
 
     boolean existsByCode(String code);
 
+    long countByStatus(CertificateStatus status);
+
     boolean existsByLearnerIdAndSkillIdAndStatus(String learnerId, Long skillId, CertificateStatus status);
 
     List<Certificate> findByLearnerIdAndSkillIdAndStatus(String learnerId, Long skillId, CertificateStatus status);

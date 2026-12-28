@@ -1,0 +1,42 @@
+# learning-service + Prometheus + Grafana (3 conteneurs, sans Eureka, Gateway ni Keycloak)
+#   cd Backend/learning-service/monitoring
+#   docker compose up --build -d
+#   bash trafic.sh
+name: learning-monitoring
+
+services:
+  learning-service:
+    build: ..
+    environment:
+      EUREKA_CLIENT_ENABLED: "false"
+      SPRING_CLOUD_CONFIG_ENABLED: "false"
+      # Meme configuration que le Config Server, lue ici dans un fichier
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/config/
+      # exchange-service n'est pas lance : on voit le circuit breaker s'ouvrir
+      LEARNING_EXCHANGE_VERIFY: "true"
+    volumes:
+      - ../../learning-config-repo/learning-service.properties:/config/application.properties:ro
+    ports:
+      - "8081:8081"
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    environment:
+      # Compte local de demonstration : admin / admin par defaut
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/learning-service-dashboard.json
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus

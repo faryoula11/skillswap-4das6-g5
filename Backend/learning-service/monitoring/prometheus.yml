@@ -1,0 +1,9 @@
+# Prometheus lit /actuator/prometheus toutes les 5 s (modele "pull") et garde l'historique
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: learning-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["learning-service:8081"]
