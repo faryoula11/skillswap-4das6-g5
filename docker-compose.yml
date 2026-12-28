@@ -292,6 +292,7 @@ services:
     environment:
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      SPRING_APPLICATION_JSON: '{"eureka":{"client":{"service-url":{"defaultZone":"http://discovery-service:8761/eureka/"}}}}'
       EUREKA_INSTANCE_HOSTNAME: learning-service
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
       SPRING_RABBITMQ_HOST: rabbitmq
