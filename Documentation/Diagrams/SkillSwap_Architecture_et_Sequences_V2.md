@@ -27,6 +27,7 @@ flowchart TB
     GW --> MS6["MS6 · forum-service (:8086)"]
     GW --> MS7["MS7 · recommendation-service (:8087 · FastAPI)"]
 
+    MS1 --> H2[("H2 en mémoire\nlearningdb")]
     MS2 --> MySQL[("MySQL 8.4 (:3306)\nskill_db · credit_db · review_db · forum_db")]
     MS4 --> MySQL
     MS5 --> MySQL
@@ -40,6 +41,7 @@ flowchart TB
     MS6 -. "OpenFeign (lb://)" .-> MS2
 
     MS2 <--> RMQ["RabbitMQ (:5672 / :15672)\nExchange: skillswap.events"]
+    MS1 <--> RMQ
     MS3 --> RMQ
     MS4 <--> RMQ
     MS5 --> RMQ
@@ -144,4 +146,48 @@ sequenceDiagram
 
     A->>SK: GET /api/skills/welcome
     SK-->>A: "Welcome to Spring Cloud Config Server — SkillSwap Skill Service (MS2)"
+```
+
+---
+
+## 5. Diagramme de Séquence — Évaluation et Certificat (Quiz → Vérification de l'échange → Certificat → Révocation)
+
+```mermaid
+sequenceDiagram
+    actor A as Apprenant (Angular)
+    participant GW as ApiGatewayE (:8090)
+    participant LS as learning-service (MS1 · :8081)
+    participant EX as exchange-service (MS3)
+    participant DB as H2 (learningdb)
+    participant RMQ as RabbitMQ (skillswap.events)
+    participant SK as skill-service (MS2)
+
+    Note over A,GW: Chaque appel porte le jeton JWT Keycloak, vérifié par la Gateway puis par learning-service
+
+    A->>GW: POST /api/quizzes/{id}/attempts (réponses, exchangeId)
+    GW->>LS: lb://LEARNING-SERVICE (Bearer JWT)
+    LS->>EX: OpenFeign GET /api/exchanges/{id} (JWT de l'apprenant)
+    EX-->>LS: Échange COMPLETED
+    LS->>LS: Correction automatique du quiz
+    LS->>DB: Enregistre tentative, progression et badge
+    LS->>RMQ: Publish assessment.passed, badge.awarded (si réussi, après commit)
+    LS-->>A: 201 Created (score, réussite, badge)
+
+    A->>GW: POST /api/certificates (attemptId)
+    GW->>LS: lb://LEARNING-SERVICE (Bearer JWT)
+    LS->>EX: OpenFeign GET /api/exchanges/{id} (circuit breaker Resilience4j)
+    alt Échange terminé, même compétence, bon apprenant
+        EX-->>LS: Échange COMPLETED
+        LS->>DB: Enregistre le certificat (code unique)
+        LS->>RMQ: Publish certificate.issued (après commit)
+        LS-->>A: 201 Created (certificat)
+    else Échange non terminé ou exchange-service indisponible
+        LS-->>A: 409 Conflict (aucun certificat sans vérification)
+    end
+
+    Note over SK,LS: Asynchrone — un membre retire une compétence de son profil
+    SK->>RMQ: Publish userskill.deleted
+    RMQ->>LS: Consume userskill.deleted
+    LS->>DB: Révoque les certificats de cette compétence
+    LS->>RMQ: Publish certificate.revoked
 ```

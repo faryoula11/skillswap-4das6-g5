@@ -31,7 +31,7 @@ Frontend Angular 21 (:4200) / Swagger Unifié (:8090/swagger-ui.html)
          ├──► discovery-service / Eureka (:8761)
          ├──► config-server (:8888, optionnel)
          │
-         ├──► MS1 · learning-service       (:8081) ──► H2 / MySQL + RabbitMQ
+         ├──► MS1 · learning-service       (:8081) ──► H2 + RabbitMQ
          ├──► MS2 · skill-service          (:8082) ──► MySQL (:3306 · skill_db) + RabbitMQ
          ├──► MS3 · exchange-service       (:8083) ──► PostgreSQL (:5432 · skillswap_exchange_db) + RabbitMQ
          ├──► MS4 · credit-service         (:8084) ──► H2 (dev) / MySQL (:3306 · credit_db) + RabbitMQ
@@ -72,7 +72,7 @@ Frontend Angular 21 (:4200) / Swagger Unifié (:8090/swagger-ui.html)
 | `CREDIT-SERVICE` (`:8084`) | `/api/credits/**` | `/credit/v3/api-docs` | Protégé JWT Keycloak |
 | `REVIEW-SERVICE` (`:8085`) | `/api/reviews/**` | `/review/v3/api-docs` | Protégé JWT Keycloak |
 | `FORUM-SERVICE` (`:8086`) | `/api/forum/**` | `/forum/v3/api-docs` | `GET /api/forum/topics/**` et `/api/forum/stats` publics ; écritures et `/api/forum/admin/**` (`ADMIN`) protégés JWT |
-| `LEARNING-SERVICE` (`:8081`) | `/api/learning/**` | `/learning/v3/api-docs` | Protégé JWT Keycloak *(vérification certificat publique)* |
+| `LEARNING-SERVICE` (`:8081`) | `/api/quizzes/**`, `/api/questions/**`, `/api/attempts/**`, `/api/progress/**`, `/api/badges/**`, `/api/certificates/**` | `/learning/v3/api-docs` | Protégé JWT Keycloak |
 | `RECOMMENDATION-SERVICE` (`:8087`) | `/api/recommendations/**` | `/recommendation/v3/api-docs` | Protégé JWT Keycloak (`USER`/`ADMIN`, `/stats` réservé `ADMIN`) |
 
 **Portail Swagger UI centralisé :** http://localhost:8090/swagger-ui.html
@@ -230,5 +230,5 @@ skillswap-4das6-g5/
 | **Feryel Bassem** | MS3 `exchange-service` · Coordination Front-end Angular |
 | **Molka Khlaifi** | MS4 `credit-service` · RabbitMQ |
 | **Malek Massoudi** | MS5 `review-service` · Keycloak |
-| **Emna Trabelsi** | API Gateway |
+| **Emna Trabelsi** | MS1 `learning-service` · API Gateway |
 | **Wiem Jlassi** | MS6 `forum-service` · Docker Compose · Documentation |
