@@ -11,6 +11,7 @@
     { "key": "skillDirectUrl", "value": "http://localhost:8082" },
     { "key": "configServerUrl", "value": "http://localhost:8888" },
     { "key": "adminToken", "value": "" },
+    { "key": "adminUserId", "value": "1c788759-3bfe-49d5-9883-61819dc96a5e" },
     { "key": "userToken", "value": "" }
   ],
   "item": [
@@ -27,7 +28,8 @@
                 "exec": [
                   "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
                   "const json = pm.response.json();",
-                  "pm.collectionVariables.set('adminToken', json.access_token);"
+                  "pm.collectionVariables.set('adminToken', json.access_token);",
+                  "try { const payload = JSON.parse(atob(json.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); if (payload.sub) pm.collectionVariables.set('adminUserId', payload.sub); } catch (e) {}"
                 ]
               }
             }
@@ -249,11 +251,11 @@
           }
         },
         {
-          "name": "MS5 review-service — GET Avis",
+          "name": "MS5 review-service — GET Avis reçus par un membre",
           "request": {
             "method": "GET",
             "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
-            "url": "{{gatewayUrl}}/api/reviews"
+            "url": "{{gatewayUrl}}/api/reviews/user/{{adminUserId}}/received"
           }
         },
         {
