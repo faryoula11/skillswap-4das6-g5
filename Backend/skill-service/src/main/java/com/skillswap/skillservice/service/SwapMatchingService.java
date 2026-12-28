@@ -3,10 +3,14 @@ package com.skillswap.skillservice.service;
 import com.skillswap.skillservice.dto.SwapCircleResponse;
 import com.skillswap.skillservice.dto.SwapHopResponse;
 import com.skillswap.skillservice.dto.SwapMatchingResponse;
+import com.skillswap.skillservice.dto.SwapSimulationResponse;
+import com.skillswap.skillservice.exception.ResourceNotFoundException;
 import com.skillswap.skillservice.model.MentorBadge;
+import com.skillswap.skillservice.model.Skill;
 import com.skillswap.skillservice.model.SkillLevel;
 import com.skillswap.skillservice.model.SkillType;
 import com.skillswap.skillservice.model.UserSkill;
+import com.skillswap.skillservice.repository.SkillRepository;
 import com.skillswap.skillservice.repository.UserSkillRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,19 +27,136 @@ import java.util.*;
 public class SwapMatchingService {
 
     private final UserSkillRepository userSkillRepository;
+    private final SkillRepository skillRepository;
     private final EndorsementService endorsementService;
 
     public SwapMatchingService(UserSkillRepository userSkillRepository,
+                               SkillRepository skillRepository,
                                EndorsementService endorsementService) {
         this.userSkillRepository = userSkillRepository;
+        this.skillRepository = skillRepository;
         this.endorsementService = endorsementService;
     }
 
     public SwapMatchingResponse findSwapCirclesForUser(String currentUserId, int maxCircles) {
         int limit = Math.max(1, Math.min(maxCircles, 30));
+        List<UserSkill> activeSkills = userSkillRepository.findByActiveTrue();
+        Map<Long, Long> endorsementCounts = endorsementService.loadEndorsementCountsMap();
+        return computeCircles(currentUserId, activeSkills, endorsementCounts, limit);
+    }
+
+    /**
+     * Simulation « Et si… ? » (What-If) en lecture seule :
+     * évalue combien de nouveaux cercles 2-Way / 3-Way seraient débloqués si le membre
+     * ajoutait une compétence OFFERED ou WANTED, sans rien persister en base.
+     */
+    public SwapSimulationResponse simulateAddSkill(String currentUserId,
+                                                   Long skillId,
+                                                   SkillType simulatedType,
+                                                   SkillLevel simulatedLevel,
+                                                   int maxCircles) {
+        int limit = Math.max(1, Math.min(maxCircles, 20));
+        Skill skill = skillRepository.findById(skillId)
+            .orElseThrow(() -> new ResourceNotFoundException("Compétence introuvable avec l'identifiant " + skillId));
 
         List<UserSkill> activeSkills = userSkillRepository.findByActiveTrue();
         Map<Long, Long> endorsementCounts = endorsementService.loadEndorsementCountsMap();
+
+        SwapMatchingResponse before = computeCircles(currentUserId, activeSkills, endorsementCounts, 30);
+        int currentTotal = before.directMatchesCount() + before.triangularCirclesCount();
+
+        boolean alreadySameType = activeSkills.stream().anyMatch(us ->
+            us.getUserId().equals(currentUserId)
+                && us.getSkill().getId().equals(skillId)
+                && us.getType() == simulatedType
+        );
+        if (alreadySameType) {
+            return new SwapSimulationResponse(
+                skill.getId(), skill.getName(), skill.getCategory().getName(),
+                simulatedType, simulatedLevel, true, false,
+                "Tu as déjà déclaré « " + skill.getName() + " » avec ce type sur ton profil.",
+                currentTotal, currentTotal, 0, 0, List.of(), List.of()
+            );
+        }
+
+        boolean oppositeConflict = activeSkills.stream().anyMatch(us ->
+            us.getUserId().equals(currentUserId)
+                && us.getSkill().getId().equals(skillId)
+                && us.getType() != simulatedType
+        );
+        if (oppositeConflict) {
+            return new SwapSimulationResponse(
+                skill.getId(), skill.getName(), skill.getCategory().getName(),
+                simulatedType, simulatedLevel, false, true,
+                "Tu as déjà « " + skill.getName() + " » active dans le sens opposé : retire-la d'abord si tu veux changer de rôle.",
+                currentTotal, currentTotal, 0, 0, List.of(), List.of()
+            );
+        }
+
+        // Copie en mémoire uniquement (entité transitoire non sauvegardée)
+        UserSkill virtualDeclaration = new UserSkill(
+            currentUserId,
+            skill,
+            simulatedType,
+            simulatedLevel != null ? simulatedLevel : SkillLevel.INTERMEDIATE,
+            "Simulation What-If"
+        );
+        List<UserSkill> simulatedSkills = new ArrayList<>(activeSkills.size() + 1);
+        simulatedSkills.addAll(activeSkills);
+        simulatedSkills.add(virtualDeclaration);
+
+        SwapMatchingResponse after = computeCircles(currentUserId, simulatedSkills, endorsementCounts, 30);
+
+        Set<String> beforeDirectKeys = new HashSet<>();
+        before.directMatches().forEach(c -> beforeDirectKeys.add(c.summary()));
+        Set<String> beforeTriKeys = new HashSet<>();
+        before.triangularCircles().forEach(c -> beforeTriKeys.add(c.summary()));
+
+        List<SwapCircleResponse> newDirect = after.directMatches().stream()
+            .filter(c -> !beforeDirectKeys.contains(c.summary()))
+            .limit(limit)
+            .toList();
+        List<SwapCircleResponse> newTri = after.triangularCircles().stream()
+            .filter(c -> !beforeTriKeys.contains(c.summary()))
+            .limit(limit)
+            .toList();
+
+        int newCount = newDirect.size() + newTri.size();
+        int simulatedTotal = currentTotal + newCount;
+        int bestScore = Math.max(
+            newDirect.stream().mapToInt(SwapCircleResponse::compatibilityScore).max().orElse(0),
+            newTri.stream().mapToInt(SwapCircleResponse::compatibilityScore).max().orElse(0)
+        );
+
+        String typeLabel = (simulatedType == SkillType.OFFERED) ? "en enseignement" : "en recherche";
+        String message = (newCount > 0)
+            ? "Ajouter « " + skill.getName() + " » " + typeLabel + " débloque +" + newCount
+                + " nouveau(x) cercle(s) d'échange !"
+            : "Aucun nouveau cercle immédiat en ajoutant « " + skill.getName() + " » " + typeLabel
+                + ", mais ton profil sera visible pour les prochains membres.";
+
+        return new SwapSimulationResponse(
+            skill.getId(),
+            skill.getName(),
+            skill.getCategory().getName(),
+            simulatedType,
+            simulatedLevel != null ? simulatedLevel : SkillLevel.INTERMEDIATE,
+            false,
+            false,
+            message,
+            currentTotal,
+            simulatedTotal,
+            newCount,
+            bestScore,
+            newDirect,
+            newTri
+        );
+    }
+
+    private SwapMatchingResponse computeCircles(String currentUserId,
+                                                List<UserSkill> activeSkills,
+                                                Map<Long, Long> endorsementCounts,
+                                                int limit) {
 
         // Regrouper par utilisateur : compétences OFFERED et WANTED
         Map<String, List<UserSkill>> offeredByUser = new HashMap<>();
@@ -164,7 +285,9 @@ public class SwapMatchingService {
     private SwapHopResponse toHop(UserSkill mentorOffer,
                                   UserSkill learnerWant,
                                   Map<Long, Long> endorsementCounts) {
-        long count = endorsementCounts.getOrDefault(mentorOffer.getId(), 0L);
+        long count = (mentorOffer.getId() != null)
+            ? endorsementCounts.getOrDefault(mentorOffer.getId(), 0L)
+            : 0L;
         return new SwapHopResponse(
             mentorOffer.getUserId(),
             learnerWant.getUserId(),
@@ -203,7 +326,9 @@ public class SwapMatchingService {
 
         double trustScoreSum = 0.0;
         for (UserSkill offer : mentorOffers) {
-            long endorsements = endorsementCounts.getOrDefault(offer.getId(), 0L);
+            long endorsements = (offer.getId() != null)
+                ? endorsementCounts.getOrDefault(offer.getId(), 0L)
+                : 0L;
             trustScoreSum += Math.min(15.0, endorsements * 3.0);
         }
         double avgTrustScore = trustScoreSum / mentorOffers.size();

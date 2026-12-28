@@ -5,9 +5,11 @@ import com.skillswap.skillservice.dto.EndorsementSummaryResponse;
 import com.skillswap.skillservice.dto.PageResponse;
 import com.skillswap.skillservice.dto.StaleSkillsReportResponse;
 import com.skillswap.skillservice.dto.SwapMatchingResponse;
+import com.skillswap.skillservice.dto.SwapSimulationResponse;
 import com.skillswap.skillservice.dto.TopMentorResponse;
 import com.skillswap.skillservice.dto.UserSkillRequest;
 import com.skillswap.skillservice.dto.UserSkillResponse;
+import com.skillswap.skillservice.model.SkillLevel;
 import com.skillswap.skillservice.model.SkillType;
 import com.skillswap.skillservice.model.UserSkill;
 import com.skillswap.skillservice.security.SecurityContextHelper;
@@ -177,6 +179,33 @@ public class UserSkillController {
     ) {
         String userId = securityHelper.getUserId(httpRequest);
         return ResponseEntity.ok(swapMatchingService.findSwapCirclesForUser(userId, maxCircles));
+    }
+
+    @GetMapping("/swap-circles/simulate")
+    @Operation(
+        summary = "Simulateur What-If : prévisualiser les cercles débloqués par l'ajout d'une compétence",
+        description = "Exécute une simulation en lecture seule sur le graphe OFFERED/WANTED pour calculer combien de nouveaux " +
+                      "matchs 2-Way et cercles triangulaires 3-Way seraient débloqués avant d'enregistrer la compétence en base."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Simulation What-If calculée avec succès"),
+        @ApiResponse(responseCode = "400", description = "Paramètres invalides"),
+        @ApiResponse(responseCode = "401", description = "Jeton JWT Keycloak manquant ou invalide"),
+        @ApiResponse(responseCode = "404", description = "Compétence introuvable dans le catalogue")
+    })
+    public ResponseEntity<SwapSimulationResponse> simulateSwapCircles(
+        @Parameter(description = "Identifiant de la compétence à simuler", example = "4")
+        @RequestParam Long skillId,
+        @Parameter(description = "Type simulé : OFFERED ou WANTED", example = "WANTED")
+        @RequestParam SkillType type,
+        @Parameter(description = "Niveau simulé (BEGINNER, INTERMEDIATE, EXPERT)", example = "INTERMEDIATE")
+        @RequestParam(defaultValue = "INTERMEDIATE") SkillLevel level,
+        @Parameter(description = "Nombre maximum de nouveaux cercles renvoyés (1 à 20)", example = "10")
+        @RequestParam(defaultValue = "10") int maxCircles,
+        HttpServletRequest httpRequest
+    ) {
+        String userId = securityHelper.getUserId(httpRequest);
+        return ResponseEntity.ok(swapMatchingService.simulateAddSkill(userId, skillId, type, level, maxCircles));
     }
 
     @PostMapping("/{id}/endorse")
