@@ -1,0 +1,92 @@
+# CI — Credit Service (MS4)
+# À chaque push / pull request touchant le credit-service :
+#   1. compile et exécute les tests Maven (service, contrôleur, repositories) ;
+#   2. construit l'image Docker et vérifie qu'elle démarre : santé, métriques Prometheus,
+#      documentation OpenAPI avec le schéma bearer, et 401 sans jeton JWT.
+name: credit-service CI
+
+on:
+  push:
+    paths:
+      - "Backend/credit-service/**"
+      - ".github/workflows/credit-service-ci.yml"
+  pull_request:
+    paths:
+      - "Backend/credit-service/**"
+      - ".github/workflows/credit-service-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: credit-service-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  credit-service-tests:
+    name: credit-service — Tests Maven
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Backend/credit-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: Backend/credit-service/pom.xml
+
+      - name: Compiler et exécuter les tests
+        env:
+          EUREKA_CLIENT_ENABLED: "false"
+          CREDIT_RABBIT_AUTO_STARTUP: "false"
+        run: mvn -B -ntp test
+
+      - name: Publier les rapports Surefire
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: credit-service-surefire-reports
+          path: Backend/credit-service/target/surefire-reports/
+          retention-days: 7
+
+  credit-service-docker:
+    name: credit-service — Build & Smoke Test Docker
+    needs: credit-service-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construire l'image Docker credit-service
+        run: docker build -t credit-service:${{ github.sha }} Backend/credit-service
+
+      - name: Vérifier santé, métriques Prometheus, Swagger bearer et 401 sans JWT
+        run: |
+          # Profil dev (H2 en mémoire) : pas besoin de MySQL, Eureka ni RabbitMQ pour ce test
+          docker run -d --name ci-credit -p 8084:8084 \
+            -e SPRING_PROFILES_ACTIVE=dev \
+            -e EUREKA_CLIENT_ENABLED=false \
+            -e CREDIT_RABBIT_AUTO_STARTUP=false \
+            credit-service:${{ github.sha }}
+
+          for i in $(seq 1 40); do
+            if curl -fs http://localhost:8084/actuator/health; then break; fi
+            sleep 3
+          done
+
+          curl -fsS http://localhost:8084/actuator/health | grep '"UP"'
+          curl -fsS http://localhost:8084/actuator/prometheus | grep -q 'skillswap_credit_wallets'
+          curl -fsS http://localhost:8084/v3/api-docs | grep -q 'bearerAuth'
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8084/api/credits/me)
+          echo "GET /api/credits/me sans JWT -> HTTP $code"
+          test "$code" = 401
+
+      - name: Logs conteneur en cas d'échec
+        if: failure()
+        run: docker logs ci-credit || true
