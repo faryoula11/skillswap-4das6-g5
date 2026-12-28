@@ -1,0 +1,35 @@
+sequenceDiagram
+    autonumber
+    actor U as Membre (USER)
+    actor AD as Administrateur (ADMIN)
+    participant F as Front Angular
+    participant G as API Gateway
+    participant FS as forum-service
+    participant DB as MySQL forum_db
+    participant P as Prometheus / Grafana
+
+    U->>F: « Signaler » une réponse + motif
+    F->>G: POST /api/forum/reports + JWT
+    G->>FS: (route lb://FORUM-SERVICE)
+    FS->>DB: Déjà signalé par ce membre ? (sinon 409)
+    FS->>DB: INSERT report (PENDING)
+    FS-->>F: 201 Created
+
+    U->>G: GET /api/forum/admin/reports + JWT (rôle USER)
+    G->>FS: (route)
+    FS-->>U: 403 Forbidden (rôle ADMIN requis)
+
+    AD->>F: Ouvre le forum : zone « Signalements à traiter »
+    F->>G: GET /api/forum/admin/reports?status=PENDING + JWT (ADMIN)
+    G->>FS: (route)
+    FS-->>F: 200 liste (motif, sujet à ouvrir)
+    AD->>F: « Supprimer le contenu »
+    F->>G: PATCH /api/forum/admin/reports/{id} {accepted: true, removeContent: true}
+    G->>FS: (route)
+    FS->>DB: report RESOLVED + suppression du contenu (et de ses votes)
+    FS-->>F: 200 OK, le fil est rechargé
+
+    loop Toutes les 15 s
+        P->>FS: GET /actuator/prometheus
+        FS-->>P: forum_reports_pending, forum_topics_created_total, requêtes HTTP...
+    end

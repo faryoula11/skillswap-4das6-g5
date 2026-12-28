@@ -1,0 +1,119 @@
+# ==============================================================================
+# SkillSwap — Déploiement Cloud de forum-service (KillerCoda / AWS EC2)
+# Stack autonome et légère :
+#   MySQL 8.4 + Config Server + forum-service + Prometheus + Grafana
+# Eureka, RabbitMQ et Keycloak ne sont pas lancés (mode autonome) :
+#   - lecture du forum, Swagger, métriques et refresh de config fonctionnent ;
+#   - les actions qui demandent un compte renvoient 401 (attendu, sécurité active).
+# Commande : docker compose -f Backend/forum-service/deploy/cloud/docker-compose.cloud.yml up -d --build
+# ==============================================================================
+
+name: skillswap-forum-cloud
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: forum-cloud-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: forum_db
+    volumes:
+      - forum_cloud_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - forum-cloud-net
+
+  # Config Server : lit le dossier config/ du dépôt (forum-service.yml).
+  # Modifier ce fichier puis appeler POST /actuator/refresh sur forum-service
+  # change les règles du forum sans redémarrer (voir demo-refresh.sh).
+  config-server:
+    build:
+      context: ../../../config-server
+      dockerfile: Dockerfile
+    container_name: forum-cloud-config-server
+    restart: unless-stopped
+    ports:
+      - "8888:8888"
+    environment:
+      EUREKA_CLIENT_ENABLED: "false"
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config
+    volumes:
+      - ../../../config-server/src/main/resources/config:/config:ro
+    networks:
+      - forum-cloud-net
+
+  forum-service:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: forum-cloud-forum-service
+    restart: unless-stopped
+    ports:
+      - "8086:8086"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      config-server:
+        condition: service_started
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      DB_HOST: mysql
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/forum_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      EUREKA_CLIENT_ENABLED: "false"
+      SPRING_RABBITMQ_LISTENER_SIMPLE_AUTO_STARTUP: "false"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,metrics,prometheus,refresh
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8086/actuator/health | grep -q UP || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+    networks:
+      - forum-cloud-net
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: forum-cloud-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.cloud.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - forum-service
+    networks:
+      - forum-cloud-net
+
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: forum-cloud-grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/forum-service.json
+    volumes:
+      - ../../../../infra/monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ../../../../infra/monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ../../../../infra/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - forum-cloud-net
+
+volumes:
+  forum_cloud_mysql:
+
+networks:
+  forum-cloud-net:
+    driver: bridge

@@ -18,6 +18,11 @@ eureka:
     healthcheck:
       enabled: true
 
+# Règles métier du forum : modifiables ici, puis prises en compte par POST /actuator/refresh
+forum:
+  rules:
+    min-answer-length: 10   # nombre minimal de caractères d'une réponse
+
 info:
   app:
     name: forum-service

@@ -62,6 +62,11 @@ export interface ActiveExpert {
   readonly skills: readonly string[];
 }
 
+/** Règles du forum lues dans le Config Server (GET /api/forum/rules). */
+export interface ForumRules {
+  readonly minAnswerLength: number;
+}
+
 export interface ForumStats {
   readonly totalTopics: number;
   readonly unansweredTopics: number;

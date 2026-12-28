@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import {
-  Answer, ExchangeOption, ForumReport, ForumStats, PageResponse, SkillOption, Topic, TopicQuery, TopicRequest,
+  Answer, ExchangeOption, ForumReport, ForumRules, ForumStats, PageResponse, SkillOption, Topic, TopicQuery, TopicRequest,
 } from './forum.models';
 
 const PAGE_SIZE = 10;
@@ -45,6 +45,10 @@ export class ForumService {
 
   deleteTopic(id: number): Observable<void> {
     return this.http.delete<void>(`/api/forum/topics/${id}`);
+  }
+
+  rules(): Observable<ForumRules> {
+    return this.http.get<ForumRules>('/api/forum/rules');
   }
 
   addAnswer(topicId: number, content: string): Observable<Answer> {

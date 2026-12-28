@@ -1,0 +1,28 @@
+sequenceDiagram
+    autonumber
+    actor A as Admin / Développeur
+    participant FS as config/forum-service.yml
+    participant CS as Config Server (8888)
+    participant FO as forum-service (8086)
+    participant RU as ForumRules (@RefreshScope)
+    actor M as Membre
+
+    FO->>CS: au démarrage — GET /forum-service/default
+    CS-->>FO: forum.rules.min-answer-length = 10
+    M->>FO: POST réponse de 15 caractères
+    FO->>RU: minAnswerLength() vaut 10
+    FO-->>M: 201 Créé
+
+    A->>FS: min-answer-length passe à 30 (sans rebuild ni redémarrage)
+    A->>FO: GET /api/forum/rules
+    FO-->>A: 10 — ancienne valeur tant qu'il n'y a pas de refresh
+    A->>FO: POST /actuator/refresh
+    FO->>CS: GET /forum-service/default
+    CS->>FS: relit le fichier
+    CS-->>FO: nouvelles propriétés
+    FO->>RU: bean détruit puis recréé avec 30
+    FO-->>A: 200 ["forum.rules.min-answer-length"]
+
+    M->>FO: POST réponse de 15 caractères
+    FO->>RU: minAnswerLength() vaut 30
+    FO-->>M: 400 Une réponse doit contenir au moins 30 caractères

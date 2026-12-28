@@ -95,7 +95,8 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET,
                                 "/api/forum/topics",
                                 "/api/forum/topics/**",
-                                "/api/forum/stats"
+                                "/api/forum/stats",
+                                "/api/forum/rules"
                         )
                         .permitAll()
 

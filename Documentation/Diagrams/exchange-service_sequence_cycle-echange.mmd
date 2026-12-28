@@ -1,0 +1,52 @@
+sequenceDiagram
+    autonumber
+    actor A as Apprenant
+    actor T as Formateur
+    participant G as API Gateway (8090)
+    participant EX as exchange-service (8083)
+    participant SK as skill-service
+    participant CR as credit-service
+    participant DB as PostgreSQL exchange
+    participant R as RabbitMQ (skillswap.events)
+    participant REC as recommendation-service
+
+    A->>G: POST /api/exchanges (formateur, compétence) + JWT
+    G->>EX: lb://exchange-service
+    EX->>SK: OpenFeign GET /api/user-skills?type=OFFERED
+    alt skill-service arrêté
+        EX-->>A: 503 Service indisponible
+    else le formateur ne propose pas la compétence
+        EX-->>A: 400 Requête invalide
+    else échange déjà en cours (même paire, même compétence)
+        EX-->>A: 409 Conflit
+    else OK
+        EX->>DB: INSERT échange PENDING
+        EX-->>A: 201 Créé (PENDING)
+    end
+
+    T->>G: PATCH /api/exchanges/{id}/accept + JWT
+    G->>EX: lb://exchange-service
+    EX->>EX: seul le formateur peut accepter, sinon 403
+    EX->>CR: OpenFeign POST /api/credits/internal/holds
+    alt crédits insuffisants
+        CR-->>EX: 402
+        EX-->>T: 402 — échange reste PENDING
+    else réservation OK
+        CR-->>EX: 201 crédit bloqué (escrow)
+        EX->>DB: UPDATE échange ACCEPTED
+        EX-->>T: 200 ACCEPTED
+    end
+
+    Note over A,EX: Séance — lien de visio, début, fin
+    A->>EX: PATCH /api/training-sessions/{id}/confirm
+    T->>EX: PATCH /api/training-sessions/{id}/confirm
+    EX->>DB: séance COMPLETED + échange COMPLETED + événement dans la table outbox (même transaction)
+    EX->>R: OutboxRelay publie exchange.completed (après commit)
+    R-->>CR: transfert du crédit au formateur
+    R-->>REC: relations LEARNED et TAUGHT dans Neo4j
+
+    opt Annulation d'un échange accepté
+        A->>EX: PATCH /api/exchanges/{id}/cancel
+        EX->>R: exchange.cancelled (outbox)
+        R-->>CR: remboursement de l'apprenant
+    end

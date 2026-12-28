@@ -112,7 +112,7 @@
           <label class="field-label" for="reply">Ta réponse</label>
           <textarea id="reply" class="input" maxlength="5000" placeholder="Partage ton expérience…"
             [value]="reply()" (input)="reply.set($any($event.target).value)"></textarea>
-          <p class="field-hint">Sois bienveillant·e : l'auteur peut choisir ta réponse comme meilleure réponse.</p>
+          <p class="field-hint">Au moins {{ minAnswerLength() }} caractères. Sois bienveillant·e : l'auteur peut choisir ta réponse comme meilleure réponse.</p>
           <div><button type="submit" class="button button-primary" [attr.aria-disabled]="sending() || null">
             {{ sending() ? 'Publication…' : 'Publier ma réponse' }}</button></div>
         </form>

@@ -1,0 +1,44 @@
+flowchart TB
+    U["Membre / Admin<br/>navigateur"] --> FR["Frontend Angular 21<br/>:4200"]
+    FR <-->|"connexion OIDC + JWT"| KC["Keycloak :8180<br/>realm skillswap"]
+    FR -->|"/api/** + Bearer JWT"| GW["API Gateway :8090<br/>Spring Cloud Gateway<br/>Swagger unifié"]
+    GW -.->|"vérifie la signature JWT"| KC
+    GW <-->|"résout lb://NOM"| EU["Eureka :8761<br/>annuaire des services"]
+    CS["Config Server :8888<br/>config/*.yml"]
+
+    subgraph MS["Microservices métier"]
+        direction LR
+        LS["MS1 learning<br/>:8081"]
+        SK["MS2 skill<br/>:8082"]
+        EX["MS3 exchange<br/>:8083"]
+        CR["MS4 credit<br/>:8084"]
+        RV["MS5 review<br/>:8085"]
+        FO["MS6 forum<br/>:8086"]
+        RE["MS7 recommendation<br/>:8087 FastAPI"]
+    end
+
+    GW --> LS & SK & EX & CR & RV & FO & RE
+    CS -.->|"configuration + refresh"| MS
+    MS -.->|"inscription"| EU
+
+    EX -->|"OpenFeign"| SK
+    EX -->|"OpenFeign réserve crédits"| CR
+    RV -->|"OpenFeign"| EX
+    LS -->|"OpenFeign"| EX
+    FO -->|"OpenFeign"| SK
+    FO -->|"OpenFeign"| EX
+
+    RMQ{{"RabbitMQ :5672<br/>exchange skillswap.events"}}
+    SK & EX & RV & FO & LS & CR --> RMQ
+    RMQ --> CR & SK & LS & FO & RE
+
+    LS --- H2[("H2<br/>learningdb")]
+    SK --- MY[("MySQL :3306<br/>skill · credit · review · forum")]
+    CR --- MY
+    RV --- MY
+    FO --- MY
+    EX --- PG[("PostgreSQL :5432<br/>exchange")]
+    RE --- NEO[("Neo4j :7687<br/>graphe")]
+
+    PR["Prometheus :9090"] -.->|"/actuator/prometheus"| SK & FO & LS
+    GR["Grafana :3000"] --> PR

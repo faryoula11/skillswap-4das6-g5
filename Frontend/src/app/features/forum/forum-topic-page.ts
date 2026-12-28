@@ -32,6 +32,8 @@ export class ForumTopicPage {
   readonly data = signal<Loadable<{ topic: Topic; answers: readonly Answer[] }>>({ state: 'loading' });
   readonly reply = signal('');
   readonly sending = signal(false);
+  /** Longueur minimale d'une réponse : réglée dans le Config Server, 10 par défaut. */
+  readonly minAnswerLength = signal(10);
   readonly message = signal<{ success: boolean; text: string } | null>(null);
   readonly reporting = signal<ReportTarget | null>(null);
   readonly reportReason = signal('');
@@ -52,6 +54,10 @@ export class ForumTopicPage {
   readonly skillLabel = skillLabel;
 
   constructor() {
+    this.api.rules().pipe(takeUntilDestroyed()).subscribe({
+      next: rules => this.minAnswerLength.set(rules.minAnswerLength),
+      error: () => undefined,
+    });
     inject(ActivatedRoute).paramMap
       .pipe(map(params => params.get('id') ?? ''), takeUntilDestroyed())
       .subscribe(id => {
@@ -100,8 +106,11 @@ export class ForumTopicPage {
   sendReply(): void {
     if (!this.requireLogin() || this.sending()) return;
     const content = this.reply().trim();
-    if (content.length < 2) {
-      this.message.set({ success: false, text: 'Ta réponse est trop courte.' });
+    if (content.length < this.minAnswerLength()) {
+      this.message.set({
+        success: false,
+        text: `Ta réponse est trop courte : au moins ${this.minAnswerLength()} caractères.`,
+      });
       return;
     }
     this.sending.set(true);

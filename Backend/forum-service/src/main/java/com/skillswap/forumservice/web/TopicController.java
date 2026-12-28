@@ -44,6 +44,13 @@ public class TopicController {
                 currentUser.optional().orElse(null), page, size);
     }
 
+    @GetMapping("/rules")
+    @Operation(summary = "Règles actuelles du forum (public)",
+            description = "Valeurs lues dans le Config Server et rechargées par POST /actuator/refresh.")
+    public ForumRulesResponse rules() {
+        return forumService.rules();
+    }
+
     @GetMapping("/stats")
     @Operation(summary = "Chiffres de la page Forum (public)",
             description = "Nombre de sujets, sans réponse et résolus ; 4 compétences les plus actives ; experts actifs.")

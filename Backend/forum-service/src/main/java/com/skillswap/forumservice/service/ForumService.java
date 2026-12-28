@@ -14,6 +14,8 @@ import com.skillswap.forumservice.exception.NotFoundException;
 import com.skillswap.forumservice.exception.UnauthorizedException;
 import com.skillswap.forumservice.messaging.ForumEventPublisher;
 import com.skillswap.forumservice.messaging.RoutingKeys;
+import com.skillswap.forumservice.config.ForumRules;
+import com.skillswap.forumservice.monitoring.ForumMetrics;
 import com.skillswap.forumservice.repository.*;
 import com.skillswap.forumservice.security.AuthenticatedUser;
 
@@ -59,11 +61,14 @@ public class ForumService {
     private final SkillVerifier skillVerifier;
     private final ExchangeVerifier exchangeVerifier;
     private final ForumEventPublisher publisher;
+    private final ForumMetrics metrics;
+    private final ForumRules rules;
 
     public ForumService(TopicRepository topics, AnswerRepository answers, VoteRepository votes,
                         ReportRepository reports, SkillExpertRepository experts,
                         SkillVerifier skillVerifier, ExchangeVerifier exchangeVerifier,
-                        ForumEventPublisher publisher) {
+                        ForumEventPublisher publisher, ForumMetrics metrics,
+                        ForumRules rules) {
         this.topics = topics;
         this.answers = answers;
         this.votes = votes;
@@ -72,6 +77,8 @@ public class ForumService {
         this.skillVerifier = skillVerifier;
         this.exchangeVerifier = exchangeVerifier;
         this.publisher = publisher;
+        this.metrics = metrics;
+        this.rules = rules;
     }
 
     // ------------------------------------------------------------------ sujets
@@ -102,6 +109,11 @@ public class ForumService {
                 : Sort.by(Sort.Direction.DESC, CREATED_AT);
         Page<Topic> result = topics.findAll(spec, PageRequest.of(page, clamp(size), order));
         return PageResponse.of(result, this::toTopicResponse);
+    }
+
+    /** Règles actuelles (Config Server), pour le front. */
+    public ForumRulesResponse rules() {
+        return new ForumRulesResponse(rules.minAnswerLength());
     }
 
     /** Chiffres du haut de la page : compteurs, tuiles par compétence, experts actifs. */
@@ -157,6 +169,7 @@ public class ForumService {
                 "exchangeId", topic.getExchangeId(),
                 "authorId", topic.getAuthorId(),
                 "title", topic.getTitle()));
+        metrics.topicCreated();
         return toTopicResponse(topic);
     }
 
@@ -198,12 +211,17 @@ public class ForumService {
     public AnswerResponse addAnswer(Long topicId, AnswerRequest request, AuthenticatedUser user) {
         Topic topic = findTopic(topicId);
         requireOpen(topic);                                       // R3
+        String content = request.content().trim();
+        if (content.length() < rules.minAnswerLength()) {         // règle du Config Server (refresh)
+            throw new IllegalArgumentException(
+                    "Une réponse doit contenir au moins " + rules.minAnswerLength() + " caractères.");
+        }
 
         Answer answer = new Answer();
         answer.setTopic(topic);
         answer.setAuthorId(user.id());
         answer.setAuthorName(user.name());
-        answer.setContent(request.content().trim());
+        answer.setContent(content);
         answer = answers.save(answer);
         topic.setAnswerCount(topic.getAnswerCount() + 1);
 
@@ -213,6 +231,7 @@ public class ForumService {
                 SKILL_ID, topic.getSkillId(),
                 "authorId", answer.getAuthorId(),
                 "topicAuthorId", topic.getAuthorId()));
+        metrics.answerCreated();
         return toResponse(answer);
     }
 
@@ -251,6 +270,7 @@ public class ForumService {
                 SKILL_ID, topic.getSkillId(),
                 "answerAuthorId", answer.getAuthorId(),
                 "topicAuthorId", topic.getAuthorId()));
+        metrics.answerAccepted();
         return toResponse(answer);
     }
 
@@ -302,6 +322,7 @@ public class ForumService {
         report.setTargetId(request.targetId());
         report.setReporterId(user.id());
         report.setReason(request.reason().trim());
+        metrics.reportCreated();
         return toReportResponse(reports.save(report));
     }
 

@@ -136,7 +136,7 @@ docker compose down
 
 ---
 
-## 4bis. Valeur ajoutée DevOps, Monitoring, CI/CD, Kubernetes & Cloud (`skill-service` / `learning-service`)
+## 4bis. Valeur ajoutée DevOps, Monitoring, CI/CD, Kubernetes & Cloud (`skill-service` / `learning-service` / `forum-service`)
 
 | Axe | Implémentation | Emplacement |
 |---|---|---|
@@ -145,6 +145,15 @@ docker compose down
 | **Orchestration Kubernetes** | `Deployment` 2 replicas (`RollingUpdate`), `readinessProbe`/`livenessProbe`, `Service` NodePort, `HPA` (2→5 pods), ConfigMap/Secret | [`Backend/skill-service/k8s/`](Backend/skill-service/k8s/) · [`Backend/learning-service/k8s/`](Backend/learning-service/k8s/) |
 | **Déploiement Cloud Docker** | Stack cloud légère + scripts 1-commande pour **GitHub Codespaces (Azure)**, **KillerCoda** et **AWS EC2** | [`Backend/skill-service/deploy/cloud/`](Backend/skill-service/deploy/cloud/) |
 | **Config Server dynamique** | `@EnableConfigServer` + `@EnableDiscoveryClient` + volume `file:/config` + `@RefreshScope` (`/api/skills/welcome` + `POST /actuator/refresh`) | [`Backend/config-server/`](Backend/config-server/) |
+
+**`forum-service` (MS6)**
+
+| Axe | Implémentation | Emplacement |
+|---|---|---|
+| **Monitoring** | Métriques métier Micrometer (`forum_topics_created_total`, `forum_answers_created_total`, `forum_answers_accepted_total`, `forum_reports_created_total`, jauges `forum_topics_unanswered` et `forum_reports_pending`) + tableau Grafana « Forum SkillSwap » (trafic, latence p95, erreurs, mémoire JVM) | [`infra/monitoring/grafana/dashboards/forum-service.json`](infra/monitoring/grafana/dashboards/forum-service.json) |
+| **CI GitHub Actions** | 2 jobs : `mvn verify` (tests API + métriques + refresh) puis build Docker et tests de fumée (health, OpenAPI, `/actuator/prometheus`, `401` sans jeton) | [`.github/workflows/forum-service-ci.yml`](.github/workflows/forum-service-ci.yml) |
+| **Déploiement cloud KillerCoda / AWS** | Script 1 commande : MySQL + Config Server + forum-service + Prometheus + Grafana, puis 6 tests de fumée | [`Backend/forum-service/deploy/cloud/`](Backend/forum-service/deploy/cloud/) |
+| **Refresh du Config Server** | Règle `forum.rules.min-answer-length` lue par un bean `@RefreshScope`, appliquée aux réponses (400 si trop courte), exposée par `GET /api/forum/rules`, rechargée par `POST /actuator/refresh` sans redémarrage (script `demo-refresh.sh`) | [`config/forum-service.yml`](Backend/config-server/src/main/resources/config/forum-service.yml) |
 
 ---
 
@@ -186,13 +195,27 @@ Exécute **20 tests d'intégration** contre MySQL (`skill_db_test`) : catalogue 
 | **Déploiement & Front-end** | Lancement manuel par service, sans front intégré | **`docker-compose.yml` global (18 conteneurs)** + **Frontend Angular 21** complet (151 tests Vitest) | Lancement en 1 commande et démo métier de bout en bout. |
 | **Valeur ajoutée DevOps** | Non présente en V1 | **Prometheus + Grafana** (dashboard pré-provisionné), **CI/CD GitHub Actions**, **Kubernetes** (`k8s/`), **Déploiement Cloud** (Codespaces Azure / KillerCoda / AWS) | Observabilité, intégration continue, haute disponibilité et déploiement cloud. |
 
+### 6.1 Écarts par microservice
+
+| Microservice | Validation 1 (S4) | Validation 2 (Finale) | Justification |
+|---|---|---|---|
+| **MS1** (Emna) | `user-service` : profils des membres (H2) | **`learning-service`** : quiz, tentatives, badges et certificats (H2), certificat délivré seulement si l'échange est terminé (OpenFeign vers exchange + Resilience4j), révocation sur `userskill.deleted` | L'identité et le profil sont portés par Keycloak : un service de profils faisait doublon. |
+| **MS2** (Amal) | Catalogue + compétences déclarées (MySQL) | Même cœur + Cercles 2-way/3-way, Market Radar, endorsements et Top Mentors, annuaire des noms de membres, consommateur idempotent `review.*` | Enrichissement métier, mêmes responsabilités. |
+| **MS3** (Feryel) | Cycle de vie d'un échange, OpenFeign vers **user-service** et skill-service | Identifiants Keycloak (plus de user-service), vérification de l'offre via skill-service, **réservation des crédits à l'acceptation** (OpenFeign credit), séances avec double confirmation, publication fiable `exchange.completed` / `exchange.cancelled` via **outbox transactionnelle** | Suppression de user-service ; garantir qu'aucun événement n'est perdu. |
+| **MS4** (Molka) | Portefeuille, escrow, `POST /holds` appelé par exchange, création du portefeuille sur `user.registered` | Réservation sur `POST /api/credits/internal/holds` (eventId idempotent), libération / remboursement par événements avec **DLQ**, actions manuelles réservées à `ADMIN` / `credit_admin` | Pas de débit en double ; un membre ne peut pas se libérer des crédits lui-même. |
+| **MS5** (Malek) | Base **H2**, éligibilité connue en consommant `exchange.completed` | Base **MySQL `review_db`**, éligibilité vérifiée en direct (OpenFeign `GET /api/exchanges/{id}` : échange terminé, vrai participant, bonne personne notée), publication `review.created` / `review.deleted` | Données persistantes en Docker ; contrôle au moment de l'avis. |
+| **MS6** (Wiem) | `notification-service` : notifications in-app et e-mails, 100 % événementiel | **`forum-service`** : questions / réponses par compétence (MySQL `forum_db`), OpenFeign vers skill et exchange, badge Expert alimenté par `userskill.*`, publication `forum.*`, modération ADMIN, métriques Prometheus, refresh de config | Retrait de notification-service après la V1 ; le forum apporte une vraie entraide entre membres et alimente MS7 (`ASKED_ABOUT`). |
+| **MS7** (équipe) | Conception théorique | **FastAPI + Neo4j**, 4 consommateurs (`userskill.*`, `exchange.completed`, `review.*`, `forum.topic.created`), JWT Keycloak, enregistré dans Eureka et routé par la Gateway | Service partagé réalisé et utilisé par le front (« Pour toi »). |
+
+Les diagrammes V2 (architecture globale et séquences par microservice) sont listés dans [`Documentation/Diagrams/README.md`](Documentation/Diagrams/README.md).
+
 ---
 
 ## 7. Structure du dépôt
 
 ```text
 skillswap-4das6-g5/
-├── .github/workflows/           # Pipelines CI/CD GitHub Actions (skill-service, MS7, learning-service)
+├── .github/workflows/           # Pipelines CI/CD GitHub Actions (skill-service, MS7, learning-service, forum-service)
 ├── Backend/
 │   ├── ApiGatewayE/             # API Gateway Spring Cloud WebFlux (:8090) + Swagger unifié
 │   ├── discovery-service/       # Serveur Eureka (:8761)
@@ -203,7 +226,7 @@ skillswap-4das6-g5/
 │   ├── exchange-service/        # MS3 · Feryel Bassem (:8083 · PostgreSQL + Keycloak)
 │   ├── credit-service/          # MS4 · Molka Khlaifi (:8084 · MySQL + Keycloak)
 │   ├── review-service/          # MS5 · Malek Massoudi (:8085 · MySQL + Keycloak)
-│   ├── forum-service/           # MS6 · Wiem Jlassi (:8086 · MySQL + RabbitMQ + OpenFeign + Keycloak)
+│   ├── forum-service/           # MS6 · Wiem Jlassi (:8086 · MySQL + RabbitMQ + OpenFeign + Keycloak + deploy/cloud/)
 │   └── recommendation-service/  # MS7 · Service commun Python/FastAPI + Neo4j (:8087)
 ├── Frontend/                    # Application Angular 21 (:4200 · Nginx)
 ├── infra/

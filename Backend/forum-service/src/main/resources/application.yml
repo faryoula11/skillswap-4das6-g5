@@ -72,7 +72,10 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics
+        include: health,info,metrics,prometheus,refresh   # refresh : recharger la config sans redémarrer
+  metrics:
+    tags:
+      application: forum-service   # étiquette ajoutée à chaque métrique (filtre dans Grafana)
   health:
     rabbit:
       enabled: ${RABBIT_HEALTH_ENABLED:false}

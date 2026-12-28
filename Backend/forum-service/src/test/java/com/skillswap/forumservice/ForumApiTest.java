@@ -2,6 +2,7 @@ package com.skillswap.forumservice;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,6 +65,9 @@ class ForumApiTest {
 
     @Autowired
     private AnswerRepository answerRepository;
+
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     @MockBean
     private SkillClient skillClient;
@@ -346,5 +350,34 @@ class ForumApiTest {
         mvc.perform(get("/api/forum/topics/" + id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authorName").value("Nouveau Nom"));
+    }
+
+    @Test
+    void businessMetricsAreExposedForMonitoring() throws Exception {
+        double topicsBefore = meterRegistry.get("forum.topics.created").counter().count();
+        double answersBefore = meterRegistry.get("forum.answers.created").counter().count();
+
+        long topicId = createTopic("metrics-author");
+        addAnswer(topicId, "metrics-helper");
+
+        assertThat(meterRegistry.get("forum.topics.created").counter().count()).isEqualTo(topicsBefore + 1);
+        assertThat(meterRegistry.get("forum.answers.created").counter().count()).isEqualTo(answersBefore + 1);
+        assertThat(meterRegistry.get("forum.topics.unanswered").gauge().value()).isGreaterThanOrEqualTo(0);
+        assertThat(meterRegistry.get("forum.reports.pending").gauge().value()).isGreaterThanOrEqualTo(0);
+    }
+
+    @Test
+    void tooShortAnswerIsRejectedByConfigRule() throws Exception {
+        long topicId = createTopic("rules-author");
+        mvc.perform(post("/api/forum/topics/" + topicId + "/answers")
+                        .with(as("rules-helper"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"Oui !\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Une réponse doit contenir au moins 10 caractères."));
+
+        mvc.perform(get("/api/forum/rules"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.minAnswerLength").value(10));
     }
 }
