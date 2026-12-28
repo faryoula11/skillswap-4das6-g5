@@ -1,0 +1,294 @@
+{
+  "info": {
+    "name": "SkillSwap V2 — Collection Globale (API Gateway + 7 MS + Keycloak + Config + Monitoring)",
+    "_postman_id": "a1b2c3d4-4da6-45g5-9000-skillswapv200",
+    "description": "Collection Postman V2 pour la démonstration complète SkillSwap via API Gateway (http://localhost:8090), Keycloak JWT (401/403), les 7 microservices métier (MS1-MS7), Spring Cloud Config Server (/actuator/refresh) et Prometheus.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gatewayUrl", "value": "http://localhost:8090" },
+    { "key": "keycloakUrl", "value": "http://localhost:8180" },
+    { "key": "skillDirectUrl", "value": "http://localhost:8082" },
+    { "key": "configServerUrl", "value": "http://localhost:8888" },
+    { "key": "adminToken", "value": "" },
+    { "key": "userToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Authentification Keycloak (JWT)",
+      "item": [
+        {
+          "name": "Login ADMIN (amal / amal123)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('adminToken', json.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "grant_type", "value": "password" },
+                { "key": "client_id", "value": "skillswap-frontend" },
+                { "key": "username", "value": "amal" },
+                { "key": "password", "value": "amal123" }
+              ]
+            },
+            "url": "{{keycloakUrl}}/realms/skillswap/protocol/openid-connect/token"
+          }
+        },
+        {
+          "name": "Login USER (learner / learner123)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('userToken', json.access_token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                { "key": "grant_type", "value": "password" },
+                { "key": "client_id", "value": "skillswap-frontend" },
+                { "key": "username", "value": "learner" },
+                { "key": "password", "value": "learner123" }
+              ]
+            },
+            "url": "{{keycloakUrl}}/realms/skillswap/protocol/openid-connect/token"
+          }
+        },
+        {
+          "name": "Test Sécurité 401 — Sans jeton JWT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 401 Unauthorized', () => pm.response.to.have.status(401));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/user-skills/me"
+          }
+        },
+        {
+          "name": "Test Sécurité 403 — Rôle USER sur route ADMIN",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{userToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Catégorie Interdite\",\n  \"description\": \"Doit renvoyer 403 pour ROLE_USER\"\n}"
+            },
+            "url": "{{gatewayUrl}}/api/categories"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. MS2 — skill-service (via Gateway)",
+      "item": [
+        {
+          "name": "GET Catalogue public (/api/skills)",
+          "request": { "method": "GET", "url": "{{gatewayUrl}}/api/skills?page=0&size=15" }
+        },
+        {
+          "name": "GET Catégories (/api/categories)",
+          "request": { "method": "GET", "url": "{{gatewayUrl}}/api/categories" }
+        },
+        {
+          "name": "GET Market Radar + Rareté pédagogique (/api/skills/market-radar)",
+          "request": { "method": "GET", "url": "{{gatewayUrl}}/api/skills/market-radar" }
+        },
+        {
+          "name": "GET Parcours de prérequis SkillPath (/api/skills/6/path)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/skills/6/path"
+          }
+        },
+        {
+          "name": "GET Mes compétences (/api/user-skills/me)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/user-skills/me"
+          }
+        },
+        {
+          "name": "GET Cercles d'échange 2-Way & 3-Way (/api/user-skills/swap-circles)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/user-skills/swap-circles?maxCircles=10"
+          }
+        },
+        {
+          "name": "GET Top Mentors & Badges (/api/user-skills/top-mentors)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/user-skills/top-mentors?limit=10"
+          }
+        },
+        {
+          "name": "GET Fraîcheur de mes offres (/api/user-skills/me/stale)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/user-skills/me/stale?days=90"
+          }
+        },
+        {
+          "name": "GET Détection doublons ADMIN (/api/skills/duplicates)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/skills/duplicates"
+          }
+        },
+        {
+          "name": "GET Statistiques catalogue ADMIN (/api/skills/stats)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/skills/stats"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. MS7 — recommendation-service Neo4j (via Gateway)",
+      "item": [
+        {
+          "name": "GET Compétences recommandées (/api/recommendations/skills)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/recommendations/skills?limit=6"
+          }
+        },
+        {
+          "name": "GET Meilleurs enseignants Neo4j (/api/recommendations/teachers)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+            "url": "{{gatewayUrl}}/api/recommendations/teachers?skillId=1&limit=5"
+          }
+        },
+        {
+          "name": "GET Statistiques graphe Neo4j ADMIN (/api/recommendations/stats)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/recommendations/stats"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Autres Microservices (MS1, MS3, MS4, MS5, MS6 via Gateway)",
+      "item": [
+        {
+          "name": "MS1 learning-service — GET Quiz disponibles",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/learning/quizzes"
+          }
+        },
+        {
+          "name": "MS3 exchange-service — GET Mes échanges",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/exchanges/my"
+          }
+        },
+        {
+          "name": "MS4 credit-service — GET Mon portefeuille",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/credits/wallets/me"
+          }
+        },
+        {
+          "name": "MS5 review-service — GET Avis",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/reviews"
+          }
+        },
+        {
+          "name": "MS6 forum-service — GET Sujets du forum",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/forum/topics"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Config Server (@RefreshScope) & Monitoring Prometheus",
+      "item": [
+        {
+          "name": "GET Config centralisée skill-service (Config Server :8888)",
+          "request": { "method": "GET", "url": "{{configServerUrl}}/skill-service/default" }
+        },
+        {
+          "name": "GET Message dynamique (/api/skills/welcome)",
+          "request": { "method": "GET", "url": "{{skillDirectUrl}}/api/skills/welcome" }
+        },
+        {
+          "name": "POST Refresh dynamique (/actuator/refresh)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{skillDirectUrl}}/actuator/refresh"
+          }
+        },
+        {
+          "name": "GET Métriques Prometheus (/actuator/prometheus)",
+          "request": { "method": "GET", "url": "{{skillDirectUrl}}/actuator/prometheus" }
+        }
+      ]
+    }
+  ]
+}

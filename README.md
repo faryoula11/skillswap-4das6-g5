@@ -116,7 +116,7 @@ Frontend Angular 21 (:4200) / Swagger Unifié (:8090/swagger-ui.html)
    * **`recommendation-service`** (`Backend/recommendation-service` → FastAPI + Neo4j, port **`8087`**)
 
 ### Lancement complet en une seule commande (Docker Compose global)
-Un fichier [`docker-compose.yml`](docker-compose.yml) à la racine orchestre l'ensemble des **18 conteneurs** (MySQL avec [`infra/mysql/init.sql`](infra/mysql/init.sql), PostgreSQL, RabbitMQ, Neo4j, Keycloak avec [`infra/keycloak/skillswap-realm.json`](infra/keycloak/skillswap-realm.json), Eureka, Config Server avec montage live `file:/config`, API Gateway, les 7 microservices métier, le Frontend Angular servi par Nginx, ainsi que **Prometheus** et **Grafana**) :
+Un fichier [`docker-compose.yml`](docker-compose.yml) à la racine du dépôt *(placé à la racine afin de construire conjointement `./Backend/*`, `./Frontend` et monter `./infra/`)* orchestre l'ensemble des **18 conteneurs** (MySQL avec [`infra/mysql/init.sql`](infra/mysql/init.sql), PostgreSQL, RabbitMQ, Neo4j, Keycloak avec [`infra/keycloak/skillswap-realm.json`](infra/keycloak/skillswap-realm.json), Eureka, Config Server avec montage live `file:/config`, API Gateway, les 7 microservices métier, le Frontend Angular servi par Nginx, ainsi que **Prometheus** et **Grafana**) :
 
 ```powershell
 # Démarrer toute la stack (compilation multi-stage automatique)
@@ -174,32 +174,55 @@ Exécute **20 tests d'intégration** contre MySQL (`skill_db_test`) : catalogue 
 
 ---
 
-## 6. Structure du dépôt
+## 6. Écarts et évolutions par rapport à la Validation 1 (V1 → V2)
+
+| Dimension | Validation 1 (S4) | Validation 2 (Finale) | Justification |
+|---|---|---|---|
+| **Périmètre microservices** | 9 microservices envisagés (incluant `user-service` et `notification-service`) | **7 microservices métier** (MS1–MS7) | Retrait de `user-service` (identité portée directement par **Keycloak OIDC/JWT**) et `notification-service` suite aux retours de validation V1. |
+| **Sécurité** | En-têtes simulés `X-User-Id` / `X-User-Roles` | **Keycloak OAuth2 / JWT** (`realm: skillswap` exporté), RBAC `USER`/`ADMIN`, `401`/`403` RFC 7807 | Sécurité centralisée et cryptographique sur la Gateway et tous les microservices ; Swagger OAuth2 + **Bearer JWT**. |
+| **Communication inter-MS** | Appels REST isolés par service | **OpenFeign via Eureka (`lb://`)** + résilience (Resilience4j) **ET** bus asynchrone **RabbitMQ** (`skillswap.events`) | Découplage événementiel (`userskill.*`, `exchange.*`, `review.*`, `credit.*`, `forum.*`) + idempotence (`processed_events`). |
+| **Service partagé avancé (MS7)** | Conception théorique | **Python / FastAPI + Neo4j** (`recommendation-service`), enregistré dans Eureka, routé par Gateway et consommé par Angular | Filtrage collaboratif graphe + classement empirique des formateurs, complémentaire aux classements déclaratifs de `skill-service`. |
+| **Configuration centralisée** | Fichiers locaux `application.yml` | **Spring Cloud Config Server (`:8888`)** avec volume live `file:/config`, `@RefreshScope` et `POST /actuator/refresh` | Rechargement dynamique des propriétés sans redémarrage. |
+| **Déploiement & Front-end** | Lancement manuel par service, sans front intégré | **`docker-compose.yml` global (18 conteneurs)** + **Frontend Angular 21** complet (151 tests Vitest) | Lancement en 1 commande et démo métier de bout en bout. |
+| **Valeur ajoutée DevOps** | Non présente en V1 | **Prometheus + Grafana** (dashboard pré-provisionné), **CI/CD GitHub Actions**, **Kubernetes** (`k8s/`), **Déploiement Cloud** (Codespaces Azure / KillerCoda / AWS) | Observabilité, intégration continue, haute disponibilité et déploiement cloud. |
+
+---
+
+## 7. Structure du dépôt
 
 ```text
 skillswap-4das6-g5/
+├── .github/workflows/           # Pipelines CI/CD GitHub Actions (skill-service, MS7, learning-service)
 ├── Backend/
 │   ├── ApiGatewayE/             # API Gateway Spring Cloud WebFlux (:8090) + Swagger unifié
 │   ├── discovery-service/       # Serveur Eureka (:8761)
 │   ├── eureka-server/           # Serveur Eureka alternatif (:8761) + Dockerfile
-│   ├── config-server/           # Spring Cloud Config Server (:8888) + Dockerfile
-│   ├── skill-service/           # MS2 · Amal Jemli (:8082 · MySQL + RabbitMQ + Keycloak + Dockerfile)
+│   ├── config-server/           # Spring Cloud Config Server (:8888) + config/*.yml + Dockerfile
+│   ├── learning-service/        # MS1 · Emna Trabelsi (:8081) + k8s/
+│   ├── skill-service/           # MS2 · Amal Jemli (:8082 · MySQL + RabbitMQ + Keycloak + k8s/ + deploy/cloud/)
 │   ├── exchange-service/        # MS3 · Feryel Bassem (:8083 · PostgreSQL + Keycloak)
-│   ├── credit-service/          # MS4 · Molka Khlaifi (:8084 · H2/MySQL + Keycloak)
-│   ├── forum-service/           # MS6 · Wiem Jlassi (:8086 · MySQL + RabbitMQ + OpenFeign + Keycloak + Dockerfile)
-│   ├── review-service/          # MS5 · Malek Massoudi (:8085)
-│   └── recommendation-service/  # MS7 · Service commun Neo4j (:8087)
-├── Frontend/                    # Application Angular
+│   ├── credit-service/          # MS4 · Molka Khlaifi (:8084 · MySQL + Keycloak)
+│   ├── review-service/          # MS5 · Malek Massoudi (:8085 · MySQL + Keycloak)
+│   ├── forum-service/           # MS6 · Wiem Jlassi (:8086 · MySQL + RabbitMQ + OpenFeign + Keycloak)
+│   └── recommendation-service/  # MS7 · Service commun Python/FastAPI + Neo4j (:8087)
+├── Frontend/                    # Application Angular 21 (:4200 · Nginx)
+├── infra/
+│   ├── keycloak/                # Realm exporté (skillswap-realm.json)
+│   ├── mysql/                   # Script d'initialisation des bases (init.sql)
+│   └── monitoring/              # Prometheus + Grafana provisioning & dashboard
 ├── Documentation/
-│   ├── DossierTechnique/        # Dossier technique complet
-│   ├── Presentation/            # Supports de présentation
-│   └── Diagrams/                # Architecture globale, classes, séquences, interactions
+│   ├── SkillSwap_V2_Postman_Collection.json  # Collection Postman globale V2 (Gateway + 7 MS)
+│   ├── skillswap-realm.json                  # Export du realm Keycloak
+│   ├── DossierTechnique/                     # Dossiers techniques
+│   ├── Presentation/                         # Supports de soutenance
+│   └── Diagrams/                             # Architecture finale V2 + diagrammes de séquence
+├── docker-compose.yml           # Orchestration globale (18 conteneurs)
 └── README.md
 ```
 
 ---
 
-## 7. Équipe projet (4DAS6 – Groupe 5)
+## 8. Équipe projet (4DAS6 – Groupe 5)
 
 | Membre | Responsabilité principale |
 |---|---|
