@@ -31,7 +31,7 @@
       "title": "Compétences catalogue",
       "gridPos": { "h": 4, "w": 5, "x": 4, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "skillswap_catalog_skills_total", "refId": "A" }],
+      "targets": [{ "expr": "skillswap_catalog_skills", "refId": "A" }],
       "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "purple" }, "decimals": 0 } }
     },
     {
@@ -40,7 +40,7 @@
       "title": "Catégories",
       "gridPos": { "h": 4, "w": 5, "x": 9, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "skillswap_catalog_categories_total", "refId": "A" }],
+      "targets": [{ "expr": "skillswap_catalog_categories", "refId": "A" }],
       "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "blue" }, "decimals": 0 } }
     },
     {
@@ -49,7 +49,7 @@
       "title": "Offres actives (OFFERED)",
       "gridPos": { "h": 4, "w": 5, "x": 14, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "skillswap_userskills_offered_total", "refId": "A" }],
+      "targets": [{ "expr": "skillswap_userskills_offered", "refId": "A" }],
       "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "green" }, "decimals": 0 } }
     },
     {
@@ -58,7 +58,7 @@
       "title": "Demandes actives (WANTED)",
       "gridPos": { "h": 4, "w": 5, "x": 19, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "targets": [{ "expr": "skillswap_userskills_wanted_total", "refId": "A" }],
+      "targets": [{ "expr": "skillswap_userskills_wanted", "refId": "A" }],
       "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "orange" }, "decimals": 0 } }
     },
     {
