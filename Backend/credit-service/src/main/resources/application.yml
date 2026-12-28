@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: credit-service
+  # Configuration centralisée : récupérée sur le Config Server s'il est lancé
+  # (optional: le service démarre quand même avec ce fichier si le Config Server est absent)
+  config:
+    import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}
   profiles:
     default: dev
 
@@ -63,5 +67,6 @@ eureka:
     prefer-ip-address: true
 
 credit:
+  welcome-message: "Welcome to SkillSwap Credit Service (configuration locale)"
   welcome-bonus: 3.00
   low-balance-threshold: 1.00

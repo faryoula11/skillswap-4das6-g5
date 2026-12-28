@@ -1,4 +1,10 @@
 spring:
+  # Pas de Config Server pendant les tests
+  cloud:
+    config:
+      enabled: false
+      import-check:
+        enabled: false
   datasource:
     url: jdbc:h2:mem:credit_test_db;MODE=MySQL;DB_CLOSE_DELAY=-1
     username: sa

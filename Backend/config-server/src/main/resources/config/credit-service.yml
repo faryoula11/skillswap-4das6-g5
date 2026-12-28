@@ -1,16 +1,33 @@
 # Configuration centralisée de MS4 - credit-service
+# Lue au démarrage par credit-service (spring.config.import=optional:configserver:...).
+# La base de données reste dans le service (H2 en profil dev, MySQL en profil mysql / Docker)
+# pour ne pas écraser le profil local.
 server:
   port: 8084
 
 spring:
-  datasource:
-    url: jdbc:mysql://localhost:3306/credit_db?createDatabaseIfNotExist=true
-    username: root
-    password: root
-  jpa:
-    hibernate:
-      ddl-auto: update
+  # Remplace la valeur localhost de config/application.yml (partagée)
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  metrics:
+    tags:
+      application: credit-service
 
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+
+# Règles métier du portefeuille, modifiables sans recompiler le service
+credit:
+  welcome-message: "Welcome to SkillSwap Credit Service (configuration centralisée - Config Server)"
+  welcome-bonus: 3.00
+  low-balance-threshold: 1.00
