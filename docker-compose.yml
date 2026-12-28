@@ -220,7 +220,7 @@ services:
       KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/skillswap/protocol/openid-connect/certs
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8180/realms/skillswap
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/skillswap/protocol/openid-connect/certs
-      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,metrics,prometheus
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,metrics,prometheus,refresh
       MANAGEMENT_METRICS_TAGS_APPLICATION: skill-service
     networks:
       - skillswap-net
