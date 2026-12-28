@@ -6,13 +6,66 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "gatewayUrl", "value": "http://localhost:8090" },
-    { "key": "keycloakUrl", "value": "http://localhost:8180" },
-    { "key": "skillDirectUrl", "value": "http://localhost:8082" },
-    { "key": "configServerUrl", "value": "http://localhost:8888" },
-    { "key": "adminToken", "value": "" },
-    { "key": "adminUserId", "value": "1c788759-3bfe-49d5-9883-61819dc96a5e" },
-    { "key": "userToken", "value": "" }
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8090"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "skillDirectUrl",
+      "value": "http://localhost:8082"
+    },
+    {
+      "key": "configServerUrl",
+      "value": "http://localhost:8888"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "adminUserId",
+      "value": "1c788759-3bfe-49d5-9883-61819dc96a5e"
+    },
+    {
+      "key": "userToken",
+      "value": ""
+    },
+    {
+      "key": "creditDirectUrl",
+      "value": "http://localhost:8084"
+    },
+    {
+      "key": "creditLearnerToken",
+      "value": ""
+    },
+    {
+      "key": "creditTeacherToken",
+      "value": ""
+    },
+    {
+      "key": "creditAdminToken",
+      "value": ""
+    },
+    {
+      "key": "learnerId",
+      "value": ""
+    },
+    {
+      "key": "teacherId",
+      "value": ""
+    },
+    {
+      "key": "creditAdminId",
+      "value": ""
+    },
+    {
+      "key": "creditExchangeId",
+      "value": ""
+    }
   ],
   "item": [
     {
@@ -36,14 +89,31 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
             "body": {
               "mode": "urlencoded",
               "urlencoded": [
-                { "key": "grant_type", "value": "password" },
-                { "key": "client_id", "value": "skillswap-frontend" },
-                { "key": "username", "value": "amal" },
-                { "key": "password", "value": "amal123" }
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "skillswap-frontend"
+                },
+                {
+                  "key": "username",
+                  "value": "amal"
+                },
+                {
+                  "key": "password",
+                  "value": "amal123"
+                }
               ]
             },
             "url": "{{keycloakUrl}}/realms/skillswap/protocol/openid-connect/token"
@@ -66,14 +136,31 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
             "body": {
               "mode": "urlencoded",
               "urlencoded": [
-                { "key": "grant_type", "value": "password" },
-                { "key": "client_id", "value": "skillswap-frontend" },
-                { "key": "username", "value": "learner" },
-                { "key": "password", "value": "learner123" }
+                {
+                  "key": "grant_type",
+                  "value": "password"
+                },
+                {
+                  "key": "client_id",
+                  "value": "skillswap-frontend"
+                },
+                {
+                  "key": "username",
+                  "value": "learner"
+                },
+                {
+                  "key": "password",
+                  "value": "learner123"
+                }
               ]
             },
             "url": "{{keycloakUrl}}/realms/skillswap/protocol/openid-connect/token"
@@ -86,7 +173,9 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test('HTTP 401 Unauthorized', () => pm.response.to.have.status(401));"]
+                "exec": [
+                  "pm.test('HTTP 401 Unauthorized', () => pm.response.to.have.status(401));"
+                ]
               }
             }
           ],
@@ -102,15 +191,23 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));"]
+                "exec": [
+                  "pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));"
+                ]
               }
             }
           ],
           "request": {
             "method": "POST",
             "header": [
-              { "key": "Authorization", "value": "Bearer {{userToken}}" },
-              { "key": "Content-Type", "value": "application/json" }
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
             ],
             "body": {
               "mode": "raw",
@@ -126,21 +223,35 @@
       "item": [
         {
           "name": "GET Catalogue public (/api/skills)",
-          "request": { "method": "GET", "url": "{{gatewayUrl}}/api/skills?page=0&size=15" }
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/skills?page=0&size=15"
+          }
         },
         {
           "name": "GET Catégories (/api/categories)",
-          "request": { "method": "GET", "url": "{{gatewayUrl}}/api/categories" }
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/categories"
+          }
         },
         {
           "name": "GET Market Radar + Rareté pédagogique (/api/skills/market-radar)",
-          "request": { "method": "GET", "url": "{{gatewayUrl}}/api/skills/market-radar" }
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/skills/market-radar"
+          }
         },
         {
           "name": "GET Parcours de prérequis SkillPath (/api/skills/6/path)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/skills/6/path"
           }
         },
@@ -148,7 +259,12 @@
           "name": "GET Mes compétences (/api/user-skills/me)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/user-skills/me"
           }
         },
@@ -156,7 +272,12 @@
           "name": "GET Cercles d'échange 2-Way & 3-Way (/api/user-skills/swap-circles)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/user-skills/swap-circles?maxCircles=10"
           }
         },
@@ -164,7 +285,12 @@
           "name": "GET Top Mentors & Badges (/api/user-skills/top-mentors)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/user-skills/top-mentors?limit=10"
           }
         },
@@ -172,7 +298,12 @@
           "name": "GET Fraîcheur de mes offres (/api/user-skills/me/stale)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/user-skills/me/stale?days=90"
           }
         },
@@ -180,7 +311,12 @@
           "name": "GET Détection doublons ADMIN (/api/skills/duplicates)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/skills/duplicates"
           }
         },
@@ -188,7 +324,12 @@
           "name": "GET Statistiques catalogue ADMIN (/api/skills/stats)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/skills/stats"
           }
         }
@@ -201,7 +342,12 @@
           "name": "GET Compétences recommandées (/api/recommendations/skills)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/recommendations/skills?limit=6"
           }
         },
@@ -209,7 +355,12 @@
           "name": "GET Meilleurs enseignants Neo4j (/api/recommendations/teachers)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/recommendations/teachers?skillId=1&limit=5"
           }
         },
@@ -217,7 +368,12 @@
           "name": "GET Statistiques graphe Neo4j ADMIN (/api/recommendations/stats)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/recommendations/stats"
           }
         }
@@ -230,7 +386,12 @@
           "name": "MS1 learning-service — GET Quiz disponibles",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/quizzes"
           }
         },
@@ -238,7 +399,12 @@
           "name": "MS3 exchange-service — GET Mes échanges",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/exchanges/my"
           }
         },
@@ -246,15 +412,25 @@
           "name": "MS4 credit-service — GET Mon portefeuille",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
-            "url": "{{gatewayUrl}}/api/credits/wallets/me"
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/credits/me"
           }
         },
         {
           "name": "MS5 review-service — GET Avis reçus par un membre",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/reviews/user/{{adminUserId}}/received"
           }
         },
@@ -268,27 +444,1143 @@
       ]
     },
     {
+      "name": "4b. MS4 credit-service — scénario complet (via Gateway)",
+      "description": "Portefeuille de crédits-temps (Molka Khlaifi). À exécuter dans l'ordre (Runner) : connexion, portefeuille, escrow blocage → libération, administration, sécurité 401/403, documentation et monitoring.",
+      "item": [
+        {
+          "name": "0. Connexion des acteurs",
+          "item": [
+            {
+              "name": "Login apprenant (learner / learner123)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                      "const token = pm.response.json().access_token;",
+                      "pm.collectionVariables.set('creditLearnerToken', token);",
+                      "// le 'sub' du jeton = identifiant utilisateur utilisé par credit-service",
+                      "const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                      "pm.collectionVariables.set('learnerId', payload.sub);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/x-www-form-urlencoded"
+                  }
+                ],
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "password"
+                    },
+                    {
+                      "key": "client_id",
+                      "value": "skillswap-frontend"
+                    },
+                    {
+                      "key": "username",
+                      "value": "learner"
+                    },
+                    {
+                      "key": "password",
+                      "value": "learner123"
+                    }
+                  ]
+                },
+                "url": "{{keycloakUrl}}/realms/skillswap/protocol/openid-connect/token"
+              }
+            },
+            {
+              "name": "Login enseignant (teacher / teacher123)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                      "const token = pm.response.json().access_token;",
+                      "pm.collectionVariables.set('creditTeacherToken', token);",
+                      "// le 'sub' du jeton = identifiant utilisateur utilisé par credit-service",
+                      "const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                      "pm.collectionVariables.set('teacherId', payload.sub);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/x-www-form-urlencoded"
+                  }
+                ],
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "password"
+                    },
+                    {
+                      "key": "client_id",
+                      "value": "skillswap-frontend"
+                    },
+                    {
+                      "key": "username",
+                      "value": "teacher"
+                    },
+                    {
+                      "key": "password",
+                      "value": "teacher123"
+                    }
+                  ]
+                },
+                "url": "{{keycloakUrl}}/realms/skillswap/protocol/openid-connect/token"
+              }
+            },
+            {
+              "name": "Login admin crédits (molka / molka123)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                      "const token = pm.response.json().access_token;",
+                      "pm.collectionVariables.set('creditAdminToken', token);",
+                      "// le 'sub' du jeton = identifiant utilisateur utilisé par credit-service",
+                      "const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                      "pm.collectionVariables.set('creditAdminId', payload.sub);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/x-www-form-urlencoded"
+                  }
+                ],
+                "body": {
+                  "mode": "urlencoded",
+                  "urlencoded": [
+                    {
+                      "key": "grant_type",
+                      "value": "password"
+                    },
+                    {
+                      "key": "client_id",
+                      "value": "skillswap-frontend"
+                    },
+                    {
+                      "key": "username",
+                      "value": "molka"
+                    },
+                    {
+                      "key": "password",
+                      "value": "molka123"
+                    }
+                  ]
+                },
+                "url": "{{keycloakUrl}}/realms/skillswap/protocol/openid-connect/token"
+              }
+            }
+          ]
+        },
+        {
+          "name": "1. Mon portefeuille (USER)",
+          "item": [
+            {
+              "name": "GET Mon portefeuille apprenant (création + bonus de bienvenue)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/me"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                      "pm.test('Portefeuille ACTIVE', () => pm.expect(pm.response.json().status).to.eql('ACTIVE'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Mon portefeuille enseignant",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditTeacherToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/me"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Résumé de mon portefeuille",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/me/summary"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                      "pm.test('Contient heldBalance', () => pm.expect(pm.response.json()).to.have.property('heldBalance'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Vérifier mon solde pour 1 crédit",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/me/check?amount=1.00"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                      "pm.test('Solde suffisant', () => pm.expect(pm.response.json().sufficient).to.be.true);"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Historique de mes transactions",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/me/transactions?page=0&size=10"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "2. Escrow : blocage → libération (scénario échange)",
+          "item": [
+            {
+              "name": "POST Bloquer 1 crédit pour un échange",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/internal/holds",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"exchangeId\": \"{{creditExchangeId}}\",\n  \"learnerUserId\": \"{{learnerId}}\",\n  \"providerUserId\": \"{{teacherId}}\",\n  \"amount\": 1.0,\n  \"eventId\": \"postman-hold-{{creditExchangeId}}\"\n}"
+                },
+                "description": "En temps normal c'est exchange-service qui appelle cet endpoint par OpenFeign quand l'enseignant accepte l'échange."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// identifiant d'échange unique à chaque exécution",
+                      "pm.collectionVariables.set('creditExchangeId', String(Date.now() % 1000000000));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));",
+                      "pm.test('Statut HELD', () => pm.expect(pm.response.json().status).to.eql('HELD'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST Bloquer à nouveau le même échange → 409",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/internal/holds",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"exchangeId\": \"{{creditExchangeId}}\",\n  \"learnerUserId\": \"{{learnerId}}\",\n  \"providerUserId\": \"{{teacherId}}\",\n  \"amount\": 1.0,\n  \"eventId\": \"postman-hold-bis-{{creditExchangeId}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409 Conflict', () => pm.response.to.have.status(409));",
+                      "pm.test('Erreur au format Problem Details', () => pm.expect(pm.response.json()).to.have.property('title'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST Bloquer 9999 crédits → 402 solde insuffisant",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/internal/holds",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"exchangeId\": 999999999,\n  \"learnerUserId\": \"{{learnerId}}\",\n  \"providerUserId\": \"{{teacherId}}\",\n  \"amount\": 9999.0,\n  \"eventId\": \"postman-hold-402-{{creditExchangeId}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 402 Payment Required', () => pm.response.to.have.status(402));",
+                      "pm.test('Erreur au format Problem Details', () => pm.expect(pm.response.json()).to.have.property('title'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST Montant négatif → 400 validation",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/internal/holds",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"exchangeId\": 1,\n  \"learnerUserId\": \"{{learnerId}}\",\n  \"providerUserId\": \"{{teacherId}}\",\n  \"amount\": -1,\n  \"eventId\": \"\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 400 Bad Request', () => pm.response.to.have.status(400));",
+                      "pm.test('Liste des champs en erreur', () => pm.expect(pm.response.json()).to.have.property('errors'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Consulter la réservation de l'échange",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/holds/{{creditExchangeId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Mes réservations en cours",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/me/holds?status=HELD"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST Libérer avec un rôle USER → 403",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/holds/{{creditExchangeId}}/release",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"eventId\": \"postman-release-user-{{creditExchangeId}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST Libérer les crédits vers l'enseignant (ADMIN)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/holds/{{creditExchangeId}}/release",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"eventId\": \"postman-release-{{creditExchangeId}}\"\n}"
+                },
+                "description": "En temps normal la libération est automatique : credit-service écoute l'événement RabbitMQ exchange.completed."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                      "pm.test('Statut RELEASED', () => pm.expect(pm.response.json().status).to.eql('RELEASED'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST Rembourser une réservation déjà libérée → 409",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/holds/{{creditExchangeId}}/refund",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"eventId\": \"postman-refund-{{creditExchangeId}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409 Conflict', () => pm.response.to.have.status(409));",
+                      "pm.test('Erreur au format Problem Details', () => pm.expect(pm.response.json()).to.have.property('title'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Transactions de l'enseignant (TRANSFER_IN)",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditTeacherToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/me/transactions?type=TRANSFER_IN"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "3. Administration (ADMIN / credit_admin)",
+          "item": [
+            {
+              "name": "GET Statistiques globales",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/stats"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Lister les portefeuilles actifs",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/wallets?status=ACTIVE&page=0&size=10"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Portefeuille de l'apprenant",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/wallets/{{learnerId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Transactions de l'apprenant",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/wallets/{{learnerId}}/transactions"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST Créditer 5 crédits (topup)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/wallets/{{learnerId}}/topup",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 5.0,\n  \"description\": \"Recharge démo Postman\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST Débiter 1 crédit (deduct)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/wallets/{{learnerId}}/deduct",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1.0,\n  \"description\": \"Correction démo Postman\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST Ajouter des crédits (grant)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/grants",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"{{learnerId}}\",\n  \"amount\": 2.0,\n  \"eventId\": \"postman-grant-{{$timestamp}}\",\n  \"description\": \"Bonus de participation\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PATCH Geler le portefeuille de l'apprenant",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/wallets/{{learnerId}}/status",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"FROZEN\",\n  \"reason\": \"Démo : activité suspecte\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                      "pm.test('Statut FROZEN', () => pm.expect(pm.response.json().status).to.eql('FROZEN'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "PATCH Réactiver le portefeuille de l'apprenant",
+              "request": {
+                "method": "PATCH",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/wallets/{{learnerId}}/status",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"ACTIVE\",\n  \"reason\": \"Démo : vérification terminée\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST Créer un portefeuille (utilisateur de test)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/wallets",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"postman-user-{{creditExchangeId}}\",\n  \"initialCredits\": 3.0\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 201 Created', () => pm.response.to.have.status(201));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "POST Créer le même portefeuille → 409",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/wallets",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": \"postman-user-{{creditExchangeId}}\",\n  \"initialCredits\": 3.0\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 409 Conflict', () => pm.response.to.have.status(409));",
+                      "pm.test('Erreur au format Problem Details', () => pm.expect(pm.response.json()).to.have.property('title'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "DELETE Clôturer le portefeuille de test",
+              "request": {
+                "method": "DELETE",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/wallets/postman-user-{{creditExchangeId}}"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 204 No Content', () => pm.response.to.have.status(204));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Portefeuille inconnu → 404",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/wallets/utilisateur-inexistant"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 404 Not Found', () => pm.response.to.have.status(404));",
+                      "pm.test('Erreur au format Problem Details', () => pm.expect(pm.response.json()).to.have.property('title'));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "4. Sécurité (401 / 403)",
+          "item": [
+            {
+              "name": "GET Mon portefeuille sans jeton → 401",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gatewayUrl}}/api/credits/me"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 401 Unauthorized', () => pm.response.to.have.status(401));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Statistiques avec un rôle USER → 403",
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/stats"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 403 Forbidden', () => pm.response.to.have.status(403));"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "5. Documentation & monitoring",
+          "item": [
+            {
+              "name": "GET Documentation OpenAPI via la Gateway",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{gatewayUrl}}/credit/v3/api-docs"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                      "pm.test('Schéma bearer déclaré', () => pm.expect(pm.response.text()).to.include('bearerAuth'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Métriques Prometheus credit-service",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{creditDirectUrl}}/actuator/prometheus"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                      "pm.test('Métriques métier présentes', () => pm.expect(pm.response.text()).to.include('skillswap_credit_wallets'));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "GET Configuration centralisée (/api/credits/welcome)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                      "pm.test('Message venant du Config Server', () => pm.expect(pm.response.json().message).to.include('Config Server'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/welcome"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "5. Config Server (@RefreshScope) & Monitoring Prometheus",
       "item": [
         {
           "name": "GET Config centralisée skill-service (Config Server :8888)",
-          "request": { "method": "GET", "url": "{{configServerUrl}}/skill-service/default" }
+          "request": {
+            "method": "GET",
+            "url": "{{configServerUrl}}/skill-service/default"
+          }
         },
         {
           "name": "GET Message dynamique (/api/skills/welcome)",
-          "request": { "method": "GET", "url": "{{skillDirectUrl}}/api/skills/welcome" }
+          "request": {
+            "method": "GET",
+            "url": "{{skillDirectUrl}}/api/skills/welcome"
+          }
         },
         {
           "name": "POST Refresh dynamique (/actuator/refresh)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{skillDirectUrl}}/actuator/refresh"
           }
         },
         {
           "name": "GET Métriques Prometheus (/actuator/prometheus)",
-          "request": { "method": "GET", "url": "{{skillDirectUrl}}/actuator/prometheus" }
+          "request": {
+            "method": "GET",
+            "url": "{{skillDirectUrl}}/actuator/prometheus"
+          }
         }
       ]
     }

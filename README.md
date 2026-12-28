@@ -168,7 +168,7 @@ docker compose down
 | **Forum public via Gateway** | http://localhost:8090/api/forum/topics | `200 OK` (liste paginée des sujets) |
 | **Catégories via Gateway** | http://localhost:8090/api/categories | `200 OK` (5 catégories initiales) |
 | **Sécurité JWT sans token** | http://localhost:8090/api/user-skills/me | `401 Unauthorized` |
-| **Sécurité JWT sans token** | http://localhost:8090/api/credits/wallets/me | `401 Unauthorized` |
+| **Sécurité JWT sans token** | http://localhost:8090/api/credits/me | `401 Unauthorized` |
 | **Actuator Health (`skill-service`)** | http://localhost:8082/actuator/health | `UP` (`db: MySQL`, `skillCatalog: READY` : 5 cat. / 14 skills) |
 | **Actuator Info & Metrics** | http://localhost:8082/actuator/info · `/actuator/metrics` | Infos service + métriques HTTP |
 | **Config Server** *(si lancé)* | http://localhost:8888/skill-service/default | JSON de configuration centralisée |

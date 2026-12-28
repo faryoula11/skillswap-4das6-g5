@@ -107,7 +107,7 @@ sequenceDiagram
 
     M->>EX: POST /api/exchanges (Demande d'échange)
     EX->>SK: OpenFeign GET /api/user-skills/{id} (vérifie compétence active)
-    EX->>CR: OpenFeign POST /api/credits/holds (blocage 1 crédit en escrow)
+    EX->>CR: OpenFeign POST /api/credits/internal/holds (blocage 1 crédit en escrow)
     CR-->>EX: 201 Hold CREATED
     EX-->>M: 201 Exchange PENDING → ACCEPTED → COMPLETED
     EX->>RMQ: Publish exchange.completed
