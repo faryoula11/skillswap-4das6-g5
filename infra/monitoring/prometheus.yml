@@ -27,6 +27,14 @@ scrape_configs:
           service: "forum-service"
           team: "4DAS6-G5"
 
+  - job_name: "credit-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["credit-service:8084"]
+        labels:
+          service: "credit-service"
+          team: "4DAS6-G5"
+
   - job_name: "prometheus"
     static_configs:
       - targets: ["localhost:9090"]

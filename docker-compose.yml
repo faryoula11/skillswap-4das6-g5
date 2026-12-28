@@ -456,6 +456,7 @@ services:
       - "--storage.tsdb.path=/prometheus"
     depends_on:
       - skill-service
+      - credit-service
     networks:
       - skillswap-net
 
