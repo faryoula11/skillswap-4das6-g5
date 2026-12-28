@@ -9,6 +9,7 @@ import tn.esprit.skillswap.learning.dto.AttemptResponse;
 import tn.esprit.skillswap.learning.dto.AttemptSummary;
 import tn.esprit.skillswap.learning.dto.BadgeResponse;
 import tn.esprit.skillswap.learning.dto.PageResponse;
+import tn.esprit.skillswap.learning.event.AttemptRecorded;
 import tn.esprit.skillswap.learning.event.LearningEvent;
 import tn.esprit.skillswap.learning.exception.BusinessRuleException;
 import tn.esprit.skillswap.learning.exception.ForbiddenException;
@@ -144,6 +145,7 @@ public class AttemptService {
         progressRepository.save(progress);
 
         // 5) badge + 6) evenements (publies apres le commit)
+        events.publishEvent(new AttemptRecorded(passed));
         BadgeResponse awarded = null;
         if (passed) {
             events.publishEvent(LearningEvent.of("assessment.passed", Map.of(

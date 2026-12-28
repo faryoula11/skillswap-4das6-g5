@@ -286,13 +286,37 @@ bash k8s/demo.sh nettoyer    # tout supprimer
 - Dans ce déploiement, le Service Kubernetes remplace Eureka et `lb://`. La Gateway et Keycloak ne sont pas déployés : l'identité est envoyée avec l'en-tête `X-User-Id`, comme en appel direct.
 - Le mot de passe de la base est généré au déploiement et gardé dans un Secret, il n'est pas dans le dépôt.
 
+## Monitoring (Prometheus et Grafana)
+
+learning-service expose ses métriques sur `/actuator/prometheus` (Micrometer). Prometheus les lit toutes les 5 secondes et garde l'historique, Grafana les affiche.
+
+```bash
+cd Backend/learning-service/monitoring
+docker compose up --build -d   # learning-service, Prometheus, Grafana
+bash trafic.sh                 # quiz, tentatives réussies et échouées, panne d'exchange-service
+```
+
+- Grafana : http://localhost:3000 (`admin` / `admin`), dashboard « SkillSwap - Learning Service (MS1) »
+- Prometheus : http://localhost:9090 (Status > Targets : `learning-service` doit être UP)
+
+| Métrique métier | Type | Sens |
+|---|---|---|
+| `learning_attempts_total{result="passed\|failed"}` | counter | tentatives de quiz |
+| `learning_badges_awarded_total` | counter | badges attribués |
+| `learning_certificates_issued_total`, `learning_certificates_revoked_total` | counter | certificats délivrés, révoqués |
+| `learning_quizzes_published`, `learning_certificates_valid` | gauge | valeur actuelle dans la base |
+| `resilience4j_circuitbreaker_state{name="exchange-service"}` | gauge | état du circuit breaker (fourni par Resilience4j) |
+
+Les métriques techniques (requêtes HTTP, temps de réponse, mémoire JVM, CPU) sont fournies par Spring Boot.
+
 ## Intégration continue (GitHub Actions)
 
 [`learning-service-ci.yml`](../../.github/workflows/learning-service-ci.yml) se lance à chaque push ou pull request qui modifie ce module :
 
 1. **tests** : compilation et tests Maven avec Java 17, rapports gardés 7 jours ;
 2. **docker** (seulement si les tests passent) : construction de l'image, démarrage du conteneur, puis vérification de `/actuator/health`, de la documentation OpenAPI et du 401 sans identité ;
-3. **kubernetes** (seulement si les tests passent) : création d'un cluster temporaire (kind) et exécution de `k8s/demo.sh tout`.
+3. **kubernetes** (seulement si les tests passent) : création d'un cluster temporaire (kind) et exécution de `k8s/demo.sh tout` ;
+4. **monitoring** (seulement si les tests passent) : démarrage de `monitoring/docker-compose.yml`, trafic, puis vérification des valeurs dans Prometheus et du dashboard dans Grafana.
 
 ## Docker
 
@@ -348,7 +372,8 @@ src/main/java/tn/esprit/skillswap/learning
 ├── service/      QuizService, AttemptService, BadgeService, ProgressService, CertificateService
 ├── controller/   Quiz, Question, Attempt, Badge, Progress, Certificate
 ├── exception/    erreurs métier + ApiExceptionHandler (Problem Details)
-├── event/        LearningEvent + LearningEventLogger
+├── event/        LearningEvent + LearningEventLogger, AttemptRecorded
+├── metrics/      LearningMetrics (métriques métier pour Prometheus)
 ├── integration/  ExchangeGateway, SkillGateway, ReviewGateway (appels synchrones sortants), ExchangeClient + FeignExchangeGateway (OpenFeign)
 ├── messaging/    RabbitMQ : publication des événements, écoute de userskill.deleted
 ├── util/         ScoreCalculator, Auth

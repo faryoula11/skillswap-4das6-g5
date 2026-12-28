@@ -10,6 +10,8 @@ import tn.esprit.skillswap.learning.model.QuizStatus;
 
 public interface QuizRepository extends JpaRepository<Quiz, Long> {
 
+    long countByStatus(QuizStatus status);
+
     @Query("""
             select q from Quiz q
             where (:skillId is null or q.skillId = :skillId)
