@@ -142,6 +142,12 @@ services:
       context: ./Backend/config-server
       dockerfile: Dockerfile
     container_name: skillswap-config-server
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8888/exchange-service/default"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 25s
     restart: unless-stopped
     ports:
       - "8888:8888"
@@ -236,7 +242,16 @@ services:
     restart: unless-stopped
     ports:
       - "8083:8083"
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:9083/actuator/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
     depends_on:
+      config-server:
+        condition: service_healthy
+        required: false
       postgres:
         condition: service_healthy
       rabbitmq:
@@ -244,6 +259,7 @@ services:
       discovery-service:
         condition: service_healthy
     environment:
+      CONFIG_SERVER_URL: http://config-server:8888
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/skillswap_exchange_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -254,7 +270,7 @@ services:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: exchange-service
       MANAGEMENT_SERVER_PORT: "9083"
-      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus,refresh"
       EUREKA_INSTANCE_PREFER_IP_ADDRESS: "false"
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: http://localhost:8180/realms/skillswap
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/skillswap/protocol/openid-connect/certs

@@ -1,6 +1,9 @@
 package tn.esprit.exchangeservice.Controllers;
 
 import jakarta.servlet.Filter;
+import org.springframework.cloud.context.refresh.ContextRefresher;
+import tn.esprit.exchangeservice.config.WelcomeMessage;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,9 +41,11 @@ class AdminSecurityTest {
     @Configuration
     @EnableWebMvc
     @EnableWebSecurity
-    @Import({SecurityConfig.class, ExchangeController.class, GlobalExceptionHandler.class})
+    @Import({SecurityConfig.class, ExchangeController.class, ExchangeConfigController.class, GlobalExceptionHandler.class})
     static class Config {
         @Bean ExchangeRepository repository() { return mock(ExchangeRepository.class); }
+        @Bean ContextRefresher refresher() { return mock(ContextRefresher.class); }
+        @Bean WelcomeMessage welcomeMessage() { return mock(WelcomeMessage.class); }
         @Bean JwtDecoder decoder() { return mock(JwtDecoder.class); }
         @Bean ExchangeService service(ExchangeRepository repository) {
             return new ExchangeService(repository, null, null, null, null, BigDecimal.ONE);
@@ -119,5 +124,28 @@ class AdminSecurityTest {
                     .andExpect(status().isNoContent()).andExpect(content().string(""));
         }
         verify(repository, never()).delete(any(Exchange.class));
+    }
+
+    @Test
+    void configRefreshRequiresAdminAndWelcomeRequiresLogin() throws Exception {
+        var refresher = context.getBean(ContextRefresher.class);
+        var message = context.getBean(WelcomeMessage.class);
+        when(message.text()).thenReturn("Exchange");
+        String read = "/api/exchanges/welcome";
+        String refresh = "/api/exchanges/admin/refresh";
+        mvc.perform(get(read)).andExpect(status().isUnauthorized());
+        mvc.perform(post(refresh)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/actuator/refresh")).andExpect(status().isUnauthorized());
+        token("USER");
+        mvc.perform(get(read).header("Authorization", "Bearer test"))
+                .andExpect(status().isOk()).andExpect(content().string("Exchange"));
+        mvc.perform(post(refresh).header("Authorization", "Bearer test")).andExpect(status().isForbidden());
+        mvc.perform(post("/actuator/refresh").header("Authorization", "Bearer test"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(refresher);
+        token("ADMIN");
+        mvc.perform(post(refresh).header("Authorization", "Bearer test"))
+                .andExpect(status().isOk()).andExpect(content().string("Exchange"));
+        verify(refresher).refresh();
     }
 }

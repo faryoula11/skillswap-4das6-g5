@@ -52,6 +52,7 @@ public class SecurityConfig {
                                 "/v3/api-docs/**"
                         ).permitAll()
 
+                        .requestMatchers(HttpMethod.POST, "/actuator/refresh").hasRole("ADMIN")
                         .requestMatchers("/api/exchanges/admin/**").hasRole("ADMIN")
 
                         // Toutes les API métier exigent un JWT
