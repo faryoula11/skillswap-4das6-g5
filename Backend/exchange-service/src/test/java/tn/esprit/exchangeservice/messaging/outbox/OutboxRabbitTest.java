@@ -358,7 +358,22 @@ class OutboxRabbitTest {
             for (Future<Integer> result : pool.invokeAll(relays)) {
                 published += result.get();
             }
+            // Le broker peut retourner NO_ROUTE pendant la mise en place des liaisons.
+            // Seuls les retours explicites ont droit à une reprise, comme lors du poll suivant.
+            if (published < 40) {
+                int returned = jdbc.update("""
+                        UPDATE outbox_events SET next_attempt_at = now()
+                        WHERE status = 'PENDING' AND attempts = 1 AND lease_token IS NULL
+                          AND last_error = 'non routé : NO_ROUTE'
+                        """);
+                assertEquals(40 - published, returned, "Échec autre qu'un retour NO_ROUTE");
+                for (Future<Integer> result : pool.invokeAll(relays)) {
+                    published += result.get();
+                }
+            }
             assertEquals(40, published);
+            assertEquals(40, jdbc.queryForObject(
+                    "SELECT count(*) FROM outbox_events WHERE status = 'PUBLISHED'", Integer.class));
         } finally {
             pool.shutdownNow();
         }
@@ -368,6 +383,9 @@ class OutboxRabbitTest {
         received.forEach(message -> ids.add(message.getMessageProperties().getMessageId()));
         assertEquals(40, received.size());
         assertEquals(40, ids.size());
+        for (long id = 1000; id < 1040; id++) {
+            assertTrue(ids.contains("exchange-cancelled-" + id), "Événement manquant " + id);
+        }
     }
 
     @Test
