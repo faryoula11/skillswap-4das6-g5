@@ -82,8 +82,13 @@ jobs:
             sleep 3
           done
           curl -fsS http://localhost:8086/actuator/health | grep '"UP"'
-          curl -fsS http://localhost:8086/v3/api-docs | grep '/api/forum/topics' > /dev/null
-          curl -fsS http://localhost:8086/actuator/prometheus | grep 'forum_topics_created_total' > /dev/null
+          # Chaque réponse est gardée dans une variable : un message clair dit quelle vérification échoue
+          docs=$(curl -fsS http://localhost:8086/v3/api-docs)
+          echo "api-docs : ${docs:0:200}"
+          if [[ "$docs" != *"/api/forum/topics"* ]]; then echo "ECHEC : /api/forum/topics absent de /v3/api-docs"; exit 1; fi
+          metrics=$(curl -fsS http://localhost:8086/actuator/prometheus)
+          echo "$metrics" | grep '^forum_' || true
+          if [[ "$metrics" != *"forum_topics_created_total"* ]]; then echo "ECHEC : métrique forum_topics_created_total absente"; exit 1; fi
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8086/api/forum/topics \
             -H 'Content-Type: application/json' -d '{"title":"Test CI","content":"Sans jeton","skillId":1}')
           echo "Publication sans jeton : HTTP $code"
