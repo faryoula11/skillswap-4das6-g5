@@ -4,8 +4,7 @@ WORKDIR /app
 COPY pom.xml .
 RUN mvn -B -q dependency:go-offline || true
 COPY src ./src
-RUN mvn -B -q -DskipTests -Dproject.build.sourceEncoding=ISO-8859-1 package
-
+RUN mvn -B -q -DskipTests package
 # Stage 2: Runtime
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
