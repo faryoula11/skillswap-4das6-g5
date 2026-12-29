@@ -67,7 +67,7 @@ class RabbitTopologyTest {
         admin.declareQueue(queue);
         admin.declareQueue(dlq);
         admin.declareBinding(BindingBuilder.bind(dlq).to(dlx).with("credit-service.dead"));
-        for (String key : new String[] {"user.registered", "user.deleted", "exchange.completed", "exchange.cancelled"}) {
+        for (String key : new String[] {"exchange.completed", "exchange.cancelled"}) {
             admin.declareBinding(BindingBuilder.bind(queue).to(events).with(key));
         }
     }
@@ -122,19 +122,17 @@ class RabbitTopologyTest {
         // Les consommateurs d'abord, puis exchange-service
         declareLikeCreditService();
         declareLikeRecommendationService();
-        Set<String> before = TestVhost.bindings();
+        Set<String> expectedBindings = TestVhost.bindings();
         assertEquals(Optional.empty(), topology.ensure("exchange.completed"));
         assertEquals(Optional.empty(), topology.ensure("exchange.cancelled"));
-        assertEquals(before, TestVhost.bindings());
+        assertEquals(expectedBindings, TestVhost.bindings());
 
         // exchange-service d'abord, puis les consommateurs : aucune déclaration refusée
         TestVhost.reset(admin);
         assertEquals(Optional.empty(), topology.ensure("exchange.completed"));
         assertDoesNotThrow(RabbitTopologyTest::declareLikeCreditService);
         assertDoesNotThrow(RabbitTopologyTest::declareLikeRecommendationService);
-        assertTrue(TestVhost.bindings().containsAll(Set.of(
-                "skillswap.events -> credit-service.queue [user.registered]",
-                "skillswap.events -> credit-service.queue [user.deleted]")));
+        assertEquals(expectedBindings, TestVhost.bindings());
     }
 
     @Test
