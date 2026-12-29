@@ -15,7 +15,7 @@
 | Microservice | Diagramme(s) |
 |---|---|
 | MS1 learning-service | [Évaluation et certificat](learning-service_sequence_certificat.png) |
-| MS2 skill-service | [synchrone](skill-service_sync.png) · [asynchrone](skill-service_async.png) |
+| MS2 skill-service | [Déclarer une compétence et appels OpenFeign entrants](skill-service_sync.png) · [Événements publiés et consommés](skill-service_async.png) |
 | MS3 exchange-service | [Cycle d'un échange](exchange-service_sequence_cycle-echange.png) |
 | MS4 credit-service | [Inscription et bonus](credit-service_sequence_inscription.png) · [Blocage des crédits](credit-service_sequence_blocage-credits.png) · [Transfert ou remboursement](credit-service_sequence_fin-echange.png) · [401 / 403](credit-service_sequence_securite-401-403.png) · [Config Server](credit-service_sequence_config-server.png) — sources : [credit-service_sequences.md](credit-service_sequences.md) |
 | MS5 review-service | [Donner un avis](review-service_sequence_avis.png) |

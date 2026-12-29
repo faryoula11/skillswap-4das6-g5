@@ -1,0 +1,37 @@
+sequenceDiagram
+    autonumber
+    actor M as Membre
+    participant G as API Gateway (8090)
+    participant SK as skill-service (8082)
+    participant DB as MySQL skill_db
+    participant R as RabbitMQ (skillswap.events)
+    participant EX as exchange-service
+    participant FO as forum-service
+
+    Note over M,R: 1. Déclarer une compétence (offerte ou recherchée)
+    M->>G: POST /api/user-skills (skillId, type OFFERED, niveau) + JWT
+    G->>SK: lb://skill-service (JWT vérifié)
+    SK->>DB: la compétence existe et est active ?
+    alt compétence introuvable
+        SK-->>M: 404 Problem Details
+    else déjà déclarée, ou déclarée dans l'autre sens (OFFERED et WANTED)
+        SK-->>M: 409 Conflit
+    else OK
+        SK->>DB: INSERT user_skill (ou réactivation après un soft delete)
+        SK->>R: publie userskill.created
+        Note over SK,R: broker arrêté : erreur journalisée, la déclaration reste enregistrée
+        SK-->>M: 201 Créé
+    end
+
+    Note over EX,SK: 2. exchange-service vérifie l'offre avant de créer un échange
+    EX->>SK: OpenFeign GET /api/user-skills?userId&skillId&type=OFFERED (JWT relayé)
+    alt skill-service arrêté
+        EX-->>EX: SkillServiceUnavailableException
+        EX-->>M: 503 — aucun échange créé
+    else offre active trouvée
+        SK-->>EX: 200 page d'offres
+    end
+
+    Note over FO,SK: 3. forum-service vérifie la compétence d'un sujet
+    FO->>SK: OpenFeign GET /api/skills/{id}
+    SK-->>FO: 200 compétence, ou 404 si elle n'existe pas
