@@ -136,7 +136,7 @@ docker compose down
 
 ---
 
-## 4bis. Valeur ajoutée DevOps, Monitoring, CI/CD, Kubernetes & Cloud (`skill-service` / `learning-service` / `forum-service` / `credit-service`)
+## 4bis. Valeur ajoutée DevOps, Monitoring, CI/CD, Kubernetes & Cloud (`skill-service` / `learning-service` / `forum-service` / `credit-service` / `exchange-service`)
 
 | Axe | Implémentation | Emplacement |
 |---|---|---|
@@ -164,6 +164,14 @@ docker compose down
 | **CI/CD GitHub Actions** | 5 jobs : tests Maven → build Docker et tests de fumée → déploiement cloud rejoué → déploiement **Kubernetes (Kind)** vérifié (2 pods, répartition de charge, auto-réparation, `401`) → **CD** : publication de l'image sur `ghcr.io` | [`.github/workflows/credit-service-ci.yml`](.github/workflows/credit-service-ci.yml) |
 | **Kubernetes : orchestration, load balancing, tolérance aux pannes** | `Deployment` 2 réplicas (`RollingUpdate` sans coupure), `Service` NodePort `30084` (répartition de charge), sondes startup/readiness/liveness (auto-réparation), `HPA` 2→5 pods, `PodDisruptionBudget`, MySQL avec volume persistant, script de démo `demo-k8s.sh` | [`Backend/credit-service/k8s/`](Backend/credit-service/k8s/) |
 | **Autres : Config Server** | Règles du portefeuille centralisées (bonus de bienvenue, seuil de solde bas, message d'accueil `GET /api/credits/welcome`) | [`config/credit-service.yml`](Backend/config-server/src/main/resources/config/credit-service.yml) |
+
+**`exchange-service` (MS3)** — Feryel Bassem
+
+| Axe | Implémentation | Emplacement |
+|---|---|---|
+| **Monitoring Prometheus + Grafana** | Métriques métier Micrometer : échanges par statut (`skillswap_exchanges`), événements en attente dans l'outbox (`skillswap_outbox_pending`) + tableau Grafana « Exchange Service » | [`infra/monitoring/grafana/dashboards/exchange-service-dashboard.json`](infra/monitoring/grafana/dashboards/exchange-service-dashboard.json) |
+| **CI GitHub Actions** | Vérification du Compose, de Prometheus et de Grafana, tests Maven avec PostgreSQL et RabbitMQ temporaires, build de l'image Docker | [`.github/workflows/exchange-service-ci.yml`](.github/workflows/exchange-service-ci.yml) |
+| **Config Server + refresh** | Message lu dans le Config Server (`GET /api/exchanges/welcome`), rechargé sans redémarrage par `POST /api/exchanges/admin/refresh` (ADMIN, via la Gateway) | [`config/exchange-service.yml`](Backend/config-server/src/main/resources/config/exchange-service.yml) |
 
 ---
 
@@ -225,7 +233,7 @@ Les diagrammes V2 (architecture globale et séquences par microservice) sont lis
 
 ```text
 skillswap-4das6-g5/
-├── .github/workflows/           # Pipelines CI/CD GitHub Actions (skill-service, MS7, learning-service, forum-service, credit-service)
+├── .github/workflows/           # Pipelines CI/CD GitHub Actions (skill-service, MS7, learning-service, forum-service, credit-service, exchange-service)
 ├── Backend/
 │   ├── ApiGatewayE/             # API Gateway Spring Cloud WebFlux (:8090) + Swagger unifié
 │   ├── discovery-service/       # Serveur Eureka (:8761)

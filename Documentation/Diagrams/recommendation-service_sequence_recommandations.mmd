@@ -7,7 +7,7 @@ sequenceDiagram
     participant G as API Gateway (8090)
     participant K as Keycloak
 
-    Note over R,N: 1. Construction du graphe (asynchrone, 4 files)
+    Note over R,N: 1. Construction du graphe (asynchrone, 5 files)
     R->>REC: userskill.* (skill-service)
     REC->>N: MERGE Member -OFFERS ou WANTS-> Skill
     R->>REC: exchange.completed (exchange-service)
@@ -16,6 +16,8 @@ sequenceDiagram
     REC->>N: MERGE ou retire Member -RATED-> Member
     R->>REC: forum.topic.created (forum-service)
     REC->>N: MERGE Member -ASKED_ABOUT-> Skill
+    R->>REC: credit.transferred (credit-service)
+    REC->>N: MERGE apprenant -PAID (exchangeId, montant)-> enseignant
     Note over REC: eventId déjà traité ignoré — erreur Neo4j : message remis en file
 
     Note over M,N: 2. Lecture des recommandations
@@ -34,6 +36,11 @@ sequenceDiagram
     G->>REC: lb://recommendation-service
     REC->>N: Cypher — formateurs triés par note moyenne puis échanges donnés
     REC-->>M: 200 meilleurs formateurs
+
+    M->>G: GET /api/recommendations/teachers/most-active
+    G->>REC: lb://recommendation-service
+    REC->>N: Cypher — enseignants classés par crédits gagnés (relations PAID)
+    REC-->>M: 200 enseignants les plus sollicités
 
     opt Neo4j arrêté
         REC-->>M: 503 Service indisponible
