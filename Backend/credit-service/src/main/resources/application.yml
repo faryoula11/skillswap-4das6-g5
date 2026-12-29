@@ -41,7 +41,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,prometheus
+        include: health,info,metrics,prometheus,refresh
   metrics:
     tags:
       application: ${spring.application.name}
@@ -69,4 +69,9 @@ eureka:
 credit:
   welcome-message: "Welcome to SkillSwap Credit Service (configuration locale)"
   welcome-bonus: 3.00
+  # Une réservation (escrow) encore bloquée après ce délai est remboursée automatiquement à l'apprenant
+  hold-expiry-hours: 168
+  hold-expiry:
+    enabled: true
+    check-interval: PT15M
   low-balance-threshold: 1.00

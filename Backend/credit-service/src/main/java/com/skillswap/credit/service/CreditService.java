@@ -1,5 +1,6 @@
 package com.skillswap.credit.service;
 
+import com.skillswap.credit.config.CreditRules;
 import com.skillswap.credit.dto.*;
 import com.skillswap.credit.entity.*;
 import com.skillswap.credit.enums.*;
@@ -8,7 +9,7 @@ import com.skillswap.credit.mapper.CreditMapper;
 import com.skillswap.credit.messaging.event.*;
 import com.skillswap.credit.repository.*;
 import jakarta.persistence.criteria.Predicate;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.*;
@@ -31,9 +32,10 @@ public class CreditService {
     private final ProcessedEventRepository events;
     private final CreditMapper mapper;
     private final ApplicationEventPublisher domainEvents;
-    private final BigDecimal welcomeBonus;
-    private final BigDecimal lowBalanceThreshold;
+    /** Bonus de bienvenue et seuil de solde faible, rechargeables à chaud (Config Server + /actuator/refresh). */
+    private final CreditRules rules;
 
+    @Autowired
     public CreditService(
             WalletRepository wallets,
             TransactionRepository transactions,
@@ -41,8 +43,7 @@ public class CreditService {
             ProcessedEventRepository events,
             CreditMapper mapper,
             ApplicationEventPublisher domainEvents,
-            @Value("${credit.welcome-bonus:3.00}") BigDecimal welcomeBonus,
-            @Value("${credit.low-balance-threshold:1.00}") BigDecimal lowBalanceThreshold
+            CreditRules rules
     ) {
         this.wallets = wallets;
         this.transactions = transactions;
@@ -50,28 +51,42 @@ public class CreditService {
         this.events = events;
         this.mapper = mapper;
         this.domainEvents = domainEvents;
-        this.welcomeBonus = welcomeBonus;
-        this.lowBalanceThreshold = lowBalanceThreshold;
+        this.rules = rules;
+    }
+
+    /** Constructeur des tests unitaires : règles fixes, sans Spring. */
+    public CreditService(
+            WalletRepository wallets,
+            TransactionRepository transactions,
+            CreditHoldRepository holds,
+            ProcessedEventRepository events,
+            CreditMapper mapper,
+            ApplicationEventPublisher domainEvents,
+            BigDecimal welcomeBonus,
+            BigDecimal lowBalanceThreshold
+    ) {
+        this(wallets, transactions, holds, events, mapper, domainEvents,
+                new CreditRules(welcomeBonus, lowBalanceThreshold, "Welcome to SkillSwap Credit Service", 168));
     }
 
     @Transactional
     public WalletResponse myWallet(String userId) {
-        Wallet wallet = getOrCreateWallet(userId, welcomeBonus, "Bonus de bienvenue SkillSwap");
+        Wallet wallet = getOrCreateWallet(userId, rules.welcomeBonus(), "Bonus de bienvenue SkillSwap");
         return mapper.toWalletResponse(wallet);
     }
 
     @Transactional
     public WalletSummaryResponse myWalletSummary(String userId) {
-        Wallet wallet = getOrCreateWallet(userId, welcomeBonus, "Bonus de bienvenue SkillSwap");
+        Wallet wallet = getOrCreateWallet(userId, rules.welcomeBonus(), "Bonus de bienvenue SkillSwap");
         BigDecimal held = holds.sumActiveHeldAmountForLearner(userId);
         long activeCount = holds.countByLearnerWalletUserIdAndStatus(userId, HoldStatus.HELD);
-        return mapper.toWalletSummaryResponse(wallet, held, lowBalanceThreshold, activeCount);
+        return mapper.toWalletSummaryResponse(wallet, held, rules.lowBalanceThreshold(), activeCount);
     }
 
     @Transactional
     public BalanceCheckResponse checkMyBalance(String userId, BigDecimal requiredAmount) {
         checkPositive(requiredAmount);
-        Wallet wallet = getOrCreateWallet(userId, welcomeBonus, "Bonus de bienvenue SkillSwap");
+        Wallet wallet = getOrCreateWallet(userId, rules.welcomeBonus(), "Bonus de bienvenue SkillSwap");
         return new BalanceCheckResponse(
                 userId,
                 requiredAmount,
@@ -156,7 +171,7 @@ public class CreditService {
         if (wallets.existsByUserId(request.userId())) {
             throw new ConflictException("Un portefeuille existe déjà pour l'utilisateur " + request.userId());
         }
-        BigDecimal initial = request.initialCredits() != null ? request.initialCredits() : welcomeBonus;
+        BigDecimal initial = request.initialCredits() != null ? request.initialCredits() : rules.welcomeBonus();
         Wallet wallet = createWalletInternal(request.userId(), initial,
                 request.initialCredits() != null ? "Initialisation administrateur" : "Bonus de bienvenue SkillSwap");
         return mapper.toWalletResponse(wallet);
@@ -379,7 +394,7 @@ public class CreditService {
         }
         String userId = event.resolvedUserId();
         assertValidUserId(userId);
-        getOrCreateWallet(userId, welcomeBonus, "Bonus de bienvenue SkillSwap");
+        getOrCreateWallet(userId, rules.welcomeBonus(), "Bonus de bienvenue SkillSwap");
         mark(eventId, "user.registered");
     }
 
@@ -433,7 +448,7 @@ public class CreditService {
                     UUID.randomUUID().toString(),
                     wallet.getUserId(),
                     wallet.getBalance(),
-                    lowBalanceThreshold,
+                    rules.lowBalanceThreshold(),
                     Instant.now()
             ));
         }
@@ -446,7 +461,7 @@ public class CreditService {
     // ---- Helpers privés ----
 
     public boolean isLowBalance(Wallet wallet) {
-        return wallet != null && wallet.getBalance().compareTo(lowBalanceThreshold) <= 0;
+        return wallet != null && wallet.getBalance().compareTo(rules.lowBalanceThreshold()) <= 0;
     }
 
     public Wallet getOrCreateWallet(String userId, BigDecimal initialCredits, String welcomeDescription) {
