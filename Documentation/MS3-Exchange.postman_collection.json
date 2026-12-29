@@ -1,0 +1,1266 @@
+{
+  "info": {
+    "name": "SkillSwap • MS3 Exchange | Validation 2",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Importer cette collection complémentaire. Utiliser un environnement local pour learnerToken, teacherToken et adminToken (JWT sans préfixe), teacherId (sub Keycloak du formateur) et skillId (offre active). Ne pas exporter les jetons. Exécuter manuellement, dossier par dossier. Voir Documentation/DossierTechnique/Exchange.md."
+  },
+  "variable": [
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8090"
+    },
+    {
+      "key": "exchangeId",
+      "value": ""
+    },
+    {
+      "key": "sessionId",
+      "value": ""
+    },
+    {
+      "key": "alternateId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 • Sécurité et consultation",
+      "description": "Lecture seule via la Gateway. Utiliser un compte USER sans ADMIN pour le test 403.",
+      "item": [
+        {
+          "name": "Sans jeton · 401",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/exchanges/my",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [],
+            "description": "Lister mes échanges"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Utilisateur sans ADMIN · 403",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/exchanges/admin/statistics",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Compter les échanges par statut pour toute la plateforme (ADMIN)"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Administrateur · 200",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/exchanges/admin/statistics",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Compter les échanges par statut pour toute la plateforme (ADMIN)"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"adminToken\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes échanges",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/exchanges/my",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Lister mes échanges"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes partenaires",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/exchanges/partners",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Lister mes partenaires d’échange"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes statistiques",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/exchanges/statistics/my",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Consulter mes statistiques"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Historique paginé",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/exchanges/history?status=COMPLETED&page=0&size=10",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Filtrer mon historique par statut et dates (page à partir de 0, taille de 1 à 100)"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Message central",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/exchanges/welcome",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Lire le message de bienvenue configuré pour Exchange"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 • Demande et réservation",
+      "description": "Données de test uniquement. Une acceptation réserve des crédits. Exécuter les requêtes une à une et arrêter si un contrôle échoue.",
+      "item": [
+        {
+          "name": "DTO invalide · 400",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}/api/exchanges",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Créer une demande pour une compétence proposée par le destinataire",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"receiverKeycloakId\":\"\",\"skillId\":0}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Problem Details\",()=>{pm.expect(pm.response.json().status).to.eql(400); pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer une demande",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}/api/exchanges",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Créer une demande pour une compétence proposée par le destinataire",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receiverKeycloakId\": \"{{teacherId}}\",\n  \"skillId\": {{skillId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\", \"teacherId\", \"skillId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }",
+                  "pm.collectionVariables.unset(\"sessionId\");",
+                  "pm.collectionVariables.unset(\"exchangeId\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"État PENDING\", () => pm.expect(pm.response.json().status).to.eql(\"PENDING\"));",
+                  "if (pm.response.code === 201) { const id=pm.response.json().id; pm.test(\"Identifiant créé\",()=>pm.expect(id).to.be.above(0)); if (id>0) pm.collectionVariables.set(\"exchangeId\",String(id)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consulter la demande",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/exchanges/{{exchangeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Consulter un échange auquel je participe"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\", \"exchangeId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"État PENDING\", () => pm.expect(pm.response.json().status).to.eql(\"PENDING\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Doublon actif · 409",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}/api/exchanges",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Créer une demande pour une compétence proposée par le destinataire",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"receiverKeycloakId\": \"{{teacherId}}\",\n  \"skillId\": {{skillId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\", \"teacherId\", \"skillId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accepter côté formateur",
+          "request": {
+            "method": "PATCH",
+            "url": "{{gatewayUrl}}/api/exchanges/{{exchangeId}}/accept",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Accepter la demande et réserver les crédits"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"teacherToken\", \"exchangeId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"État ACCEPTED\", () => pm.expect(pm.response.json().status).to.eql(\"ACCEPTED\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 • Séance et double confirmation",
+      "description": "Utiliser une demande acceptée. Heure locale du serveur, UTC par défaut sous Docker. Attendre le créneau avant de démarrer.",
+      "item": [
+        {
+          "name": "Prévoir une séance dans 2 min",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}/api/training-sessions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Planifier une séance pour un échange accepté (exchangeId obligatoire)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"exchangeId\":{{exchangeId}},\"scheduledAt\":\"{{scheduledAt}}\",\"durationMinutes\":60}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"teacherToken\", \"exchangeId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }",
+                  "pm.variables.set(\"scheduledAt\", new Date(Date.now()+120000).toISOString().slice(0,19));",
+                  "pm.collectionVariables.unset(\"sessionId\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"État SCHEDULED\", () => pm.expect(pm.response.json().status).to.eql(\"SCHEDULED\"));",
+                  "if (pm.response.code === 201) { const id=pm.response.json().id; pm.test(\"Identifiant créé\",()=>pm.expect(id).to.be.above(0)); if (id>0) pm.collectionVariables.set(\"sessionId\",String(id)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consulter la séance",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/training-sessions/{{sessionId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Consulter une séance"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\", \"sessionId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Séances de cet échange",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/training-sessions/exchange/{{exchangeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Lister les séances d’un échange"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\", \"exchangeId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reprogrammer · facultatif",
+          "request": {
+            "method": "PATCH",
+            "url": "{{gatewayUrl}}/api/training-sessions/{{sessionId}}/reschedule",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "description": "Reprogrammer une séance avec scheduledAt et durationMinutes (exchangeId ignoré)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"scheduledAt\":\"{{scheduledAt}}\",\"durationMinutes\":45}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"teacherToken\", \"sessionId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }",
+                  "pm.variables.set(\"scheduledAt\", new Date(Date.now()+120000).toISOString().slice(0,19));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"État SCHEDULED\", () => pm.expect(pm.response.json().status).to.eql(\"SCHEDULED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Générer le lien une seule fois",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}/api/training-sessions/{{sessionId}}/meeting-link",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Générer le lien de réunion"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"teacherToken\", \"sessionId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Démarrer à partir du créneau",
+          "request": {
+            "method": "PATCH",
+            "url": "{{gatewayUrl}}/api/training-sessions/{{sessionId}}/start",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Démarrer une séance"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"teacherToken\", \"sessionId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"État IN_PROGRESS\", () => pm.expect(pm.response.json().status).to.eql(\"IN_PROGRESS\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Terminer la séance",
+          "request": {
+            "method": "PATCH",
+            "url": "{{gatewayUrl}}/api/training-sessions/{{sessionId}}/finish",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Terminer une séance"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"teacherToken\", \"sessionId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"État AWAITING_CONFIRMATION\", () => pm.expect(pm.response.json().status).to.eql(\"AWAITING_CONFIRMATION\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmation apprenant",
+          "request": {
+            "method": "PATCH",
+            "url": "{{gatewayUrl}}/api/training-sessions/{{sessionId}}/confirm",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Confirmer la réalisation de la séance"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\", \"sessionId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"État AWAITING_CONFIRMATION\", () => pm.expect(pm.response.json().status).to.eql(\"AWAITING_CONFIRMATION\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmation formateur",
+          "request": {
+            "method": "PATCH",
+            "url": "{{gatewayUrl}}/api/training-sessions/{{sessionId}}/confirm",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Confirmer la réalisation de la séance"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"teacherToken\", \"sessionId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"État COMPLETED\", () => pm.expect(pm.response.json().status).to.eql(\"COMPLETED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Vérifier la clôture automatique",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/exchanges/{{exchangeId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Consulter un échange auquel je participe"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\", \"exchangeId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"État COMPLETED\", () => pm.expect(pm.response.json().status).to.eql(\"COMPLETED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Répéter la clôture sans nouvel événement",
+          "request": {
+            "method": "PATCH",
+            "url": "{{gatewayUrl}}/api/exchanges/{{exchangeId}}/complete",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Finaliser un échange"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\", \"exchangeId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"État COMPLETED\", () => pm.expect(pm.response.json().status).to.eql(\"COMPLETED\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 • Variantes indépendantes",
+      "description": "Choisir une seule variante par demande de test. Renseigner alternateId manuellement. Le retrait masque un échange terminé uniquement pour le demandeur.",
+      "item": [
+        {
+          "name": "Refuser une autre demande en attente",
+          "request": {
+            "method": "PATCH",
+            "url": "{{gatewayUrl}}/api/exchanges/{{alternateId}}/reject",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{teacherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Refuser une demande reçue"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"teacherToken\", \"alternateId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"État REJECTED\", () => pm.expect(pm.response.json().status).to.eql(\"REJECTED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Annuler une autre demande en attente",
+          "request": {
+            "method": "PATCH",
+            "url": "{{gatewayUrl}}/api/exchanges/{{alternateId}}/cancel",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Annuler un échange"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\", \"alternateId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"État CANCELLED\", () => pm.expect(pm.response.json().status).to.eql(\"CANCELLED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Masquer un échange clos de mon historique",
+          "request": {
+            "method": "DELETE",
+            "url": "{{gatewayUrl}}/api/exchanges/{{alternateId}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Retirer un échange de mon historique"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\", \"alternateId\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 • Configuration dynamique",
+      "description": "Après avoir enregistré welcome.message dans le fichier central, recharger comme ADMIN puis relire comme USER.",
+      "item": [
+        {
+          "name": "Recharger et mémoriser le message",
+          "request": {
+            "method": "POST",
+            "url": "{{gatewayUrl}}/api/exchanges/admin/refresh",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Recharger la configuration Exchange (ADMIN)"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"adminToken\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }",
+                  "pm.collectionVariables.unset(\"lastWelcome\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if(pm.response.code===200) pm.collectionVariables.set(\"lastWelcome\",pm.response.text());"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comparer le message relu",
+          "request": {
+            "method": "GET",
+            "url": "{{gatewayUrl}}/api/exchanges/welcome",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [],
+            "description": "Lire le message de bienvenue configuré pour Exchange"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const k of [\"learnerToken\"]) { if (!pm.variables.get(k)) { console.warn(\"Variable absente : \"+k); pm.execution.skipRequest(); } }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message rechargé\",()=>pm.expect(pm.response.text()).to.eql(pm.collectionVariables.get(\"lastWelcome\")));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

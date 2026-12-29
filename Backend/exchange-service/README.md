@@ -1,5 +1,27 @@
 # exchange-service
 
+[Guide de démonstration](../../Documentation/DossierTechnique/Exchange.md) · [Collection Postman](../../Documentation/MS3-Exchange.postman_collection.json) · [Diagrammes](../../Documentation/Diagrams/Exchange-validation.md)
+
+## Démarrage et vérification
+
+Pour la pile complète, utiliser la branche intégrée à la racine du dépôt. Ouvrir [Swagger](http://localhost:8090/swagger-ui/index.html), choisir **Exchange Service** puis **API Gateway**. Authentification Keycloak avec le client public `skillswap-swagger`, le scope `openid` et PKCE. La branche individuelle contient le client Config et dépend des services partagés pour la démo complète.
+
+```sh
+docker compose up -d --build
+python Backend/exchange-service/verify_exchange.py --roles --monitoring
+```
+
+Pour une machine qui utilise déjà 3306, 8761 ou 3000, lancer à la racine de la branche intégrée avec Compose 2.24.4 ou ultérieur. Les ports hôtes deviennent 3307, 8762 et 13000. Les ports internes restent identiques.
+
+```sh
+docker compose -f docker-compose.yml -f Backend/compose.exchange-local.yml up -d --build
+python Backend/exchange-service/verify_exchange.py --eureka 8762 --roles --monitoring
+```
+
+**Configuration.** Exchange interroge Config Server sur le port 8888. Le message local prend le relais si le serveur est absent. Le rôle ADMIN permet de recharger le message avec `POST /api/exchanges/admin/refresh`. Relire `GET /api/exchanges/welcome` avec un JWT valide.
+
+**Supervision.** Prometheus collecte les métriques sur le port interne 9083. Ouvrir le tableau SkillSwap Exchange dans [Grafana](http://localhost:3000/d/skillswap-exchange/) ou [Grafana avec surcharge locale](http://localhost:13000/d/skillswap-exchange/). Le workflow **Exchange Service CI** vérifie les tests Maven et la construction Docker.
+
 Échanges et séances de formation (port `8083`, PostgreSQL `skillswap_exchange_db`).
 
 ## Index anti-doublons

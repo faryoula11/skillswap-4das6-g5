@@ -1,20 +1,27 @@
 
 package tn.esprit.exchangeservice.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import tn.esprit.exchangeservice.Entities.ExchangeStatus;
 import java.time.LocalDateTime;
 
 public class ExchangeResponse {
 
+    @Schema(example = "17")
     private Long id;
     private Long requesterId;
     private Long receiverId;
+    @Schema(example = "3")
     private Long skillId;
+    @Schema(example = "PENDING")
     private ExchangeStatus status;
+    @Schema(example = "2026-12-19T09:00:00")
     private LocalDateTime createdAt;
     private LocalDateTime completedAt;
 
+    @Schema(example = "44151dc7-ab61-4443-a2f9-84988030d0bf")
     private String requesterKeycloakId;
+    @Schema(example = "e4fc2436-21f0-4f33-b4b1-2dc00cc471da")
     private String receiverKeycloakId;
 
     public ExchangeResponse(

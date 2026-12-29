@@ -1,6 +1,7 @@
 
 package tn.esprit.exchangeservice.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import tn.esprit.exchangeservice.Entities.SessionStatus;
 import tn.esprit.exchangeservice.Entities.TrainingSession;
 
@@ -8,13 +9,20 @@ import java.time.LocalDateTime;
 
 public class TrainingSessionResponse {
 
+    @Schema(example = "42")
     private Long id;
+    @Schema(example = "17")
     private Long exchangeId;
+    @Schema(example = "2030-06-20T14:00:00")
     private LocalDateTime scheduledAt;
+    @Schema(example = "60")
     private Integer durationMinutes;
     private String meetingLink;
+    @Schema(example = "SCHEDULED")
     private SessionStatus status;
+    @Schema(example = "false")
     private boolean requesterConfirmed;
+    @Schema(example = "false")
     private boolean receiverConfirmed;
     private LocalDateTime completedAt;
 
