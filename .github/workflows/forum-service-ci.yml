@@ -88,7 +88,7 @@ jobs:
           if [[ "$docs" != *"/api/forum/topics"* ]]; then echo "ECHEC : /api/forum/topics absent de /v3/api-docs"; exit 1; fi
           metrics=$(curl -fsS http://localhost:8086/actuator/prometheus)
           echo "$metrics" | grep '^forum_' || true
-          if [[ "$metrics" != *"forum_topics_created_total"* ]]; then echo "ECHEC : métrique forum_topics_created_total absente"; exit 1; fi
+          if [[ "$metrics" != *"forum_topics_total"* ]]; then echo "ECHEC : métrique forum_topics_total absente"; exit 1; fi
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8086/api/forum/topics \
             -H 'Content-Type: application/json' -d '{"title":"Test CI","content":"Sans jeton","skillId":1}')
           echo "Publication sans jeton : HTTP $code"

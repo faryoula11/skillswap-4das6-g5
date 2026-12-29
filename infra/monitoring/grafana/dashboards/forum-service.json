@@ -31,7 +31,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(forum_topics_created_total{application=\"forum-service\"})"
+          "expr": "sum(forum_topics_total{application=\"forum-service\"})"
         }
       ],
       "fieldConfig": {
@@ -71,7 +71,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(forum_answers_created_total{application=\"forum-service\"})"
+          "expr": "sum(forum_answers_total{application=\"forum-service\"})"
         }
       ],
       "fieldConfig": {
