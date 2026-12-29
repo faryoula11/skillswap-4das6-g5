@@ -23,8 +23,14 @@ import org.springframework.context.annotation.Configuration;
                 version = "1.0",
                 description = "API de gestion des échanges et des formations"
         ),
-        security = @SecurityRequirement(name = "keycloak")
+        security = {
+                @SecurityRequirement(name = "keycloak"),
+                @SecurityRequirement(name = "bearerAuth")
+        }
 )
+@SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP,
+        scheme = "bearer", bearerFormat = "JWT",
+        description = "Coller le jeton d’accès Keycloak sans le préfixe Bearer.")
 @SecurityScheme(
         name = "keycloak",
         type = SecuritySchemeType.OAUTH2,

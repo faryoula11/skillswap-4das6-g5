@@ -1,0 +1,56 @@
+<header class="nav-shell">
+  <div class="nav-inner">
+    <a routerLink="/" class="brand" aria-label="SkillSwap — Accueil" (click)="closeMenu()">
+      <span class="brand-mark" aria-hidden="true"><i class="brand-loop loop-one"></i><i class="brand-loop loop-two"></i></span>
+      <span>SkillSwap</span>
+    </a>
+    <nav class="desktop-links" aria-label="Navigation principale">
+      @for (link of links; track link.path) {
+        <a [routerLink]="link.path" routerLinkActive="active" ariaCurrentWhenActive="page"
+          [title]="link.title" (click)="closeMenu()">{{ link.label }}</a>
+      }
+    </nav>
+    <div class="nav-actions">
+      <a routerLink="/portefeuille" routerLinkActive="wallet-active" ariaCurrentWhenActive="page" class="credit-link"
+        (click)="closeMenu()" aria-label="Mon portefeuille de crédits"><span aria-hidden="true" class="credit-icon">◎</span> Crédits</a>
+      @if (auth.user(); as user) {
+        <button class="account-link" [class.active]="onProfile()" type="button" aria-label="Mon profil" title="Mon profil"
+          aria-controls="account-menu" [attr.aria-expanded]="accountOpen()" (click)="toggleAccount()">
+          <span class="account-button" aria-hidden="true">{{ user.initials }}</span><span class="account-label">Profil</span>
+        </button>
+      } @else {
+        <button class="account-link" type="button" aria-label="Connexion" title="Connexion" (click)="login()">
+          <span class="account-button" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <circle cx="12" cy="8" r="4" /><path d="M4.5 20c1.2-3.6 4-5.2 7.5-5.2s6.3 1.6 7.5 5.2" />
+            </svg>
+          </span><span class="account-label login-label">Connexion</span>
+        </button>
+      }
+      <button class="menu-button" type="button" aria-label="Menu de navigation"
+        aria-controls="mobile-navigation" [attr.aria-expanded]="menuOpen()" (click)="toggleMenu()">
+        <span aria-hidden="true">{{ menuOpen() ? '×' : '☰' }}</span>
+      </button>
+    </div>
+    @if (accountOpen() && auth.user(); as user) {
+      <nav id="account-menu" class="nav-menu account-menu" aria-label="Compte">
+        <p>{{ user.fullName }}</p>
+        <a routerLink="/profil" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()">Mon profil</a>
+        <button type="button" (click)="logout()">Se déconnecter</button>
+      </nav>
+    }
+    @if (menuOpen()) {
+      <nav id="mobile-navigation" class="nav-menu mobile-links" aria-label="Navigation mobile">
+        @for (link of links; track link.path) {
+          <a [routerLink]="link.path" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="closeMenu()">{{ link.label }}</a>
+        }
+        @if (auth.authenticated()) {
+          <a routerLink="/profil" routerLinkActive="active" ariaCurrentWhenActive="page" class="mobile-profile" (click)="closeMenu()">Profil</a>
+          <button type="button" class="mobile-profile" (click)="logout()">Se déconnecter</button>
+        } @else {
+          <button type="button" class="mobile-profile" (click)="login()">Connexion</button>
+        }
+      </nav>
+    }
+  </div>
+</header>

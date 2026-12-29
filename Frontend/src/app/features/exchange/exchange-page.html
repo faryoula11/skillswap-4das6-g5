@@ -1,0 +1,151 @@
+<header class="intro">
+  <div>
+    <h1 class="page-title">Mes échanges</h1>
+    <p>Retrouve tes demandes et tes séances de partage.</p>
+  </div>
+  <button #createButton class="button button-primary" type="button" [attr.aria-disabled]="creating() || null"
+    (click)="openRequest()">+ Nouvelle demande</button>
+</header>
+
+@if (creating()) {
+  <app-exchange-request [offer]="preparedOffer()" (created)="requestCreated()" (closed)="closeRequest()" (outdated)="refresh()" />
+} @else if (checkingOffer()) {
+  <app-exchange-state kind="loading" heading="Vérification de l'offre du formateur…" [inline]="true" [rows]="1" />
+}
+
+<section class="statistics" aria-label="Statistiques de mes échanges" [attr.aria-busy]="statistics().state === 'loading'">
+  @for (card of statisticCards(); track card.label) {
+    <div class="card statistic {{ card.tone }}">
+      <app-exchange-icon class="icon" [name]="card.icon" />
+      <span>{{ card.label }}</span>
+      <strong [class.unknown]="card.value === undefined">{{ card.value ?? '—' }}</strong>
+    </div>
+  }
+</section>
+@if (statistics().state === 'error' && exchanges().state !== 'error') {
+  <app-exchange-state class="statistics-error" kind="error" heading="Tes statistiques n'ont pas pu être chargées" [inline]="true">
+    <button class="button button-secondary" type="button" (click)="loadStatistics()">Réessayer</button>
+  </app-exchange-state>
+}
+
+<div class="tabs" role="tablist" aria-label="Mes échanges" (keydown.arrowLeft)="switchTab($event)" (keydown.arrowRight)="switchTab($event)">
+  @for (tab of views; track tab.value) {
+    <button type="button" role="tab" [id]="'tab-' + tab.value" [attr.aria-selected]="view() === tab.value"
+      [attr.aria-controls]="view() === tab.value ? 'panel-' + tab.value : null" [tabindex]="view() === tab.value ? 0 : -1"
+      (click)="showView(tab.value)">{{ tab.label }}</button>
+  }
+</div>
+
+@if (view() === 'history') {
+  <app-exchange-history id="panel-history" role="tabpanel" aria-labelledby="tab-history" [skills]="skills()" [partners]="partners()" [version]="detailsVersion()"
+    (loaded)="loadSkills($event)" (changed)="refresh()" />
+} @else {
+  <div class="columns" id="panel-requests" role="tabpanel" aria-labelledby="tab-requests">
+    <section class="list" aria-labelledby="list-title">
+      <div class="toolbar">
+        <h2 class="section-title" id="list-title">Mes demandes</h2>
+        <div class="filters">
+          <div class="directions" role="group" aria-label="Filtrer par sens">
+            @for (option of directions; track option.value) {
+              <button type="button" [attr.aria-pressed]="direction() === option.value"
+                (click)="direction.set(option.value)">{{ option.label }}</button>
+            }
+          </div>
+          <select class="input" aria-label="Filtrer par statut" [value]="status()" (change)="selectStatus($event)">
+            <option value="all">Tous les statuts</option>
+            @for (option of statusOptions; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      @if (notice(); as notice) {
+        <div #noticeElement class="card notice" tabindex="-1" [class.card-lime]="notice.success" [class.failure]="!notice.success"
+          [attr.role]="notice.success ? 'status' : 'alert'">
+          <app-exchange-icon [name]="notice.success ? 'check' : 'alert'" />
+          <p>{{ notice.message }}</p>
+          <button class="button button-secondary" type="button" (click)="this.notice.set(null)">Fermer</button>
+        </div>
+      }
+
+      @let current = exchanges();
+      @switch (current.state) {
+        @case ('loading') { <app-exchange-state kind="loading" heading="Chargement de tes échanges…" /> }
+        @case ('error') {
+          <app-exchange-state kind="error" heading="Tes échanges n'ont pas pu être chargés" [message]="current.message">
+            <button class="button button-primary" type="button" (click)="retryAll()">Réessayer</button>
+          </app-exchange-state>
+        }
+        @case ('ready') {
+          @for (row of visibleRows(); track row.exchange.id) {
+            @let exchange = row.exchange;
+            @let open = openId() === exchange.id;
+            <app-exchange-card [exchange]="exchange" [direction]="row.direction" [partner]="row.partner" [skillName]="skillName(exchange.skillId)"
+              [open]="open" (toggled)="toggleDetails(exchange.id)">
+              @if (open) {
+                <app-exchange-details [exchangeId]="exchange.id" [partner]="row.partner" [skill]="skills().get(exchange.skillId)" [version]="detailsVersion()"
+                  (changed)="refresh()" />
+              }
+              @if (row.actions.length) {
+                <app-exchange-actions [exchange]="exchange" [skillName]="skillName(exchange.skillId)" [actions]="row.actions"
+                  [choice]="choice()?.id === exchange.id ? choice()!.action : null" [running]="running()"
+                  (choiceChange)="choose(exchange.id, $event)" (confirmed)="confirmAction()" />
+              }
+            </app-exchange-card>
+          } @empty {
+            @if (rows().length) {
+              <app-exchange-state kind="empty" icon="search" heading="Aucun échange ne correspond à ces filtres">
+                <button class="button button-secondary" type="button" (click)="resetFilters()">Réinitialiser les filtres</button>
+              </app-exchange-state>
+            } @else {
+              <app-exchange-state kind="empty" heading="Tu n'as pas encore d'échange"
+                message="Explore les compétences proposées par la communauté pour faire ta première demande.">
+                <a class="button button-primary" routerLink="/decouvrir">Découvrir les compétences</a>
+              </app-exchange-state>
+            }
+          }
+        }
+      }
+    </section>
+
+    <aside class="card next" aria-labelledby="next-title">
+      <h2 id="next-title"><app-exchange-icon name="calendar" /> Prochain échange programmé</h2>
+      @let next = upcoming();
+      @if (upcomingRow(); as row) {
+        <app-exchange-week [date]="row.session.scheduledAt" />
+        <div class="next-info">
+          <strong class="next-skill">{{ skillName(row.exchange.skillId) }}</strong>
+          <app-exchange-partner [partner]="row.partner" />
+          <p class="next-date">{{ formatDateTime(row.session.scheduledAt) }}</p>
+          <p>
+            {{ formatDuration(row.session.durationMinutes) }}
+            @switch (row.direction) {
+              @case ('received') { · Tu enseignes }
+              @case ('sent') { · Tu apprends }
+            }
+          </p>
+          <app-exchange-countdown [session]="row.session" />
+          <div class="next-actions">
+            @if (row.session.meetingLink; as link) {
+              <a class="button button-secondary" [href]="link" target="_blank" rel="noopener noreferrer">Ouvrir la visioconférence</a>
+            }
+            <button class="button agenda" type="button" (click)="addToAgenda(row.session, row.exchange.skillId)">
+              <app-exchange-icon name="calendar" /> Ajouter à mon agenda
+            </button>
+          </div>
+        </div>
+      } @else if (next.state === 'loading') {
+        <p role="status">Recherche de ta prochaine séance…</p>
+      } @else if (next.state === 'ready' && !next.value.incomplete) {
+        <p>Aucune séance n'est programmée pour le moment.</p>
+      }
+      @if (next.state === 'error') {
+        <p>Ta prochaine séance n'a pas pu être chargée.</p>
+      } @else if (next.state === 'ready' && next.value.incomplete) {
+        <p role="alert">Certaines séances n'ont pas pu être chargées.</p>
+        <button class="button button-secondary" type="button" (click)="loadExchanges()">Réessayer</button>
+      }
+    </aside>
+  </div>
+}

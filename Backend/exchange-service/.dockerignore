@@ -1,0 +1,6 @@
+.git
+.idea
+.env*
+*.log
+target/*
+!target/exchange-service-0.0.1-SNAPSHOT.jar

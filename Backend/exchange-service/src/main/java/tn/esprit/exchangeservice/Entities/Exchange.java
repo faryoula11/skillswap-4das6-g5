@@ -36,6 +36,26 @@ public class Exchange {
     private LocalDateTime createdAt;
     private LocalDateTime completedAt;
 
+    @Column(name = "requester_hidden_at")
+    private LocalDateTime requesterHiddenAt;
+
+    @Column(name = "receiver_hidden_at")
+    private LocalDateTime receiverHiddenAt;
+
+    public void hideFromHistory(String subject) {
+        boolean requester = subject != null && subject.equals(requesterKeycloakId);
+        boolean receiver = subject != null && subject.equals(receiverKeycloakId);
+        if (!requester && !receiver) {
+            throw new SecurityException("Seuls les participants peuvent retirer cet échange");
+        }
+        if (status != ExchangeStatus.COMPLETED && status != ExchangeStatus.REJECTED
+                && status != ExchangeStatus.CANCELLED) {
+            throw new IllegalStateException("Impossible de retirer un échange actif");
+        }
+        if (requester && requesterHiddenAt == null) requesterHiddenAt = LocalDateTime.now();
+        if (receiver && receiverHiddenAt == null) receiverHiddenAt = LocalDateTime.now();
+    }
+
     @PrePersist
     public void onCreate() {
         createdAt = LocalDateTime.now();

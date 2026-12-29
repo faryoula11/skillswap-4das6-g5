@@ -1,97 +1,77 @@
 package tn.esprit.exchangeservice.messaging;
 
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.stereotype.Component;
-import tools.jackson.databind.json.JsonMapper;
+import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
-import org.springframework.amqp.core.MessageProperties;
+import org.springframework.amqp.core.ReturnedMessage;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
-import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
+/**
+ * Envoie un message vers skillswap.events et attend sa confirmation par RabbitMQ.
+ * Appelé uniquement par OutboxRelay : les services métier passent par ExchangeOutbox.
+ */
 @Component
 public class ExchangeEventPublisher {
 
-    private static final String EXCHANGE = "skillswap.events";
+    public static final String EXCHANGE = "skillswap.events";
 
     private final RabbitTemplate rabbitTemplate;
-    private final JsonMapper jsonMapper;
+    private final Duration confirmTimeout;
 
     public ExchangeEventPublisher(
             RabbitTemplate rabbitTemplate,
-            JsonMapper jsonMapper) {
+            @Value("${exchange.outbox.confirm-timeout:5s}") Duration confirmTimeout) {
 
         this.rabbitTemplate = rabbitTemplate;
-        this.jsonMapper = jsonMapper;
+        this.confirmTimeout = confirmTimeout;
     }
 
-    public void publishCompleted(Long exchangeId) {
-
-        Map<String, Object> event = Map.of(
-                "eventId", "exchange-completed-" + exchangeId,
-                "exchangeId", exchangeId
-        );
-
-        sendCompletedEvent(event);
-    }
-
-    public void publishCompleted(ExchangeCompletedEvent event) {
-
-        sendCompletedEvent(event);
-    }
-
-    private void sendCompletedEvent(Object event) {
+    /**
+     * Rend vide si RabbitMQ a accepté et routé le message, sinon la raison de l'échec.
+     * Exige spring.rabbitmq.publisher-confirm-type=correlated, publisher-returns=true et template.mandatory=true.
+     */
+    public Optional<String> publish(String eventId, String routingKey, String contentType, String payload) {
 
         Message message = MessageBuilder
-                .withBody(jsonMapper.writeValueAsBytes(event))
-                .setContentType(MessageProperties.CONTENT_TYPE_JSON)
+                .withBody(payload.getBytes(StandardCharsets.UTF_8))
+                .setContentType(contentType)
                 .setContentEncoding("UTF-8")
+                .setMessageId(eventId)
                 .build();
+        CorrelationData correlation = new CorrelationData(eventId);
 
-        rabbitTemplate.send(
-                EXCHANGE,
-                "exchange.completed",
-                message
-        );
+        try {
+            rabbitTemplate.send(EXCHANGE, routingKey, message, correlation);
+            CorrelationData.Confirm confirm = correlation.getFuture()
+                    .get(confirmTimeout.toMillis(), TimeUnit.MILLISECONDS);
 
-        System.out.println(
-                "RABBITMQ : exchange.completed envoyé : " + event
-        );
-    }
+            if (!confirm.ack()) {
+                return Optional.of("refusé par RabbitMQ : " + confirm.reason());
+            }
+            // Message accepté mais lié à aucune file : il serait perdu
+            ReturnedMessage returned = correlation.getReturned();
+            if (returned != null) {
+                return Optional.of("non routé : " + returned.getReplyText());
+            }
+            return Optional.empty();
 
-    public void publishCancelled(Long exchangeId) {
-        String json = """
-        {
-          "eventId": "exchange-cancelled-%d",
-          "exchangeId": %d
+        } catch (TimeoutException e) {
+            return Optional.of("confirmation non reçue en " + confirmTimeout.toSeconds() + " s");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Optional.of("publication interrompue");
+        } catch (ExecutionException | AmqpException e) {
+            return Optional.of("RabbitMQ indisponible : " + e.getMessage());
         }
-        """.formatted(exchangeId, exchangeId);
-
-        System.out.println("RABBITMQ : tentative de publication pour exchangeId=" + exchangeId);
-
-        rabbitTemplate.convertAndSend(
-                EXCHANGE,
-                "exchange.cancelled",
-                json
-        );
-
-        System.out.println("RABBITMQ : convertAndSend terminé pour exchangeId=" + exchangeId);
-    }
-
-    public void publishTest() {
-        String json = """
-        {
-          "eventId": "test-exchange-to-credit-002",
-          "exchangeId": -1
-        }
-        """;
-
-        rabbitTemplate.convertAndSend(
-                EXCHANGE,
-                "exchange.completed",
-                json
-        );
-
-        System.out.println("TEST RabbitMQ : JSON envoye !");
     }
 }

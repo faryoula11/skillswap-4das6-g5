@@ -21,7 +21,7 @@ import tn.esprit.exchangeservice.Repositories.TrainingSessionRepository;
 import tn.esprit.exchangeservice.client.CreditClient;
 import tn.esprit.exchangeservice.client.SkillClient;
 import tn.esprit.exchangeservice.messaging.ExchangeCompletedEvent;
-import tn.esprit.exchangeservice.messaging.ExchangeEventPublisher;
+import tn.esprit.exchangeservice.messaging.outbox.ExchangeOutbox;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -39,9 +39,9 @@ class ExchangeServiceCreditTest {
     private final ExchangeRepository repository = mock(ExchangeRepository.class);
     private final TrainingSessionRepository sessions = mock(TrainingSessionRepository.class);
     private final CreditClient creditClient = mock(CreditClient.class);
-    private final ExchangeEventPublisher publisher = mock(ExchangeEventPublisher.class);
+    private final ExchangeOutbox outbox = mock(ExchangeOutbox.class);
     private final ExchangeService service = new ExchangeService(
-            repository, sessions, mock(SkillClient.class), publisher, creditClient, new BigDecimal("1.00"));
+            repository, sessions, mock(SkillClient.class), outbox, creditClient, new BigDecimal("1.00"));
 
     private final Exchange exchange = new Exchange();
 
@@ -120,10 +120,9 @@ class ExchangeServiceCreditTest {
     @Test
     void rejectRefundsPossibleOrphanHoldAfterCommit() {
         service.rejectSecureExchange(7L, "teacher");
-        verifyNoInteractions(publisher);
 
-        commit();
-        verify(publisher).publishCancelled(7L);
+        // Enregistré dans la transaction du refus, publié ensuite par le relais
+        verify(outbox).exchangeCancelled(7L);
     }
 
     @ParameterizedTest
@@ -136,9 +135,7 @@ class ExchangeServiceCreditTest {
 
         assertEquals(ExchangeStatus.CANCELLED, exchange.getStatus());
         assertEquals(SessionStatus.CANCELLED, session.getStatus());
-        verifyNoInteractions(publisher);
-        commit();
-        verify(publisher).publishCancelled(7L);
+        verify(outbox).exchangeCancelled(7L);
     }
 
     @ParameterizedTest
@@ -151,7 +148,7 @@ class ExchangeServiceCreditTest {
         assertThrows(IllegalStateException.class,
                 () -> service.cancelSecureExchange(7L, "learner"));
         commit();
-        verifyNoInteractions(publisher);
+        verifyNoInteractions(outbox);
     }
 
     @Test
@@ -178,7 +175,7 @@ class ExchangeServiceCreditTest {
 
         assertEquals(ExchangeStatus.COMPLETED, exchange.getStatus());
         commit();
-        verify(publisher, times(1)).publishCompleted(any(ExchangeCompletedEvent.class));
+        verify(outbox, times(1)).exchangeCompleted(any(ExchangeCompletedEvent.class));
     }
 
     private TrainingSession session(SessionStatus status) {

@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: "exchange-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["exchange-service:9083"]
+        labels:
+          service: "exchange-service"
+          team: "4DAS6-G5"

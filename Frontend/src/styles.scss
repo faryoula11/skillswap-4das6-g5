@@ -1,0 +1,111 @@
+/* Design system Creative Studio : variables et composants partagés par toutes les pages. */
+
+/* 1. Variables */
+:root {
+  /* Palette */
+  --color-background: #f7f5ef;
+  --color-surface: #ffffff;
+  --color-ink: #251e29;
+  --color-muted: #68616e;
+  --color-primary: #5148de;
+  --color-primary-dark: #3427a6;
+  --color-lime: #d6f56b;
+  --color-lavender: #e0d3fb;
+  --color-peach: #f7ddd0;
+  --color-border: #d8d3d9;
+  --color-danger: #b3261e;
+
+  /* Typographies */
+  --font-body: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-heading: 'Space Grotesk', 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+
+  /* Espacements */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Angles arrondis et ombre */
+  --radius-small: 12px;
+  --radius-button: 14px;
+  --radius-card: 22px;
+  --radius-pill: 999px;
+  --shadow: 0 10px 25px rgba(37,30,41,.09);
+
+  font-family: var(--font-body);
+  color: var(--color-ink);
+  background: var(--color-background);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+/* 2. Base */
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+h1, h2, h3 { font-family: var(--font-heading); font-weight: 800; }
+button, input, select, textarea { font: inherit; }
+a { text-decoration: none; color: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 4px; }
+
+/* 3. Titres */
+.page-title { margin: 0; font-size: clamp(2rem, 4vw, 3.5rem); letter-spacing: -.06em; }
+.section-title { margin: 0; font-size: clamp(1.4rem, 2.7vw, 2.05rem); letter-spacing: -.055em; }
+
+/* 4. Boutons : .button + une variante */
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  min-height: 46px; padding: 12px 18px; border-radius: var(--radius-button); border: 0;
+  cursor: pointer; font-size: .94rem; font-weight: 750; line-height: 1.35; text-align: center;
+  transition: background 140ms ease, transform 140ms ease; }
+.button:hover { transform: translateY(-1px); }
+.button-primary { color: white; background: var(--color-primary); }
+.button-primary:hover { background: var(--color-primary-dark); }
+.button-secondary { color: var(--color-primary); background: var(--color-surface);
+  border: 1px solid var(--color-primary); padding: 11px 17px; }
+.button-secondary:hover { background: var(--color-lavender); }
+.button-dark { color: white; background: var(--color-ink); }
+.button-dark:hover { background: var(--color-primary-dark); }
+/* aria-disabled ne change que l'apparence : le composant doit aussi bloquer l'action. */
+.button:disabled, .button[aria-disabled='true'] { color: var(--color-muted); background: var(--color-border);
+  border-color: transparent; cursor: not-allowed; transform: none; }
+
+/* 5. Cartes : .card, + .card-interactive si toute la carte est cliquable */
+.card { padding: var(--space-5); color: var(--color-ink); background: var(--color-surface);
+  border: 1px solid var(--color-border); border-radius: var(--radius-card); }
+.card-lime { background: var(--color-lime); border: 0; }
+.card-lavender { background: var(--color-lavender); border: 0; }
+.card-interactive { transition: transform 160ms ease, box-shadow 160ms ease; }
+.card-interactive:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+
+/* 6. Formulaires : .field > .field-label + .input + .field-hint ou .field-error */
+.field { display: grid; align-content: start; gap: var(--space-2); }
+.field-label { font-size: .91rem; font-weight: 650; }
+.field-hint, .field-error { margin: 0; font-size: .88rem; line-height: 1.4; color: var(--color-muted); }
+.field-error { color: var(--color-danger); }
+.input { width: 100%; min-height: 46px; padding: 11px 14px; color: var(--color-ink);
+  background: var(--color-surface); border: 1px solid var(--color-muted); border-radius: var(--radius-button);
+  transition: border-color 140ms ease; }
+textarea.input { min-height: 120px; line-height: 1.5; resize: vertical; }
+.input::placeholder { color: var(--color-muted); opacity: 1; }
+.input:hover, .input:focus-visible { border-color: var(--color-primary); }
+.input:focus-visible { outline-offset: 1px; }
+.input[aria-invalid='true'], .input.ng-invalid.ng-touched { border-color: var(--color-danger); }
+.input:disabled { color: var(--color-muted); background: var(--color-background);
+  border-color: var(--color-border); cursor: not-allowed; }
+
+/* 7. Badges de statut : .badge + une variante (le texte porte toujours le sens) */
+.badge { display: inline-flex; align-items: center; gap: var(--space-1); padding: 4px 11px;
+  border-radius: var(--radius-pill); font-size: .8rem; font-weight: 700; line-height: 1.4; white-space: nowrap;
+  color: var(--color-ink); background: var(--color-border); }
+.badge-info { background: var(--color-lavender); }
+.badge-success { background: var(--color-lime); }
+.badge-warning { background: var(--color-peach); }
+.badge-danger { color: white; background: var(--color-danger); }
+
+/* 8. Accessibilité */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}

@@ -1,0 +1,132 @@
+<div class="heading">
+  <h4>Séance</h4>
+  @if (accepted()) {
+    <button class="refresh" type="button" [disabled]="refreshing() || running()" (click)="outdated.emit()">
+      {{ refreshing() ? 'Actualisation…' : 'Actualiser' }}
+    </button>
+  }
+</div>
+
+@for (session of sessions(); track session.id) {
+  @let day = calendarParts(session.scheduledAt);
+  <div class="session">
+    <div class="calendar" aria-hidden="true">
+      <span>{{ day.month }}</span>
+      <strong>{{ day.day }}</strong>
+      <span>{{ day.weekday }}</span>
+    </div>
+    <div class="info">
+      <span class="badge {{ statuses[session.status].badge }}">{{ statuses[session.status].label }}</span>
+      <time [attr.datetime]="session.scheduledAt">{{ formatDateTime(session.scheduledAt) }}</time>
+      <p>{{ formatDuration(session.durationMinutes) }}</p>
+    </div>
+    @if (active()?.session?.id === session.id && !formOpen() && !asking()) {
+      @let action = active()?.action;
+      @let inProgress = session.status === 'IN_PROGRESS';
+      <div class="actions">
+        @if (action && !inProgress) {
+          <button class="button button-primary" type="button" [disabled]="running()" (click)="ask()">{{ steps[action].label }}</button>
+        }
+        @if (session.meetingLink && (inProgress || editable())) {
+          <a class="button" [class.button-primary]="inProgress" [class.button-secondary]="!inProgress"
+            [href]="session.meetingLink" target="_blank" rel="noopener noreferrer">Ouvrir la visioconférence</a>
+        }
+        @if (action && inProgress) {
+          <button class="button button-secondary" type="button" [disabled]="running()" (click)="ask()">{{ steps[action].label }}</button>
+        }
+        @if (editable()) {
+          @if (!session.meetingLink) {
+            <button class="button button-primary" type="button" [disabled]="running()" (click)="createMeetingLink()">
+              {{ running() ? 'Création en cours…' : 'Générer le lien Jitsi' }}
+            </button>
+          }
+          <button class="button button-secondary" type="button" [disabled]="running()" (click)="openForm()">Reprogrammer</button>
+        }
+      </div>
+    }
+    @if (session.status === 'AWAITING_CONFIRMATION' || session.status === 'COMPLETED') {
+      <ul class="confirmations" aria-label="Confirmations de la séance">
+        @for (item of confirmations(session); track item.role) {
+          <li>
+            <span>{{ item.role }}{{ item.mine ? ' (toi)' : '' }}</span>
+            <span class="badge" [class.badge-success]="item.done" [class.badge-warning]="!item.done">{{ item.done ? 'Confirmé' : 'En attente' }}</span>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+  @if (active(); as current) {
+    @if (current.session.id === session.id && !current.action && !formOpen()) {
+      @if (session.status === 'SCHEDULED') {
+        <p class="muted">
+          {{ session.meetingLink ? "La séance pourra démarrer à l'heure prévue." : 'Génère le lien Jitsi pour pouvoir démarrer la séance le moment venu.' }}
+        </p>
+      } @else if (session.status === 'AWAITING_CONFIRMATION' && direction()) {
+        <p class="muted" role="status">
+          Il manque la confirmation {{ direction() === 'sent' ? 'du formateur' : "de l'apprenant" }} pour terminer l'échange.
+        </p>
+      }
+    }
+  }
+} @empty {
+  @if (!formOpen()) {
+    <p class="muted">Aucune séance n'est enregistrée pour cet échange.</p>
+    @if (canSchedule()) {
+      <button class="button button-primary" type="button" (click)="openForm()">Programmer une séance</button>
+    }
+  }
+}
+
+@if (asking() && active()?.action; as action) {
+  <div #question class="question" role="group" tabindex="-1" [attr.aria-label]="steps[action].question">
+    <p><strong>{{ steps[action].question }}</strong> {{ steps[action].effect }}</p>
+    <div class="actions">
+      <button class="button button-primary" type="button" [disabled]="running()" (click)="advance()">
+        {{ running() ? 'Envoi en cours…' : steps[action].confirm }}
+      </button>
+      <button class="button button-secondary" type="button" [disabled]="running()" (click)="asking.set(false)">Retour</button>
+    </div>
+  </div>
+}
+
+@if (formOpen()) {
+  @let id = 'session-' + exchange().id;
+  <form [formGroup]="form" (ngSubmit)="submit()" [attr.aria-label]="editable() ? 'Reprogrammer la séance' : 'Programmer une séance'">
+    <div class="field">
+      <label class="field-label" [for]="id + '-date'">Date</label>
+      <input #dateInput class="input" type="date" formControlName="date" [id]="id + '-date'" [min]="minDate()"
+        [attr.aria-invalid]="showError('date') || showPastError()" [attr.aria-describedby]="id + '-date-error'">
+      <p class="field-error" [id]="id + '-date-error'">
+        @if (showError('date')) { Choisis une date. } @else if (showPastError()) { La séance doit être dans le futur. }
+      </p>
+    </div>
+    <div class="field">
+      <label class="field-label" [for]="id + '-time'">Heure</label>
+      <input class="input" type="time" formControlName="time" [id]="id + '-time'"
+        [attr.aria-invalid]="showError('time') || showPastError()" [attr.aria-describedby]="id + '-time-error'">
+      <p class="field-error" [id]="id + '-time-error'">@if (showError('time')) { Choisis une heure. }</p>
+    </div>
+    <div class="field">
+      <label class="field-label" [for]="id + '-duration'">Durée (minutes)</label>
+      <input class="input" type="number" min="1" step="1" inputmode="numeric" formControlName="duration" [id]="id + '-duration'"
+        [attr.aria-invalid]="showError('duration')" [attr.aria-describedby]="id + '-duration-error'">
+      <p class="field-error" [id]="id + '-duration-error'">
+        @if (showError('duration')) { Indique un nombre entier de minutes, supérieur à zéro. }
+      </p>
+    </div>
+    <div class="actions">
+      <button class="button button-primary" type="submit" [disabled]="running()">
+        {{ running() ? 'Enregistrement…' : editable() ? 'Enregistrer la nouvelle date' : 'Programmer la séance' }}
+      </button>
+      <button class="button button-secondary" type="button" [disabled]="running()" (click)="formOpen.set(false); notice.set(null)">Fermer le formulaire</button>
+    </div>
+  </form>
+}
+
+@if (notice(); as notice) {
+  @if (notice.success) {
+    <p #successNotice class="success" role="status" tabindex="-1">{{ notice.message }}</p>
+  } @else {
+    <p class="field-error" role="alert">{{ notice.message }}</p>
+  }
+}

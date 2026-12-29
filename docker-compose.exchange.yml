@@ -1,0 +1,6 @@
+services:
+  exchange-service:
+    build: ./Backend/exchange-service
+    environment:
+      MANAGEMENT_SERVER_PORT: "9083"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
