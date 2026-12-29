@@ -14,57 +14,84 @@ final class TcpProxy implements AutoCloseable {
 
     private final String targetHost;
     private final int targetPort;
-    private final int port;
+    private final ServerSocket server;
     private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
-    private volatile ServerSocket server;
+    private boolean online = true;
 
     TcpProxy(String targetHost, int targetPort) throws IOException {
         this.targetHost = targetHost;
         this.targetPort = targetPort;
-        try (ServerSocket free = new ServerSocket(0)) {
-            this.port = free.getLocalPort();
-        }
-        start();
+        // Le système réserve un seul port pour toute la durée de la suite.
+        server = new ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"));
+        daemon(this::accept);
     }
 
     int port() {
-        return port;
+        return server.getLocalPort();
     }
 
-    synchronized void start() throws IOException {
-        ServerSocket socket = new ServerSocket();
-        socket.setReuseAddress(true);
-        socket.bind(new InetSocketAddress("127.0.0.1", port));
-        server = socket;
-        daemon(() -> accept(socket));
-    }
-
-    /** Ferme l'écoute et toutes les connexions ouvertes, comme un broker devenu injoignable. */
-    synchronized void stop() throws IOException {
-        server.close();
-        for (Socket socket : sockets) {
-            socket.close();
+    synchronized void start() {
+        if (server.isClosed()) {
+            throw new IllegalStateException("Proxy fermé");
         }
+        online = true;
+    }
+
+    /** Coupe les connexions sans libérer le port entre deux tests. */
+    synchronized void stop() {
+        online = false;
+        sockets.forEach(TcpProxy::closeQuietly);
         sockets.clear();
     }
 
     @Override
-    public void close() throws IOException {
+    public synchronized void close() throws IOException {
         stop();
+        server.close();
     }
 
-    private void accept(ServerSocket socket) {
-        while (!socket.isClosed()) {
+    private void accept() {
+        while (!server.isClosed()) {
             try {
-                Socket client = socket.accept();
-                Socket upstream = new Socket(targetHost, targetPort);
-                sockets.add(client);
-                sockets.add(upstream);
-                daemon(() -> pipe(client, upstream));
-                daemon(() -> pipe(upstream, client));
+                forward(server.accept());
             } catch (IOException closed) {
                 return;
             }
+        }
+    }
+
+    private void forward(Socket client) {
+        Socket upstream = new Socket();
+        synchronized (this) {
+            if (!online) {
+                closeQuietly(client);
+                closeQuietly(upstream);
+                return;
+            }
+            sockets.add(client);
+            sockets.add(upstream);
+        }
+        try {
+            upstream.connect(new InetSocketAddress(targetHost, targetPort), 3000);
+            daemon(() -> pipe(client, upstream));
+            daemon(() -> pipe(upstream, client));
+        } catch (IOException unavailable) {
+            release(client, upstream);
+        }
+    }
+
+    private void release(Socket first, Socket second) {
+        closeQuietly(first);
+        closeQuietly(second);
+        sockets.remove(first);
+        sockets.remove(second);
+    }
+
+    private static void closeQuietly(Socket socket) {
+        try {
+            socket.close();
+        } catch (IOException ignored) {
+            // Toujours fermer l'autre extrémité.
         }
     }
 
@@ -74,12 +101,7 @@ final class TcpProxy implements AutoCloseable {
         } catch (IOException ignored) {
             // connexion coupée
         } finally {
-            try {
-                from.close();
-                to.close();
-            } catch (IOException ignored) {
-                // déjà fermée
-            }
+            release(from, to);
         }
     }
 
