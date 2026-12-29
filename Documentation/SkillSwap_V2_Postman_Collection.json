@@ -282,6 +282,14 @@
           }
         },
         {
+          "name": "GET Simulateur What-If Cercles d'échange (/api/user-skills/swap-circles/simulate)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{gatewayUrl}}/api/user-skills/swap-circles/simulate?skillId=4&type=WANTED&level=INTERMEDIATE&maxCircles=10"
+          }
+        },
+        {
           "name": "GET Top Mentors & Badges (/api/user-skills/top-mentors)",
           "request": {
             "method": "GET",
