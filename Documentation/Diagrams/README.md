@@ -15,9 +15,9 @@
 | Microservice | Diagramme(s) |
 |---|---|
 | MS1 learning-service | [Évaluation et certificat](learning-service_sequence_certificat.png) |
-| MS2 skill-service | [synchrone](skill-service_sync.png) · [asynchrone](skill-service_async.png) · [interactions](skill-service_interactions.png) · [classes](skill-service_diagramme_classes.png) |
+| MS2 skill-service | [synchrone](skill-service_sync.png) · [asynchrone](skill-service_async.png) |
 | MS3 exchange-service | [Cycle d'un échange](exchange-service_sequence_cycle-echange.png) |
-| MS4 credit-service | [Escrow des crédits](credit-service_sequence_escrow.png) |
+| MS4 credit-service | [Inscription et bonus](credit-service_sequence_inscription.png) · [Blocage des crédits](credit-service_sequence_blocage-credits.png) · [Transfert ou remboursement](credit-service_sequence_fin-echange.png) · [401 / 403](credit-service_sequence_securite-401-403.png) · [Config Server](credit-service_sequence_config-server.png) — sources : [credit-service_sequences.md](credit-service_sequences.md) |
 | MS5 review-service | [Donner un avis](review-service_sequence_avis.png) |
 | MS6 forum-service | [Poser une question](forum-service_sequence_poser-question.png) · [Réponse d'expert](forum-service_sequence_reponse-expert.png) · [Modération](forum-service_sequence_moderation.png) · [Refresh de config](forum-service_sequence_config-refresh.png) |
 | MS7 recommendation-service | [Graphe et recommandations](recommendation-service_sequence_recommandations.png) |

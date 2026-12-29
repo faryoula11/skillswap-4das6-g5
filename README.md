@@ -136,7 +136,7 @@ docker compose down
 
 ---
 
-## 4bis. Valeur ajoutée DevOps, Monitoring, CI/CD, Kubernetes & Cloud (`skill-service` / `learning-service` / `forum-service`)
+## 4bis. Valeur ajoutée DevOps, Monitoring, CI/CD, Kubernetes & Cloud (`skill-service` / `learning-service` / `forum-service` / `credit-service`)
 
 | Axe | Implémentation | Emplacement |
 |---|---|---|
@@ -154,6 +154,14 @@ docker compose down
 | **CI GitHub Actions** | 2 jobs : `mvn verify` (tests API + métriques + refresh) puis build Docker et tests de fumée (health, OpenAPI, `/actuator/prometheus`, `401` sans jeton) | [`.github/workflows/forum-service-ci.yml`](.github/workflows/forum-service-ci.yml) |
 | **Déploiement cloud KillerCoda / AWS** | Script 1 commande : MySQL + Config Server + forum-service + Prometheus + Grafana, puis 6 tests de fumée | [`Backend/forum-service/deploy/cloud/`](Backend/forum-service/deploy/cloud/) |
 | **Refresh du Config Server** | Règle `forum.rules.min-answer-length` lue par un bean `@RefreshScope`, appliquée aux réponses (400 si trop courte), exposée par `GET /api/forum/rules`, rechargée par `POST /actuator/refresh` sans redémarrage (script `demo-refresh.sh`) | [`config/forum-service.yml`](Backend/config-server/src/main/resources/config/forum-service.yml) |
+
+**`credit-service` (MS4)**
+
+| Axe | Implémentation | Emplacement |
+|---|---|---|
+| **Monitoring** | Métriques métier Micrometer (portefeuilles par statut, crédits en circulation et bloqués, réservations actives, transferts, remboursements, alertes de solde bas) + tableau Grafana « Credit Service » | [`infra/monitoring/grafana/dashboards/credit-service-dashboard.json`](infra/monitoring/grafana/dashboards/credit-service-dashboard.json) |
+| **CI GitHub Actions** | 2 jobs : tests Maven puis build Docker et tests de fumée (santé, métriques Prometheus, Swagger bearer, `401` sans jeton) | [`.github/workflows/credit-service-ci.yml`](.github/workflows/credit-service-ci.yml) |
+| **Config Server** | Règles du portefeuille centralisées (bonus de bienvenue, seuil de solde bas, message d'accueil `GET /api/credits/welcome`) | [`config/credit-service.yml`](Backend/config-server/src/main/resources/config/credit-service.yml) |
 
 ---
 
@@ -215,7 +223,7 @@ Les diagrammes V2 (architecture globale et séquences par microservice) sont lis
 
 ```text
 skillswap-4das6-g5/
-├── .github/workflows/           # Pipelines CI/CD GitHub Actions (skill-service, MS7, learning-service, forum-service)
+├── .github/workflows/           # Pipelines CI/CD GitHub Actions (skill-service, MS7, learning-service, forum-service, credit-service)
 ├── Backend/
 │   ├── ApiGatewayE/             # API Gateway Spring Cloud WebFlux (:8090) + Swagger unifié
 │   ├── discovery-service/       # Serveur Eureka (:8761)
