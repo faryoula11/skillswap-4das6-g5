@@ -1046,6 +1046,33 @@
                   }
                 }
               ]
+            },
+            {
+              "name": "GET MS7 : enseignants les plus sollicités (alimenté par credit.transferred)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                      "// après la libération ci-dessus, credit-service publie credit.transferred et le MS7 crée la relation PAID dans Neo4j",
+                      "pm.test('Liste d\\'enseignants avec creditsEarned', () => { const d = pm.response.json(); pm.expect(d).to.be.an('array'); if (d.length) pm.expect(d[0]).to.have.property('creditsEarned'); });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditLearnerToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/recommendations/teachers/most-active?limit=5",
+                "description": "Intégration credit-service -> recommendation-service (MS7) via RabbitMQ : relation PAID dans Neo4j."
+              }
             }
           ]
         },
