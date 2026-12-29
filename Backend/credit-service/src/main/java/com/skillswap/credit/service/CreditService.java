@@ -385,34 +385,8 @@ public class CreditService {
     }
 
     // ---- Traitement des événements RabbitMQ entrants ----
-
-    @Transactional
-    public void handleUserRegistered(UserRegisteredEvent event) {
-        String eventId = normalizeEventId(event.eventId());
-        if (events.existsById(eventId)) {
-            return;
-        }
-        String userId = event.resolvedUserId();
-        assertValidUserId(userId);
-        getOrCreateWallet(userId, rules.welcomeBonus(), "Bonus de bienvenue SkillSwap");
-        mark(eventId, "user.registered");
-    }
-
-    @Transactional
-    public void handleUserDeleted(UserDeletedEvent event) {
-        String eventId = normalizeEventId(event.eventId());
-        if (events.existsById(eventId)) {
-            return;
-        }
-        String userId = event.resolvedUserId();
-        if (userId != null && !userId.isBlank()) {
-            wallets.findWithLockByUserId(userId).ifPresent(w -> {
-                w.close();
-                wallets.save(w);
-            });
-        }
-        mark(eventId, "user.deleted");
-    }
+    // Les comptes sont gérés par Keycloak (pas de user-service) : le portefeuille est créé
+    // à la première connexion (GET /api/credits/me) ou par exchange-service (ensureMyWallet).
 
     @Transactional
     public void handleExchangeCompleted(ExchangeCompletedEvent event) {

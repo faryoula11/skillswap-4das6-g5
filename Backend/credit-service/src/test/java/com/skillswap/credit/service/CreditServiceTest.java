@@ -173,14 +173,4 @@ class CreditServiceTest {
         service.closeWallet("user-1");
         assertThat(wallet.getStatus()).isEqualTo(WalletStatus.CLOSED);
     }
-
-    @Test
-    void handleUserRegisteredIsIdempotent() {
-        when(events.existsById("reg-1")).thenReturn(true);
-
-        service.handleUserRegistered(new UserRegisteredEvent("reg-1", "u-1", null, "molka", "m@e.tn", Instant.now()));
-
-        verify(wallets, never()).findByUserId(any());
-        verify(wallets, never()).saveAndFlush(any());
-    }
 }

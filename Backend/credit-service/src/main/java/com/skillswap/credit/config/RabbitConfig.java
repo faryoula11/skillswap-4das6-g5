@@ -17,8 +17,6 @@ public class RabbitConfig {
     public static final String CREDIT_DLQ = "credit-service.dlq";
     public static final String CREDIT_DLQ_ROUTING_KEY = "credit-service.dead";
 
-    public static final String RK_USER_REGISTERED = "user.registered";
-    public static final String RK_USER_DELETED = "user.deleted";
     public static final String RK_EXCHANGE_COMPLETED = "exchange.completed";
     public static final String RK_EXCHANGE_CANCELLED = "exchange.cancelled";
 
@@ -52,16 +50,6 @@ public class RabbitConfig {
     @Bean
     public Binding dlqBinding(Queue creditServiceDlq, DirectExchange creditDeadLetterExchange) {
         return BindingBuilder.bind(creditServiceDlq).to(creditDeadLetterExchange).with(CREDIT_DLQ_ROUTING_KEY);
-    }
-
-    @Bean
-    public Binding userRegisteredBinding(Queue creditServiceQueue, TopicExchange skillswapEventsExchange) {
-        return BindingBuilder.bind(creditServiceQueue).to(skillswapEventsExchange).with(RK_USER_REGISTERED);
-    }
-
-    @Bean
-    public Binding userDeletedBinding(Queue creditServiceQueue, TopicExchange skillswapEventsExchange) {
-        return BindingBuilder.bind(creditServiceQueue).to(skillswapEventsExchange).with(RK_USER_DELETED);
     }
 
     @Bean

@@ -36,14 +36,6 @@ public class CreditEventListener {
     ) throws IOException {
         try {
             switch (routingKey) {
-                case RabbitConfig.RK_USER_REGISTERED -> {
-                    UserRegisteredEvent event = objectMapper.readValue(message.getBody(), UserRegisteredEvent.class);
-                    creditService.handleUserRegistered(event);
-                }
-                case RabbitConfig.RK_USER_DELETED -> {
-                    UserDeletedEvent event = objectMapper.readValue(message.getBody(), UserDeletedEvent.class);
-                    creditService.handleUserDeleted(event);
-                }
                 case RabbitConfig.RK_EXCHANGE_COMPLETED -> {
                     ExchangeCompletedEvent event = objectMapper.readValue(message.getBody(), ExchangeCompletedEvent.class);
                     creditService.handleExchangeCompleted(event);

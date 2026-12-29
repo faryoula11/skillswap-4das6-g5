@@ -40,7 +40,7 @@ sequenceDiagram
     CR-->>GW: 200 WalletResponse
     GW-->>U: 200 { balance: 3.00, status: ACTIVE }
 
-    Note over CR: Variante asynchrone : à l'événement RabbitMQ user.registered,<br/>credit-service crée aussi le portefeuille (idempotent grâce à ProcessedEvent).
+    Note over CR: Pas de user-service : les comptes sont gérés par Keycloak.<br/>Le portefeuille est créé à la première connexion (ou par exchange-service via ensureMyWallet).
 ```
 
 ## 2. Échange accepté : blocage des crédits (OpenFeign + gestion des erreurs)
