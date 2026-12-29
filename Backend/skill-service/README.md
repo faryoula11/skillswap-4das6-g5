@@ -15,7 +15,7 @@ Microservice souverain de SkillSwap responsable du catalogue officiel, des comp�
 
 - **CRUD complet + Soft Delete & Réactivation** : `DELETE /api/user-skills/{id}` désactive (`active = false`) pour préserver l'historique d'`exchange-service` ; une redéclaration réactive proprement l'enregistrement.
 - **Anti-contradiction `OFFERED` ↔ `WANTED`** : impossible de déclarer la même compétence active à la fois en enseignement et en recherche (`409 Conflict`).
-- **Cercles d'échange 2-Way (`A ↔ B`) et 3-Way (`A → B → C → A`)** : détection de cycles orientés avec score de compatibilité `/100` (`GET /api/user-skills/swap-circles`).
+- **Cercles d'échange 2-Way (`A ↔ B`) et 3-Way (`A → B → C → A`)** : détection de cycles orientés avec score de compatibilité `/100` (`GET /api/user-skills/swap-circles`), visualisés en **graphe triangle SVG** (`A → B → C → A`) sur le Front-end, plus un **Simulateur « Et si… ? » (What-If)** en lecture seule (`GET /api/user-skills/swap-circles/simulate`) permettant de prévisualiser les nouveaux cercles débloqués avant ajout.
 - **Market Radar + Score de rareté pédagogique (`/100`)** : analyse offre/demande (`PENURIE_CRITIQUE`, `HAUTE_DEMANDE`, `EQUILIBRE`, `SATURE`, `INACTIF`) et rareté pondérée par niveau des mentors (`GET /api/skills/market-radar`).
 - **Endorsements entre pairs, Badges dynamiques & Top Mentors** : anti auto-endorsement (`400`), unicité par pair (`409`), progression automatique `NOUVEAU` → `CONFIRME` → `MENTOR_VERIFIE` → `TOP_MENTOR`.
 - **Parcours de prérequis (`SkillPath`)** : graphe pédagogique MySQL avec résolution topologique, taux de préparation personnalisé et détection anti-cycle BFS (`GET /api/skills/{id}/path`).
