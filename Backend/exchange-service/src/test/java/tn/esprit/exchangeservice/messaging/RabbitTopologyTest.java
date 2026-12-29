@@ -86,8 +86,14 @@ class RabbitTopologyTest {
         assertTrue(node.get("durable").asBoolean(), queue);
         assertFalse(node.get("auto_delete").asBoolean(), queue);
         assertFalse(node.get("exclusive").asBoolean(), queue);
-        return new java.util.TreeMap<>(tools.jackson.databind.json.JsonMapper.builder().build()
+        // The effective queue type is separate from optional declaration arguments.
+        assertEquals("classic", node.get("type").asString(), queue);
+        Map<String, Object> args = new java.util.TreeMap<>(tools.jackson.databind.json.JsonMapper.builder().build()
                 .convertValue(node.get("arguments"), Map.class));
+        if (args.containsKey("x-queue-type")) {
+            assertEquals("classic", args.remove("x-queue-type"), queue);
+        }
+        return args;
     }
 
     @Test
@@ -96,9 +102,9 @@ class RabbitTopologyTest {
         assertEquals(Optional.empty(), topology.ensure("exchange.cancelled"));
 
         assertEquals(Map.of("x-dead-letter-exchange", "credit-service.dlx",
-                "x-dead-letter-routing-key", "credit-service.dead", "x-queue-type", "classic"), arguments(CREDIT_QUEUE));
-        assertEquals(Map.of("x-queue-type", "classic"), arguments(CREDIT_DLQ));
-        assertEquals(Map.of("x-queue-type", "classic"), arguments(RECOMMENDATION_QUEUE));
+                "x-dead-letter-routing-key", "credit-service.dead"), arguments(CREDIT_QUEUE));
+        assertEquals(Map.of(), arguments(CREDIT_DLQ));
+        assertEquals(Map.of(), arguments(RECOMMENDATION_QUEUE));
         JsonNode events = TestVhost.get("exchanges", "skillswap.events");
         assertEquals("topic", events.get("type").asString());
         assertTrue(events.get("durable").asBoolean());
@@ -163,7 +169,7 @@ class RabbitTopologyTest {
         assertTrue(problem.orElseThrow().startsWith("topologie RabbitMQ refusée"), problem.get());
         assertTrue(problem.get().contains("PRECONDITION_FAILED"), problem.get());
         assertEquals(problem.get(), topology.failures().get("exchange.cancelled").error());
-        assertEquals(Map.of("x-queue-type", "classic"), arguments(CREDIT_QUEUE));
+        assertEquals(Map.of(), arguments(CREDIT_QUEUE));
         assertEquals(1, admin.getQueueInfo(CREDIT_QUEUE).getMessageCount());
 
         // Corrigée, la vérification suivante réussit et efface l'erreur
