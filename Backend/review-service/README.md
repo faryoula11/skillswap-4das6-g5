@@ -96,5 +96,5 @@ docker compose up --build review-service
 ## 6. Limites actuelles
 
 - La moyenne d’un membre réunit les avis reçus comme formateur et comme apprenant.
-- Les tests automatisés se limitent au chargement du contexte Spring.
-- Pas encore d’endpoint Prometheus, de pipeline CI ni de manifestes Kubernetes pour ce service.
+- 8 tests unitaires couvrent `ReviewService` et la validation de la note ; la modification d’un avis n’est pas encore testée.
+- Métriques Prometheus sur `/actuator/prometheus` et CI GitHub Actions (tests et image Docker) ; pas encore de manifestes Kubernetes.
