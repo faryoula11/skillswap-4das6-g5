@@ -6,6 +6,7 @@ import tn.esprit.reviewservice.review.client.ExchangeClient;
 import tn.esprit.reviewservice.review.client.ExchangeDto;
 
 import lombok.RequiredArgsConstructor;
+import tn.esprit.reviewservice.review.metrics.ReviewMetrics;
 import org.springframework.stereotype.Service;
 import tn.esprit.reviewservice.common.exception.ConflictException;
 import tn.esprit.reviewservice.common.exception.ResourceNotFoundException;
@@ -26,6 +27,7 @@ public class ReviewService {
     private final ReviewMapper mapper;
     private final ExchangeClient exchangeClient;
     private final ReviewEventPublisher publisher;
+    private final ReviewMetrics metrics;
 
     public ReviewResponse create(ReviewRequest request, String reviewerId) {
         if (reviewerId.equals(request.reviewedId()))
@@ -45,6 +47,7 @@ public class ReviewService {
         if (!request.reviewedId().equals(other))
             throw new ConflictException("Tu peux évaluer seulement l'autre participant de l'échange");
         Review saved = repository.save(mapper.toEntity(request, reviewerId));
+        metrics.reviewCreated();
         publisher.publish("review.created", saved, exchange.skillId());
         return mapper.toResponse(saved);
     }
@@ -85,6 +88,7 @@ public class ReviewService {
             throw new ForbiddenException("Tu ne peux supprimer que tes propres avis");
         Long skillId = findSkillId(review);
         repository.delete(review);
+        metrics.reviewDeleted();
         publisher.publish("review.deleted", review, skillId);
     }
 

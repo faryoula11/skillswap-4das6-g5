@@ -15,6 +15,7 @@ import tn.esprit.reviewservice.review.dto.ReviewResponse;
 import tn.esprit.reviewservice.review.entity.Review;
 import tn.esprit.reviewservice.review.event.ReviewEventPublisher;
 import tn.esprit.reviewservice.review.mapper.ReviewMapper;
+import tn.esprit.reviewservice.review.metrics.ReviewMetrics;
 import tn.esprit.reviewservice.review.repository.ReviewRepository;
 import tn.esprit.reviewservice.review.service.ReviewService;
 
@@ -30,6 +31,7 @@ class ReviewServiceTest {
     @Mock ReviewMapper mapper;
     @Mock ExchangeClient exchangeClient;
     @Mock ReviewEventPublisher publisher;
+    @Mock ReviewMetrics metrics;
     @InjectMocks ReviewService service;
 
     private final ReviewRequest request = new ReviewRequest(10L, "bob", 5, "Super");
@@ -49,6 +51,7 @@ class ReviewServiceTest {
 
         assertEquals(expected, service.create(request, "alice"));
         verify(publisher).publish("review.created", review, 3L);
+        verify(metrics).reviewCreated();
     }
 
     @Test

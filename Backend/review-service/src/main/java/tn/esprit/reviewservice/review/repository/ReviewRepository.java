@@ -17,4 +17,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     @Query("select avg(r.rating) from Review r where r.reviewedId = :userId")
     Double findAverageRatingByReviewedId(@Param("userId") String userId);
+
+    @Query("select avg(r.rating) from Review r")
+    Double findOverallAverage();
 }
