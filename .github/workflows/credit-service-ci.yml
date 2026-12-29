@@ -1,8 +1,11 @@
-# CI — Credit Service (MS4)
+# CI/CD — Credit Service (MS4)
 # À chaque push / pull request touchant le credit-service :
 #   1. compile et exécute les tests Maven (service, contrôleur, repositories) ;
 #   2. construit l'image Docker et vérifie qu'elle démarre : santé, métriques Prometheus,
-#      documentation OpenAPI avec le schéma bearer, et 401 sans jeton JWT.
+#      documentation OpenAPI avec le schéma bearer, et 401 sans jeton JWT ;
+#   3. rejoue le déploiement cloud (script KillerCoda / EC2) avec MySQL, Prometheus et Grafana ;
+#   4. déploie sur un cluster Kubernetes (Kind) : 2 pods, répartition de charge, auto-réparation ;
+#   5. CD : si tout est vert, publie l'image sur GitHub Container Registry (ghcr.io).
 name: credit-service CI
 
 on:
@@ -18,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  packages: write   # publication de l'image sur GitHub Container Registry (job CD)
 
 concurrency:
   group: credit-service-ci-${{ github.ref }}
@@ -90,3 +94,113 @@ jobs:
       - name: Logs conteneur en cas d'échec
         if: failure()
         run: docker logs ci-credit || true
+
+  credit-service-cloud:
+    name: credit-service — Déploiement cloud (script KillerCoda / EC2)
+    needs: credit-service-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lancer le script de déploiement cloud (même commande que sur KillerCoda)
+        run: bash Backend/credit-service/deploy/cloud/deploy-killercoda.sh
+
+      - name: Prometheus collecte bien credit-service
+        run: |
+          for i in $(seq 1 20); do
+            if python3 -c "import json,sys,urllib.request; t=json.load(urllib.request.urlopen('http://localhost:9090/api/v1/targets'))['data']['activeTargets']; sys.exit(0 if any(x['labels']['job']=='credit-service' and x['health']=='up' for x in t) else 1)"; then
+              echo "Cible credit-service UP dans Prometheus"; exit 0
+            fi
+            sleep 3
+          done
+          curl -fsS http://localhost:9090/api/v1/targets; exit 1
+
+      - name: Logs en cas d'échec
+        if: failure()
+        run: docker compose -f Backend/credit-service/deploy/cloud/docker-compose.cloud.yml logs --tail 100
+
+  credit-service-kubernetes:
+    name: credit-service — Déploiement Kubernetes (Kind)
+    needs: credit-service-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Créer un cluster Kubernetes Kind
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: skillswap
+
+      - name: Construire l'image et la charger dans le cluster
+        run: |
+          docker build -t skillswap-credit-service:latest Backend/credit-service
+          kind load docker-image skillswap-credit-service:latest --name skillswap
+
+      - name: Appliquer les manifestes
+        run: |
+          kubectl apply -f Backend/credit-service/k8s/00-namespace.yaml
+          kubectl apply -f Backend/credit-service/k8s/01-config.yaml
+          kubectl apply -f Backend/credit-service/k8s/02-mysql.yaml
+          kubectl apply -f Backend/credit-service/k8s/03-credit-service.yaml
+          kubectl -n skillswap rollout status deployment/credit-mysql --timeout=300s
+          kubectl -n skillswap rollout status deployment/credit-service --timeout=420s
+          kubectl -n skillswap get pods,svc,hpa,pdb -o wide
+
+      - name: Répartition de charge entre les 2 pods
+        run: |
+          kubectl -n skillswap run curl-ci --rm -i --restart=Never --quiet --image=curlimages/curl:8.10.1 -- sh -c \
+            'for i in $(seq 1 30); do curl -s http://credit-service:8084/actuator/info | grep -o "\"name\":\"[^\"]*\"" | cut -d"\"" -f4; done' \
+            | tee pods.txt
+          echo "Pods distincts ayant répondu :"; sort -u pods.txt
+          test "$(sort -u pods.txt | grep -c credit-service)" -ge 2
+
+      - name: Sécurité 401 sans jeton dans le cluster
+        run: |
+          code=$(kubectl -n skillswap run curl-401 --rm -i --restart=Never --quiet --image=curlimages/curl:8.10.1 -- \
+            curl -s -o /dev/null -w '%{http_code}' http://credit-service:8084/api/credits/me)
+          echo "GET /api/credits/me sans JWT -> HTTP $code"
+          test "$code" = "401"
+
+      - name: Tolérance aux pannes (un pod supprimé est recréé)
+        run: |
+          victim=$(kubectl -n skillswap get pods -l app=credit-service -o jsonpath='{.items[0].metadata.name}')
+          kubectl -n skillswap delete pod "$victim" --wait=false
+          sleep 5
+          kubectl -n skillswap rollout status deployment/credit-service --timeout=300s
+          ready=$(kubectl -n skillswap get deployment credit-service -o jsonpath='{.status.readyReplicas}')
+          echo "Pods prêts après la panne : $ready"
+          test "$ready" = "2"
+
+      - name: Diagnostic en cas d'échec
+        if: failure()
+        run: |
+          kubectl -n skillswap get pods -o wide || true
+          kubectl -n skillswap describe pods -l app=credit-service | tail -60 || true
+          kubectl -n skillswap logs -l app=credit-service --tail=80 || true
+
+  credit-service-publish:
+    name: "credit-service — CD, publication de l'image (ghcr.io)"
+    needs: [credit-service-docker, credit-service-cloud, credit-service-kubernetes]
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Connexion à GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Construire et publier l'image (tags latest + SHA du commit)
+        run: |
+          IMAGE="ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/skillswap-credit-service"
+          docker build -t "$IMAGE:${{ github.sha }}" -t "$IMAGE:latest" Backend/credit-service
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
+          echo "### Image publiée" >> "$GITHUB_STEP_SUMMARY"
+          echo "\`$IMAGE:${{ github.sha }}\`" >> "$GITHUB_STEP_SUMMARY"

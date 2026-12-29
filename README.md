@@ -155,13 +155,15 @@ docker compose down
 | **Déploiement cloud KillerCoda / AWS** | Script 1 commande : MySQL + Config Server + forum-service + Prometheus + Grafana, puis 6 tests de fumée | [`Backend/forum-service/deploy/cloud/`](Backend/forum-service/deploy/cloud/) |
 | **Refresh du Config Server** | Règle `forum.rules.min-answer-length` lue par un bean `@RefreshScope`, appliquée aux réponses (400 si trop courte), exposée par `GET /api/forum/rules`, rechargée par `POST /actuator/refresh` sans redémarrage (script `demo-refresh.sh`) | [`config/forum-service.yml`](Backend/config-server/src/main/resources/config/forum-service.yml) |
 
-**`credit-service` (MS4)**
+**`credit-service` (MS4)** — Molka Khlaifi, dans l'ordre de la grille (I5)
 
-| Axe | Implémentation | Emplacement |
+| Axe (grille) | Implémentation | Emplacement |
 |---|---|---|
-| **Monitoring** | Métriques métier Micrometer (portefeuilles par statut, crédits en circulation et bloqués, réservations actives, transferts, remboursements, alertes de solde bas) + tableau Grafana « Credit Service » | [`infra/monitoring/grafana/dashboards/credit-service-dashboard.json`](infra/monitoring/grafana/dashboards/credit-service-dashboard.json) |
-| **CI GitHub Actions** | 2 jobs : tests Maven puis build Docker et tests de fumée (santé, métriques Prometheus, Swagger bearer, `401` sans jeton) | [`.github/workflows/credit-service-ci.yml`](.github/workflows/credit-service-ci.yml) |
-| **Config Server** | Règles du portefeuille centralisées (bonus de bienvenue, seuil de solde bas, message d'accueil `GET /api/credits/welcome`) | [`config/credit-service.yml`](Backend/config-server/src/main/resources/config/credit-service.yml) |
+| **Déploiement Docker via le cloud** | Stack autonome MySQL + credit-service + Prometheus + Grafana, script 1 commande pour **KillerCoda** (6 tests de fumée) et **AWS EC2** (installe Docker + swap) | [`Backend/credit-service/deploy/cloud/`](Backend/credit-service/deploy/cloud/) |
+| **Monitoring Prometheus + Grafana** | Métriques métier Micrometer (portefeuilles par statut, crédits en circulation et bloqués, réservations actives, transferts, remboursements, alertes de solde bas) + tableau Grafana « Credit Service » | [`infra/monitoring/grafana/dashboards/credit-service-dashboard.json`](infra/monitoring/grafana/dashboards/credit-service-dashboard.json) |
+| **CI/CD GitHub Actions** | 5 jobs : tests Maven → build Docker et tests de fumée → déploiement cloud rejoué → déploiement **Kubernetes (Kind)** vérifié (2 pods, répartition de charge, auto-réparation, `401`) → **CD** : publication de l'image sur `ghcr.io` | [`.github/workflows/credit-service-ci.yml`](.github/workflows/credit-service-ci.yml) |
+| **Kubernetes : orchestration, load balancing, tolérance aux pannes** | `Deployment` 2 réplicas (`RollingUpdate` sans coupure), `Service` NodePort `30084` (répartition de charge), sondes startup/readiness/liveness (auto-réparation), `HPA` 2→5 pods, `PodDisruptionBudget`, MySQL avec volume persistant, script de démo `demo-k8s.sh` | [`Backend/credit-service/k8s/`](Backend/credit-service/k8s/) |
+| **Autres : Config Server** | Règles du portefeuille centralisées (bonus de bienvenue, seuil de solde bas, message d'accueil `GET /api/credits/welcome`) | [`config/credit-service.yml`](Backend/config-server/src/main/resources/config/credit-service.yml) |
 
 ---
 
