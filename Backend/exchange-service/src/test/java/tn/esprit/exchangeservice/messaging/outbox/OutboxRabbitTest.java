@@ -107,6 +107,7 @@ class OutboxRabbitTest {
         proxy.close();
     }
 
+    @Autowired private CachingConnectionFactory applicationConnection;
     @Autowired private OutboxRelay relay;
     @Autowired private ExchangeOutbox outbox;
     @Autowired private OutboxRepository repository;
@@ -308,16 +309,29 @@ class OutboxRabbitTest {
         drain(CREDIT_QUEUE);
         jdbc.update("DELETE FROM outbox_events");
 
-        proxy.stop();
-        Exchange exchange = exchange(false);
-        exchangeService.cancelSecureExchange(exchange.getId(), run + "-learner");
-        assertEquals(ExchangeStatus.CANCELLED, exchanges.findById(exchange.getId()).orElseThrow().getStatus());
+        // Refuser les nouvelles connexions avant la négociation AMQP.
+        Exchange exchange;
+        var client = applicationConnection.getRabbitConnectionFactory();
+        var original = client.getSocketConfigurator();
+        try {
+            client.setSocketConfigurator(socket -> {
+                socket.close();
+                throw new java.net.ConnectException("Connection refused");
+            });
+            proxy.stop();
+            applicationConnection.resetConnection();
+            exchange = exchange(false);
+            exchangeService.cancelSecureExchange(exchange.getId(), run + "-learner");
+            assertEquals(ExchangeStatus.CANCELLED, exchanges.findById(exchange.getId()).orElseThrow().getStatus());
 
-        assertEquals(0, relay.publishPending());
-        assertEquals("PENDING", row().get("status"));
-        assertTrue(((String) row().get("last_error")).startsWith("RabbitMQ indisponible"), row().toString());
-
-        proxy.start();
+            assertEquals(0, relay.publishPending());
+            assertEquals("PENDING", row().get("status"));
+            assertTrue(((String) row().get("last_error")).startsWith("RabbitMQ indisponible"), row().toString());
+        } finally {
+            client.setSocketConfigurator(original);
+            proxy.start();
+            applicationConnection.resetConnection();
+        }
         dueNow();
         assertEquals(1, relay.publishPending());
         List<Message> received = drain(CREDIT_QUEUE);
