@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -52,6 +53,15 @@ public interface CreditHoldRepository extends JpaRepository<CreditHold, Long> {
 
     @Query("SELECT COALESCE(SUM(h.amount), 0) FROM CreditHold h WHERE h.status = com.skillswap.credit.enums.HoldStatus.HELD")
     BigDecimal sumAllActiveHeldAmount();
+
+    /** Réservations encore bloquées (HELD) créées avant la date limite : candidates au remboursement automatique. */
+    @Query("""
+        SELECT h.exchangeId FROM CreditHold h
+        WHERE h.status = com.skillswap.credit.enums.HoldStatus.HELD
+          AND h.createdAt < :cutoff
+        ORDER BY h.createdAt ASC
+        """)
+    List<Long> findExpiredHeldExchangeIds(@Param("cutoff") LocalDateTime cutoff);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""

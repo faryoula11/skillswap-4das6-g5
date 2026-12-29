@@ -22,3 +22,8 @@ eureka:
     enabled: false
     register-with-eureka: false
     fetch-registry: false
+
+# Pas de tâche planifiée pendant les tests (l'expiration est testée en appelant le service directement)
+credit:
+  hold-expiry:
+    enabled: false
