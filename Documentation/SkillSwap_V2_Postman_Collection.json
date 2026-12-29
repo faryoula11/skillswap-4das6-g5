@@ -285,7 +285,12 @@
           "name": "GET Simulateur What-If Cercles d'échange (/api/user-skills/swap-circles/simulate)",
           "request": {
             "method": "GET",
-            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
             "url": "{{gatewayUrl}}/api/user-skills/swap-circles/simulate?skillId=4&type=WANTED&level=INTERMEDIATE&maxCircles=10"
           }
         },
@@ -1457,6 +1462,32 @@
                   }
                 }
               ]
+            },
+            {
+              "name": "POST Rembourser les réservations expirées (ADMIN)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('HTTP 200 OK', () => pm.response.to.have.status(200));",
+                      "pm.test('Nombre de réservations remboursées', () => pm.expect(pm.response.json()).to.have.property('refundedHolds'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{creditAdminToken}}"
+                  }
+                ],
+                "url": "{{gatewayUrl}}/api/credits/admin/holds/expire",
+                "description": "Même traitement que la tâche planifiée : les réservations HELD depuis plus de credit.hold-expiry-hours sont rendues à l'apprenant."
+              }
             }
           ]
         },
