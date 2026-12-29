@@ -15,3 +15,16 @@
 
 .review-link { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap;
   padding-top: var(--space-3); border-top: 1px solid var(--color-border); color: var(--color-muted); font-size: .91rem; }
+
+.history-remove {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-size: .91rem;
+}
+.history-remove span { flex: 1 1 18rem; }
+.history-remove .remove, .history-remove [role="alert"] { color: var(--color-danger, #ad2639); }

@@ -48,6 +48,20 @@ describe('ExchangeHistory', () => {
     root = fixture.nativeElement;
     fixture.detectChanges();
   });
+  it('confirme le retrait uniquement pour un échange clos', () => {
+    reply('page=0', pageOf([exchange(42), exchange(43, { status: 'ACCEPTED' }), exchange(44, { status: 'PENDING' })]));
+    expect(root.querySelectorAll('.history-remove').length).toBe(1);
+    let changes = 0;
+    fixture.componentInstance.changed.subscribe(() => changes++);
+    click('Supprimer de mon historique');
+    click('Annuler');
+    http.expectNone('/api/exchanges/42');
+    click('Supprimer de mon historique');
+    click('Confirmer le retrait');
+    http.expectOne({ method: 'DELETE', url: '/api/exchanges/42' }).flush(null, { status: 204, statusText: 'No Content' });
+    expect(changes).toBe(1);
+  });
+
   afterEach(() => http.verify());
 
   it('affiche compétence, direction, date de création et statut', () => {

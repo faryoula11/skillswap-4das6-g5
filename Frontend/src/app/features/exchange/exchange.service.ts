@@ -23,6 +23,10 @@ export class ExchangeService {
     return this.http.get<ExchangeStatistics>('/api/exchanges/statistics/my');
   }
   /** Échanges de l'utilisateur, du plus récent au plus ancien ; seuls les filtres remplis sont envoyés. */
+  removeFromHistory(id: number): Observable<void> {
+    return this.http.delete<void>(`/api/exchanges/${id}`);
+  }
+
   getHistory({ page, ...filters }: HistoryQuery): Observable<SpringPage<Exchange>> {
     const active = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
     return this.http.get<SpringPage<Exchange>>('/api/exchanges/history', { params: { ...active, page, size: HISTORY_PAGE_SIZE } });

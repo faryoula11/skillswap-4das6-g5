@@ -22,6 +22,14 @@ public interface ExchangeRepository extends
         JpaRepository<Exchange, Long>,
         JpaSpecificationExecutor<Exchange> {
 
+    interface StatusCount {
+        ExchangeStatus getStatus();
+        long getAmount();
+    }
+
+    @Query("select e.status as status, count(e) as amount from Exchange e group by e.status")
+    List<StatusCount> countByExchangeStatus();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Exchange> findWithLockById(Long id);
 

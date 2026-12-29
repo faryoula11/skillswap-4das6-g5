@@ -204,4 +204,20 @@ public class ExchangeConcurrencyTest {
             }
         }
     }
+
+    @Test
+    void historyRemovalIsPersonalAndAppliedBeforePagination() {
+        Exchange exchange = create();
+        exchange.reject();
+        repository.saveAndFlush(exchange);
+        service.removeFromHistory(exchange.getId(), teacher);
+        service.removeFromHistory(exchange.getId(), teacher);
+        assertTrue(service.getMySecureExchanges(teacher).isEmpty());
+        assertEquals(0, service.getMyExchangeHistory(teacher, null, null, null, 0, 1).getTotalElements());
+        assertEquals(1, service.getMyExchangeHistory(learner, null, null, null, 0, 1).getTotalElements());
+        assertEquals(1, service.getMyStatistics(teacher).rejected());
+        service.removeFromHistory(exchange.getId(), learner);
+        assertTrue(service.getMySecureExchanges(learner).isEmpty());
+        assertTrue(repository.existsById(exchange.getId()));
+    }
 }

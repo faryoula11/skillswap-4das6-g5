@@ -58,6 +58,21 @@
               <app-exchange-details [exchangeId]="exchange.id" [partner]="row.partner" [skill]="skills().get(exchange.skillId)" [version]="version()"
                 (changed)="changed.emit()" />
             }
+            @if (exchange.status === 'COMPLETED' || exchange.status === 'REJECTED' || exchange.status === 'CANCELLED') {
+              <div class="history-remove">
+                @if (confirmId() === exchange.id) {
+                  <span>Retirer cet échange de ton historique ? Ton partenaire le verra toujours. Tes crédits restent inchangés.</span>
+                  <button type="button" class="button button-secondary" [disabled]="removing()" (click)="confirmId.set(null)">Annuler</button>
+                  <button type="button" class="button button-secondary remove" [disabled]="removing()" (click)="remove(exchange.id)">
+                    {{ removing() ? 'Suppression…' : 'Confirmer le retrait' }}
+                  </button>
+                  @if (removalError()) { <span role="alert">{{ removalError() }}</span> }
+                } @else {
+                  <button type="button" class="button button-secondary remove" [disabled]="removing()"
+                    (click)="removalError.set(''); confirmId.set(exchange.id)">Supprimer de mon historique</button>
+                }
+              </div>
+            }
           </app-exchange-card>
         }
         @if (info.totalPages > 1) {

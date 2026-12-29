@@ -38,6 +38,27 @@ export class ExchangeHistory {
   /** Un échange a changé depuis ses détails. */
   readonly changed = output<void>();
 
+  readonly confirmId = signal<number | null>(null);
+  readonly removing = signal(false);
+  readonly removalError = signal('');
+
+  remove(id: number): void {
+    if (this.removing() || this.confirmId() !== id) return;
+    this.removing.set(true);
+    this.removalError.set('');
+    this.api.removeFromHistory(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.removing.set(false);
+        this.confirmId.set(null);
+        this.changed.emit();
+      },
+      error: error => {
+        this.removing.set(false);
+        this.removalError.set(errorMessage(error));
+      },
+    });
+  }
+
   readonly filters = signal(NO_FILTER);
   /** Revient à la première page dès qu'un filtre change. */
   readonly page = linkedSignal({ source: this.filters, computation: () => 0 });
@@ -114,6 +135,7 @@ export class ExchangeHistory {
     // Même recherche : simple relecture, l'affichage et les détails ouverts restent en place.
     if (query !== this.shownQuery) {
       this.shownQuery = query;
+      this.confirmId.set(null);
       this.openId.set(null);
       this.result.set({ state: 'loading' });
     }

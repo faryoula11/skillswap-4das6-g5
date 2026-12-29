@@ -26,6 +26,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 
 import java.util.List;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import tn.esprit.exchangeservice.client.CreditClient;
 import tn.esprit.exchangeservice.client.SkillClient;
@@ -213,11 +215,7 @@ public class ExchangeService {
             );
         }
 
-        return exchangeRepository
-                .findByRequesterKeycloakIdOrReceiverKeycloakId(
-                        keycloakId,
-                        keycloakId
-                );
+        return exchangeRepository.findAll(visibleTo(keycloakId));
     }
 
 
@@ -606,18 +604,7 @@ public class ExchangeService {
 
                     List<Predicate> conditions = new ArrayList<>();
 
-                    conditions.add(
-                            cb.or(
-                                    cb.equal(
-                                            root.get("requesterKeycloakId"),
-                                            connectedUserId
-                                    ),
-                                    cb.equal(
-                                            root.get("receiverKeycloakId"),
-                                            connectedUserId
-                                    )
-                            )
-                    );
+                    conditions.add(visibleTo(connectedUserId).toPredicate(root, query, cb));
 
                     if (status != null) {
                         conditions.add(
@@ -738,5 +725,31 @@ public class ExchangeService {
                 null,
                 Instant.now()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public Map<ExchangeStatus, Long> getGlobalStatistics() {
+        Map<ExchangeStatus, Long> counts = new EnumMap<>(ExchangeStatus.class);
+        for (ExchangeStatus status : ExchangeStatus.values()) {
+            counts.put(status, 0L);
+        }
+        for (var row : exchangeRepository.countByExchangeStatus()) {
+            counts.put(row.getStatus(), row.getAmount());
+        }
+        return counts;
+    }
+
+    private Specification<Exchange> visibleTo(String subject) {
+        return (root, query, cb) -> cb.or(
+                cb.and(cb.equal(root.get("requesterKeycloakId"), subject),
+                        cb.isNull(root.get("requesterHiddenAt"))),
+                cb.and(cb.equal(root.get("receiverKeycloakId"), subject),
+                        cb.isNull(root.get("receiverHiddenAt"))));
+    }
+
+    @Transactional
+    public void removeFromHistory(Long id, String subject) {
+        // Lock both visibility flags until Hibernate flushes the managed entity.
+        getExchangeForUpdate(id).hideFromHistory(subject);
     }
 }

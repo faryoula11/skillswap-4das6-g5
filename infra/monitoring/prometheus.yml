@@ -35,6 +35,14 @@ scrape_configs:
           service: "credit-service"
           team: "4DAS6-G5"
 
+  - job_name: "exchange-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["exchange-service:9083"]
+        labels:
+          service: "exchange-service"
+          team: "4DAS6-G5"
+
   - job_name: "prometheus"
     static_configs:
       - targets: ["localhost:9090"]
