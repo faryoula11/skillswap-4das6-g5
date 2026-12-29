@@ -1,5 +1,9 @@
 # SkillSwap — Plateforme d'Échange de Compétences par Crédits-Temps
 
+**MS3 · Exchange** — [Démonstration et tests](Documentation/DossierTechnique/Exchange.md) · [Postman](Documentation/MS3-Exchange.postman_collection.json) · [Séquences](Documentation/Diagrams/Exchange-validation.md) · [Swagger via la Gateway](http://localhost:8090/swagger-ui/index.html)
+
+La pile complète démarre depuis la racine avec `docker compose up -d --build` ou depuis `Backend/` avec Docker Compose 2.20 ou ultérieur. Le fichier dans Backend inclut la définition commune pour conserver les mêmes services, volumes et chemins de construction. Utiliser un seul point d’entrée.
+
 Mini-projet du module **Applications Web Distribuées (MT-41)** · **ESPRIT** · Classe **4DAS6 – Groupe 5** · Année universitaire 2026-2027
 
 > **Branche active : `integration-feriel-molka-amal-emna`**
