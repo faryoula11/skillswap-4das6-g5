@@ -1,0 +1,89 @@
+# Base dédiée de credit-service : MySQL 8.4 avec stockage persistant
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: credit-mysql-data
+  namespace: skillswap
+  labels:
+    app: credit-mysql
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: credit-mysql
+  namespace: skillswap
+  labels:
+    app: credit-mysql
+    tier: database
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate          # un seul pod MySQL à la fois sur le volume
+  selector:
+    matchLabels:
+      app: credit-mysql
+  template:
+    metadata:
+      labels:
+        app: credit-mysql
+        tier: database
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          ports:
+            - name: mysql
+              containerPort: 3306
+          env:
+            - name: MYSQL_DATABASE
+              value: credit_db
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: credit-service-secret
+                  key: MYSQL_ROOT_PASSWORD
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "384Mi"
+            limits:
+              cpu: "500m"
+              memory: "768Mi"
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\" --silent"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 3306
+            initialDelaySeconds: 40
+            periodSeconds: 20
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: credit-mysql-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: credit-mysql
+  namespace: skillswap
+  labels:
+    app: credit-mysql
+spec:
+  type: ClusterIP           # accessible seulement à l'intérieur du cluster
+  selector:
+    app: credit-mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
