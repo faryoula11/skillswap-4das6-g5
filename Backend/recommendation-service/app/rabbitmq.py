@@ -227,6 +227,12 @@ async def start_consumers(driver):
         await forum_queue.consume(handle_forum_message)
         log.info("Consommateur RabbitMQ actif : %s (%s)", FORUM_QUEUE, FORUM_ROUTING_KEY)
 
+        # -----------------------------------------------------------------
+        # 5. Consommateur Molka : credit.transferred -> PAID (app/credit_integration.py)
+        # -----------------------------------------------------------------
+        from app.credit_integration import register_credit_consumer
+        await register_credit_consumer(channel, exchange, driver)
+
         return connection
 
     except Exception:

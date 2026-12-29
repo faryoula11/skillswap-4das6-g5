@@ -229,3 +229,11 @@ async def get_recommendations_stats(
     _admin: AuthenticatedUser = Depends(require_admin),
 ):
     return await get_graph_stats(request.app.state.neo4j_driver)
+
+
+# =============================================================================
+# Intégration credit-service (Molka) : GET /api/recommendations/teachers/most-active
+# =============================================================================
+from app.credit_integration import router as credit_router  # noqa: E402
+
+app.include_router(credit_router)
