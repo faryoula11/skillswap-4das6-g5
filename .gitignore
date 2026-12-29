@@ -1,0 +1,15 @@
+# Fichiers générés par les builds Maven
+**/target/
+
+# IDE IntelliJ (configuration personnelle)
+.idea/
+*.iml
+
+# Journaux
+*.log
+
+# Fichiers système
+.DS_Store
+Thumbs.db
+
+# .vscode/ n'est pas ignoré ici : Frontend/.gitignore partage certains de ses fichiers

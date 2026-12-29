@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/api/quizzes/99999"
+method: GET
+headers:
+  X-User-Id: "{{owner}}"
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 404", function () { pm.response.to.have.status(404); });
+    language: text/javascript
+order: 9000

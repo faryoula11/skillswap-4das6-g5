@@ -1,0 +1,32 @@
+# Configuration centralisée de MS3 - exchange-service
+server:
+  port: 8083
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/skillswap_exchange_db
+    username: postgres
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+welcome:
+  message: "Bienvenue sur SkillSwap Exchange (Config Server)"
+
+exchange:
+  credit-amount: 1.00
+  metrics:
+    interval: 15s
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,refresh
+  endpoint:
+    health:
+      show-details: never

@@ -1,0 +1,14 @@
+$kind: http-request
+name: 1.3 READ liste paginee -> 200
+url: "{{baseUrl}}/api/quizzes?page=0&size=10"
+method: GET
+queryParams:
+  page: "0"
+  size: "10"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+      pm.test("pagination", function () { pm.expect(pm.response.json()).to.have.property("totalElements"); });
+    language: text/javascript
+order: 3000

@@ -1,0 +1,153 @@
+# CI/CD — Skill Service (MS2) & Recommendation Service (MS7)
+# Exécute les tests d'intégration MySQL, les tests Python, construit et vérifie les images Docker,
+# et valide les manifestes Kubernetes de skill-service.
+name: skill-service & recommendation CI
+
+on:
+  push:
+    paths:
+      - "Backend/skill-service/**"
+      - "Backend/recommendation-service/**"
+      - "infra/monitoring/**"
+      - ".github/workflows/skill-service-ci.yml"
+  pull_request:
+    paths:
+      - "Backend/skill-service/**"
+      - "Backend/recommendation-service/**"
+      - "infra/monitoring/**"
+      - ".github/workflows/skill-service-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skill-service-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  skill-service-tests:
+    name: skill-service — Tests Maven (MySQL 8.4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: skill_db
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    defaults:
+      run:
+        working-directory: Backend/skill-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: Backend/skill-service/pom.xml
+
+      - name: Compiler et exécuter les 20 tests d'intégration
+        env:
+          SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/skill_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+          SPRING_DATASOURCE_USERNAME: root
+          SPRING_DATASOURCE_PASSWORD: root
+          EUREKA_CLIENT_ENABLED: "false"
+        run: mvn -B -ntp test
+
+      - name: Publier les rapports Surefire
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: skill-service-surefire-reports
+          path: Backend/skill-service/target/surefire-reports/
+          retention-days: 7
+
+  skill-service-docker:
+    name: skill-service — Build & Smoke Test Docker
+    needs: skill-service-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construire l'image Docker skill-service
+        run: docker build -t skill-service:${{ github.sha }} Backend/skill-service
+
+      - name: Vérifier santé, métriques Prometheus, Swagger Bearer et 401 JWT
+        run: |
+          docker network create ci-net
+          docker run -d --name ci-mysql --network ci-net -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=skill_db mysql:8.4
+          for i in $(seq 1 30); do
+            if docker exec ci-mysql mysqladmin ping -h localhost -uroot -proot --silent; then break; fi
+            sleep 2
+          done
+
+          docker run -d --name ci-skill --network ci-net -p 8082:8082 \
+            -e DB_HOST=ci-mysql -e DB_PORT=3306 -e DB_USERNAME=root -e DB_PASSWORD=root \
+            -e EUREKA_CLIENT_ENABLED=false -e SKILL_RABBIT_AUTO_STARTUP=false \
+            skill-service:${{ github.sha }}
+
+          for i in $(seq 1 40); do
+            if curl -fs http://localhost:8082/actuator/health; then break; fi
+            sleep 3
+          done
+
+          curl -fsS http://localhost:8082/actuator/health | grep '"UP"'
+          curl -fsS http://localhost:8082/actuator/prometheus | grep -q 'skillswap_catalog_skills'
+          curl -fsS http://localhost:8082/v3/api-docs | grep -q 'bearerAuth'
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8082/api/user-skills/me)
+          echo "GET /api/user-skills/me sans JWT -> HTTP $code"
+          test "$code" = 401
+
+      - name: Logs conteneur en cas d'échec
+        if: failure()
+        run: docker logs ci-skill || true
+
+  recommendation-service-ci:
+    name: recommendation-service (MS7) — Pytest & Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dépendances et lancer pytest
+        working-directory: Backend/recommendation-service
+        run: |
+          pip install -r requirements.txt pytest httpx
+          pytest -v
+
+      - name: Construire l'image Docker recommendation-service
+        run: docker build -t recommendation-service:${{ github.sha }} Backend/recommendation-service
+
+  kubernetes-validate:
+    name: skill-service — Validation des manifestes Kubernetes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Valider la syntaxe YAML des manifestes K8s
+        run: |
+          python3 -c "
+          import glob, yaml
+          files = sorted(glob.glob('Backend/skill-service/k8s/*.yaml'))
+          assert files, 'Aucun manifeste YAML trouvé'
+          for f in files:
+              with open(f) as fh:
+                  docs = list(yaml.safe_load_all(fh))
+              print(f'OK {f} ({len(docs)} ressource(s))')
+          "

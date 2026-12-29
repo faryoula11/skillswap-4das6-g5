@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/api/badges"
+method: POST
+headers:
+  X-User-Id: "{{learner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "code": "HACK",
+      "name": "Hack",
+      "minScore": 50
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 403", function () { pm.response.to.have.status(403); });
+    language: text/javascript
+order: 8000

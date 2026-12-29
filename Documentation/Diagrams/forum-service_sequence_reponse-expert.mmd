@@ -1,0 +1,36 @@
+sequenceDiagram
+    autonumber
+    actor T as Membre qui enseigne
+    actor A as Auteur du sujet
+    participant SK as skill-service
+    participant R as RabbitMQ (skillswap.events)
+    participant FS as forum-service
+    participant DB as MySQL forum_db
+    participant G as API Gateway
+
+    Note over SK,FS: Étape asynchrone : le forum apprend qui enseigne quoi
+    T->>SK: Déclare enseigner « Spring Boot »
+    SK--)R: Publie userskill.created
+    R--)FS: userskill.created (file forum-service.queue)
+    FS->>DB: Événement déjà traité ? (processed_events)
+    alt Nouveau
+        FS->>DB: INSERT skill_experts (membre, compétence)
+    else Doublon (message redélivré)
+        FS->>FS: Ignoré (idempotence)
+    end
+
+    Note over T,G: Réponse avec badge Expert
+    T->>G: POST /api/forum/topics/{id}/answers + JWT
+    G->>FS: (route lb://FORUM-SERVICE)
+    FS->>DB: Sujet ouvert ? Auteur = expert de la compétence ?
+    FS->>DB: INSERT answer
+    FS--)R: Publie forum.answer.created
+    FS-->>G: 201 réponse marquée Expert
+
+    Note over A,G: Meilleure réponse
+    A->>G: PATCH /api/forum/answers/{id}/accept + JWT
+    G->>FS: (route lb://FORUM-SERVICE)
+    FS->>FS: Seul l'auteur du sujet (sinon 403) — pas sa propre réponse (409)
+    FS->>DB: answer.accepted = true, sujet résolu
+    FS--)R: Publie forum.answer.accepted
+    FS-->>G: 200 OK

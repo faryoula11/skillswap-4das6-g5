@@ -1,0 +1,56 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "skill-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["skill-service:8082"]
+        labels:
+          service: "skill-service"
+          team: "4DAS6-G5"
+
+  - job_name: "learning-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["learning-service:8081"]
+        labels:
+          service: "learning-service"
+          team: "4DAS6-G5"
+
+  - job_name: "forum-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["forum-service:8086"]
+        labels:
+          service: "forum-service"
+          team: "4DAS6-G5"
+
+  - job_name: "credit-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["credit-service:8084"]
+        labels:
+          service: "credit-service"
+          team: "4DAS6-G5"
+
+  - job_name: "exchange-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["exchange-service:9083"]
+        labels:
+          service: "exchange-service"
+          team: "4DAS6-G5"
+
+  - job_name: "review-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["review-service:8085"]
+        labels:
+          service: "review-service"
+          team: "4DAS6-G5"
+
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]

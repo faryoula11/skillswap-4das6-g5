@@ -1,0 +1,11 @@
+# Surcharge locale à combiner avec docker-compose.yml à la racine.
+services:
+  mysql:
+    ports: !override
+      - "127.0.0.1:3307:3306"
+  discovery-service:
+    ports: !override
+      - "127.0.0.1:8762:8761"
+  grafana:
+    ports: !override
+      - "127.0.0.1:13000:3000"

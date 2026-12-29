@@ -1,0 +1,164 @@
+@if (editing(); as target) {
+  <app-quiz-editor [quizId]="target === 'new' ? null : target" [skills]="skills()" (closed)="editing.set(null)" (changed)="editorChanged()" />
+} @else {
+  @if (notice(); as message) { <app-learning-notice [notice]="message" (closed)="notice.set(null)" /> }
+
+  <section class="stack" aria-labelledby="admin-quizzes">
+    <div class="toolbar">
+      <h2 class="section-title" id="admin-quizzes">Quiz</h2>
+      <div class="actions">
+        <select class="input filter" aria-label="Filtrer les quiz par statut" [value]="status()" (change)="selectStatus($event)">
+          <option value="">Tous les statuts</option>
+          @for (option of statusOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+        </select>
+        <button class="button button-primary" type="button" (click)="openEditor('new')">+ Nouveau quiz</button>
+      </div>
+    </div>
+    @let list = quizzes();
+    @switch (list.state) {
+      @case ('loading') { <app-exchange-state kind="loading" heading="Chargement des quiz…" /> }
+      @case ('error') {
+        <app-exchange-state kind="error" heading="Les quiz n'ont pas pu être chargés" [message]="list.message">
+          <button class="button button-primary" type="button" (click)="loadQuizzes()">Réessayer</button>
+        </app-exchange-state>
+      }
+      @case ('ready') {
+        @for (quiz of list.value; track quiz.id) {
+          <article class="card row">
+            <div class="text">
+              <h3>{{ quiz.title }}</h3>
+              <p class="muted">{{ skillName(quiz.skillId) }} · {{ countLabel(quiz.questionCount, 'question') }} · seuil {{ quiz.passingScore }} %</p>
+            </div>
+            <span class="badge {{ quizStatus[quiz.status].badge }}">{{ quizStatus[quiz.status].label }}</span>
+            <div class="actions">
+              @if (isChosen('quiz', quiz.id)) {
+                <span role="alert">Supprimer ce quiz ?</span>
+                <button class="button button-secondary danger" type="button" [disabled]="running()" (click)="deleteQuiz(quiz)">Oui, supprimer</button>
+                <button class="button button-secondary" type="button" [disabled]="running()" (click)="choice.set(null)">Non</button>
+              } @else {
+                <button class="button button-secondary" type="button" [attr.aria-label]="(quiz.status === 'DRAFT' ? 'Modifier : ' : 'Consulter : ') + quiz.title"
+                  (click)="openEditor(quiz.id)">{{ quiz.status === 'DRAFT' ? 'Modifier' : 'Consulter' }}</button>
+                @if (quiz.status === 'PUBLISHED') {
+                  <button class="button button-secondary" type="button" [disabled]="running()" [attr.aria-label]="'Archiver : ' + quiz.title" (click)="archive(quiz)">Archiver</button>
+                }
+                <button class="button button-secondary danger" type="button" [attr.aria-label]="'Supprimer : ' + quiz.title"
+                  (click)="choice.set({ kind: 'quiz', id: quiz.id })">Supprimer</button>
+              }
+            </div>
+          </article>
+        } @empty { <app-exchange-state kind="empty" icon="search" heading="Aucun quiz" message="Crée un quiz, ajoute des questions, puis publie-le." /> }
+        @if (totalPages() > 1) {
+          <nav class="actions" aria-label="Pages de quiz">
+            <button class="button button-secondary" type="button" [disabled]="page() === 0" (click)="loadQuizzes(page() - 1)">Précédent</button>
+            <span>Page {{ page() + 1 }} sur {{ totalPages() }}</span>
+            <button class="button button-secondary" type="button" [disabled]="page() + 1 >= totalPages()" (click)="loadQuizzes(page() + 1)">Suivant</button>
+          </nav>
+        }
+      }
+    }
+  </section>
+
+  <section class="stack" aria-labelledby="admin-badges">
+    <div class="toolbar">
+      <h2 class="section-title" id="admin-badges">Badges</h2>
+      <button class="button button-primary" type="button" (click)="openBadge(null)">+ Nouveau badge</button>
+    </div>
+    @if (badgeEditing(); as target) {
+      <form class="card form" [formGroup]="badgeForm" (ngSubmit)="saveBadge()">
+        <h3>{{ target === 'new' ? 'Nouveau badge' : 'Modifier le badge' }}</h3>
+        <div class="fields">
+          <div class="field">
+            <label class="field-label" for="badge-code">Code</label>
+            <input class="input" id="badge-code" formControlName="code" placeholder="PLATINUM" aria-describedby="badge-code-hint">
+            <p class="field-hint" id="badge-code-hint">2 à 30 majuscules, chiffres ou _</p>
+          </div>
+          <div class="field">
+            <label class="field-label" for="badge-name">Nom</label>
+            <input class="input" id="badge-name" formControlName="name" maxlength="80">
+          </div>
+          <div class="field">
+            <label class="field-label" for="badge-score">Score minimum (%)</label>
+            <input class="input" id="badge-score" type="number" min="1" max="100" formControlName="minScore">
+          </div>
+        </div>
+        <div class="field">
+          <label class="field-label" for="badge-description">Description</label>
+          <input class="input" id="badge-description" formControlName="description" maxlength="300">
+        </div>
+        @if (badgeForm.touched && badgeForm.invalid) { <p class="field-error" role="alert">Vérifie le code, le nom et le score (1 à 100).</p> }
+        <div class="actions">
+          <button class="button button-primary" type="submit" [disabled]="running()">Enregistrer</button>
+          <button class="button button-secondary" type="button" (click)="badgeEditing.set(null)">Annuler</button>
+        </div>
+      </form>
+    }
+    @let catalog = badges();
+    @switch (catalog.state) {
+      @case ('loading') { <app-exchange-state kind="loading" heading="Chargement des badges…" [rows]="1" /> }
+      @case ('error') {
+        <app-exchange-state kind="error" heading="Les badges n'ont pas pu être chargés" [message]="catalog.message">
+          <button class="button button-primary" type="button" (click)="loadBadges()">Réessayer</button>
+        </app-exchange-state>
+      }
+      @case ('ready') {
+        @for (badge of catalog.value; track badge.id) {
+          <article class="card row">
+            <div class="text">
+              <h3>{{ badge.name }}</h3>
+              <p class="muted">{{ badge.code }}@if (badge.description) { · {{ badge.description }} }</p>
+            </div>
+            <span class="badge badge-info">Dès {{ badge.minScore }} %</span>
+            <div class="actions">
+              @if (isChosen('badge', badge.id)) {
+                <span role="alert">Supprimer ce badge ?</span>
+                <button class="button button-secondary danger" type="button" [disabled]="running()" (click)="deleteBadge(badge)">Oui, supprimer</button>
+                <button class="button button-secondary" type="button" [disabled]="running()" (click)="choice.set(null)">Non</button>
+              } @else {
+                <button class="button button-secondary" type="button" [attr.aria-label]="'Modifier : ' + badge.name" (click)="openBadge(badge)">Modifier</button>
+                <button class="button button-secondary danger" type="button" [attr.aria-label]="'Supprimer : ' + badge.name"
+                  (click)="choice.set({ kind: 'badge', id: badge.id })">Supprimer</button>
+              }
+            </div>
+          </article>
+        } @empty { <p class="muted">Aucun badge.</p> }
+      }
+    }
+  </section>
+
+  <section class="stack" aria-labelledby="admin-certificates">
+    <h2 class="section-title" id="admin-certificates">Certificats délivrés</h2>
+    @let issued = certificates();
+    @switch (issued.state) {
+      @case ('loading') { <app-exchange-state kind="loading" heading="Chargement des certificats…" [rows]="1" /> }
+      @case ('error') {
+        <app-exchange-state kind="error" heading="Les certificats n'ont pas pu être chargés" [message]="issued.message">
+          <button class="button button-primary" type="button" (click)="loadCertificates()">Réessayer</button>
+        </app-exchange-state>
+      }
+      @case ('ready') {
+        @for (certificate of issued.value; track certificate.id) {
+          <article class="card row">
+            <div class="text">
+              <h3>{{ certificate.code }}</h3>
+              <p class="muted">{{ certificate.skillName || skillName(certificate.skillId) }} · {{ certificate.score }} % · {{ formatDate(certificate.issuedAt) }}</p>
+              @if (certificate.revocationReason) { <p class="field-error">Motif : {{ certificate.revocationReason }}</p> }
+            </div>
+            <span class="badge {{ certificateStatus[certificate.status].badge }}">{{ certificateStatus[certificate.status].label }}</span>
+            @if (certificate.status === 'VALID') {
+              @if (isChosen('certificate', certificate.id)) {
+                <form class="actions revoke" (submit)="$event.preventDefault(); revoke(certificate, reason.value)">
+                  <input #reason class="input" required maxlength="255" aria-label="Motif de la révocation" placeholder="Motif de la révocation">
+                  <button class="button button-secondary danger" type="submit" [disabled]="running()">Confirmer</button>
+                  <button class="button button-secondary" type="button" [disabled]="running()" (click)="choice.set(null)">Annuler</button>
+                </form>
+              } @else {
+                <button class="button button-secondary danger" type="button" [attr.aria-label]="'Révoquer : ' + certificate.code"
+                  (click)="choice.set({ kind: 'certificate', id: certificate.id })">Révoquer</button>
+              }
+            }
+          </article>
+        } @empty { <p class="muted">Aucun certificat délivré.</p> }
+      }
+    }
+  </section>
+}

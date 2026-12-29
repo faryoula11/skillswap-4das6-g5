@@ -1,0 +1,4 @@
+name: skillswap
+include:
+  - path: ../docker-compose.yml
+    project_directory: ..

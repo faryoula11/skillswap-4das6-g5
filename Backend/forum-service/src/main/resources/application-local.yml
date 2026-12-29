@@ -1,0 +1,20 @@
+# Profil "local" : lancer le forum SEUL sur ton PC, sans Eureka, RabbitMQ ni skill-service.
+# IntelliJ : Run > Edit Configurations > Active profiles : local
+eureka:
+  client:
+    enabled: false               # pas d'inscription dans Eureka
+
+spring:
+  cloud:
+    config:
+      enabled: false             # pas de Config Server
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false      # n'essaie pas d'écouter RabbitMQ
+
+app:
+  skill-check:
+    enabled: false               # ne vérifie pas la compétence auprès de skill-service
+  exchange-check:
+    enabled: false               # ne vérifie pas l'échange auprès de exchange-service

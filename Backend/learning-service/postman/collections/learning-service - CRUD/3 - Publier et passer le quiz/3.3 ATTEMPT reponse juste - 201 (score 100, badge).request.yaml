@@ -1,0 +1,30 @@
+$kind: http-request
+name: 3.3 ATTEMPT reponse juste -> 201 (score 100, badge)
+description: Les ids viennent des variables sauvegardees par la requete 2.1 / 2.3.
+url: "{{baseUrl}}/api/quizzes/{{quizId}}/attempts"
+method: POST
+headers:
+  X-User-Id: "{{learner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "answers": [
+        {
+          "questionId": {{questionId}},
+          "selectedOptionIds": [
+            {{correctOptionId}}
+          ]
+        }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 201", function () { pm.response.to.have.status(201); });
+      const a = pm.response.json();
+      pm.collectionVariables.set("attemptId", a.attemptId);
+      pm.test("score 100 et reussi", function () { pm.expect(a.score).to.eql(100); pm.expect(a.passed).to.eql(true); });
+    language: text/javascript
+order: 3000

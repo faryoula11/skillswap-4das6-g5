@@ -1,0 +1,90 @@
+<h2 class="section-title">Historique des transactions</h2>
+
+<div class="card filters" role="group" aria-label="Filtrer les transactions">
+  <div class="field">
+    <label class="field-label" for="tx-type">Type</label>
+    <select class="input" id="tx-type" [value]="filters().type" (change)="filterType($event)">
+      <option value="">Tous les types</option>
+      @for (option of typeOptions; track option.value) {
+        <option [value]="option.value">{{ option.label }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label class="field-label" for="tx-exchange">N° échange</label>
+    <input class="input" id="tx-exchange" type="number" min="1" placeholder="Ex. 42" [value]="filters().exchangeId"
+      (input)="filterExchange($event)" />
+  </div>
+  <div class="field">
+    <label class="field-label" for="tx-start">À partir du</label>
+    <input class="input" id="tx-start" type="date" max="9999-12-31" [value]="filters().startDate"
+      [attr.aria-invalid]="invalidPeriod() || null" (change)="filterDate('startDate', $event)" />
+  </div>
+  <div class="field">
+    <label class="field-label" for="tx-end">Jusqu'au</label>
+    <input class="input" id="tx-end" type="date" max="9999-12-31" [value]="filters().endDate"
+      [attr.aria-invalid]="invalidPeriod() || null" (change)="filterDate('endDate', $event)" />
+  </div>
+  <button class="button button-secondary" type="button" [disabled]="!filtered()" (click)="resetFilters()">Réinitialiser</button>
+
+  @if (invalidPeriod()) {
+    <p class="field-error help" role="alert">La date de début doit être antérieure ou égale à la date de fin.</p>
+  }
+</div>
+
+@if (!invalidPeriod()) {
+  @let current = result();
+  @switch (current.state) {
+    @case ('loading') { <app-credit-state kind="loading" heading="Chargement du journal des crédits…" /> }
+    @case ('error') {
+      <app-credit-state kind="error" heading="L'historique n'a pas pu être chargé" [message]="current.message">
+        <button class="button button-primary" type="button" (click)="retry()">Réessayer</button>
+      </app-credit-state>
+    }
+    @case ('ready') {
+      @let pageData = current.value;
+      @if (pageData.content.length) {
+        <p #summary class="total" tabindex="-1" role="status">
+          {{ pageData.totalElements }} {{ pageData.totalElements > 1 ? 'transactions' : 'transaction' }}
+          · page {{ pageData.number + 1 }} sur {{ pageData.totalPages }}
+        </p>
+
+        <div class="tx-list">
+          @for (tx of pageData.content; track tx.id) {
+            @let meta = types[tx.type];
+            <article class="card tx-card">
+              <app-credit-icon class="icon" [name]="meta.sign === '+' ? 'arrowUp' : meta.sign === '-' ? 'arrowDown' : 'spark'" />
+              <div class="tx-main">
+                <div class="tx-top">
+                  <span class="badge {{ meta.badge }}">{{ meta.label }}</span>
+                  @if (tx.exchangeId) { <span class="badge">Échange n° {{ tx.exchangeId }}</span> }
+                </div>
+                <p class="tx-desc">{{ tx.description || 'Mouvement de crédits' }}</p>
+                <span class="tx-date">{{ formatDateTime(tx.createdAt) }}</span>
+              </div>
+              <div class="tx-amounts">
+                <strong class="tx-value" [class.positive]="meta.sign === '+'" [class.negative]="meta.sign === '-'">
+                  {{ meta.sign }}{{ formatCredits(tx.amount) }} cr
+                </strong>
+                <span class="tx-after">Solde après : {{ formatCredits(tx.balanceAfter) }} cr</span>
+              </div>
+            </article>
+          }
+        </div>
+
+        @if (pageData.totalPages > 1) {
+          <nav class="pager" aria-label="Pages de l'historique">
+            <button class="button button-secondary" type="button" [disabled]="pageData.first" (click)="goTo(pageData.number - 1)">Précédent</button>
+            <button class="button button-secondary" type="button" [disabled]="pageData.last" (click)="goTo(pageData.number + 1)">Suivant</button>
+          </nav>
+        }
+      } @else if (filtered()) {
+        <app-credit-state kind="empty" icon="search" heading="Aucune transaction ne correspond à ces filtres"
+          message="Modifie le type, l'échange ou la période." />
+      } @else {
+        <app-credit-state kind="empty" heading="Aucune transaction enregistrée"
+          message="Tes mouvements de crédits apparaîtront ici dès ta première opération." />
+      }
+    }
+  }
+}

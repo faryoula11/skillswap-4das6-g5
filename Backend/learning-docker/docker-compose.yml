@@ -1,0 +1,115 @@
+# Module learning complet dans Docker (4DAS6 groupe 5)
+#   cd Backend/learning-docker
+#   docker compose up --build
+#
+# Ordre de demarrage garanti par les healthchecks :
+#   keycloak, rabbitmq, config-server -> eureka -> learning-service -> learning-api-gateway
+#
+# Les fichiers de configuration gardent "localhost" comme valeur par defaut (lancement sans Docker).
+# Ici, les variables d'environnement remplacent ces adresses par le nom du conteneur.
+
+name: skillswap-learning
+
+services:
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--http-port=8180", "--import-realm"]
+    environment:
+      # Compte admin de la console Keycloak, uniquement pour le developpement local
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Les tokens portent iss=http://localhost:8180/... (adresse vue par le navigateur),
+      # les conteneurs joignent quand meme Keycloak par http://keycloak:8180
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    volumes:
+      - ../learning-keycloak/skillswap-realm.json:/opt/keycloak/data/import/skillswap-realm.json:ro
+    ports:
+      - "8180:8180"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8180"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    # Ports du PC decales (5673 / 15673) pour ne pas entrer en conflit avec un RabbitMQ installe sur Windows.
+    # Entre conteneurs, learning-service utilise toujours rabbitmq:5672.
+    ports:
+      - "5673:5672"
+      - "15673:15672"   # console http://localhost:15673 (guest / guest)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  config-server:
+    build: ../learning-config-server
+    environment:
+      # Profil native : le dossier learning-config-repo est monte dans le conteneur
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCHLOCATIONS: file:/config-repo
+    volumes:
+      - ../learning-config-repo:/config-repo:ro
+    ports:
+      - "8888:8888"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8888"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  eureka:
+    build: ../learning-eureka-server
+    ports:
+      - "8761:8761"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8761"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  learning-service:
+    build: ../learning-service
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://eureka:8761/eureka
+      LEARNING_RABBITMQ_ENABLED: "true"
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/skillswap
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/skillswap/protocol/openid-connect/certs
+      RABBITMQ_HOST: rabbitmq
+    ports:
+      - "8081:8081"
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  learning-api-gateway:
+    build: ../learning-api-gateway
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://eureka:8761/eureka
+      KEYCLOAK_ISSUER: http://localhost:8180/realms/skillswap
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8180/realms/skillswap/protocol/openid-connect/certs
+    ports:
+      - "8090:8090"
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      config-server:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      learning-service:
+        condition: service_healthy

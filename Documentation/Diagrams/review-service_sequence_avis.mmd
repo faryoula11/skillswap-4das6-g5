@@ -1,0 +1,37 @@
+sequenceDiagram
+    autonumber
+    actor M as Membre
+    participant G as API Gateway (8090)
+    participant RV as review-service (8085)
+    participant EX as exchange-service
+    participant DB as MySQL review_db
+    participant R as RabbitMQ (skillswap.events)
+    participant SK as skill-service
+    participant REC as recommendation-service
+
+    M->>G: POST /api/reviews (échange, membre noté, note, commentaire) + JWT
+    G->>RV: lb://review-service
+    RV->>DB: avis déjà donné pour cet échange ?
+    RV->>EX: OpenFeign GET /api/exchanges/{id}
+    alt se noter soi-même ou avis déjà donné
+        RV-->>M: 409 Conflit
+    else échange pas encore terminé
+        RV-->>M: 409 L'échange n'est pas encore terminé
+    else pas participant, ou mauvaise personne notée
+        RV-->>M: 409 Conflit
+    else OK
+        RV->>DB: INSERT avis
+        RV->>R: review.created (avec skillId)
+        RV-->>M: 201 Créé
+        par
+            R-->>SK: mise à jour de la note moyenne (idempotent — processed_events)
+        and
+            R-->>REC: relation RATED dans Neo4j
+        end
+    end
+
+    opt Modifier ou supprimer son avis
+        M->>RV: PUT ou DELETE /api/reviews/{id}
+        RV-->>M: 403 si ce n'est pas son avis
+        RV->>R: review.deleted puis review.created (modification)
+    end

@@ -1,0 +1,47 @@
+sequenceDiagram
+    autonumber
+    participant R as RabbitMQ (skillswap.events)
+    participant REC as recommendation-service (8087 FastAPI)
+    participant N as Neo4j (graphe)
+    actor M as Membre
+    participant G as API Gateway (8090)
+    participant K as Keycloak
+
+    Note over R,N: 1. Construction du graphe (asynchrone, 5 files)
+    R->>REC: userskill.* (skill-service)
+    REC->>N: MERGE Member -OFFERS ou WANTS-> Skill
+    R->>REC: exchange.completed (exchange-service)
+    REC->>N: MERGE Member -LEARNED-> Skill et Member -TAUGHT-> Skill
+    R->>REC: review.created ou review.deleted (review-service)
+    REC->>N: MERGE ou retire Member -RATED-> Member
+    R->>REC: forum.topic.created (forum-service)
+    REC->>N: MERGE Member -ASKED_ABOUT-> Skill
+    R->>REC: credit.transferred (credit-service)
+    REC->>N: MERGE apprenant -PAID (exchangeId, montant)-> enseignant
+    Note over REC: eventId déjà traité ignoré — erreur Neo4j : message remis en file
+
+    Note over M,N: 2. Lecture des recommandations
+    M->>G: GET /api/recommendations/skills + JWT
+    G->>REC: lb://recommendation-service
+    REC->>K: vérifie la signature JWT (JWKS)
+    alt jeton absent ou invalide
+        REC-->>M: 401
+    else OK
+        REC->>N: Cypher — compétences des membres qui me ressemblent, non encore apprises
+        N-->>REC: compétences + nombre de membres proches + mentors disponibles
+        REC-->>M: 200 liste avec une raison lisible
+    end
+
+    M->>G: GET /api/recommendations/teachers?skillId=1
+    G->>REC: lb://recommendation-service
+    REC->>N: Cypher — formateurs triés par note moyenne puis échanges donnés
+    REC-->>M: 200 meilleurs formateurs
+
+    M->>G: GET /api/recommendations/teachers/most-active
+    G->>REC: lb://recommendation-service
+    REC->>N: Cypher — enseignants classés par crédits gagnés (relations PAID)
+    REC-->>M: 200 enseignants les plus sollicités
+
+    opt Neo4j arrêté
+        REC-->>M: 503 Service indisponible
+    end

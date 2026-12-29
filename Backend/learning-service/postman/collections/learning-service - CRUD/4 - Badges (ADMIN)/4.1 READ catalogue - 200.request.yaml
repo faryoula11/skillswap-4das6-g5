@@ -1,0 +1,9 @@
+$kind: http-request
+name: 4.1 READ catalogue -> 200
+url: "{{baseUrl}}/api/badges"
+method: GET
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+    language: text/javascript
+order: 1000

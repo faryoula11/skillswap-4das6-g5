@@ -1,0 +1,133 @@
+# CI de learning-service : tests, puis essai de l'image Docker, du deploiement Kubernetes et du monitoring.
+# Se lance seulement quand le module (ou ce fichier) change, ou a la main (onglet Actions).
+name: learning-service CI
+
+on:
+  push:
+    paths:
+      - "Backend/learning-service/**"
+      - ".github/workflows/learning-service-ci.yml"
+  pull_request:
+    paths:
+      - "Backend/learning-service/**"
+      - ".github/workflows/learning-service-ci.yml"
+  workflow_dispatch:
+
+# Le workflow lit le code, il n'ecrit rien dans le depot
+permissions:
+  contents: read
+
+# Un nouveau push annule l'execution precedente de la meme branche
+concurrency:
+  group: learning-service-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Compilation et tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Backend/learning-service
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: Backend/learning-service/pom.xml
+      - name: Lancer les tests
+        run: mvn -B -ntp verify
+      - name: Garder les rapports de tests
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rapports-tests
+          path: Backend/learning-service/target/surefire-reports/
+          retention-days: 7
+
+  docker:
+    name: Image Docker
+    needs: tests   # pas d'image si un test echoue
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Construire l'image
+        run: docker build -t learning-service:${{ github.sha }} Backend/learning-service
+      - name: Demarrer le conteneur et verifier l'API
+        # Le service est seul ici : pas d'Eureka ni de Config Server
+        run: |
+          docker run -d --name learning -p 8081:8081 -e EUREKA_CLIENT_ENABLED=false learning-service:${{ github.sha }}
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:8081/actuator/health; then break; fi
+            sleep 3
+          done
+          curl -fsS http://localhost:8081/actuator/health | grep '"UP"'
+          curl -fsS http://localhost:8081/v3/api-docs | grep -q '/api/quizzes'
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/api/quizzes/1)
+          echo "Sans identite : HTTP $code"
+          test "$code" = 401
+      - name: Afficher les logs si echec
+        if: failure()
+        run: docker logs learning
+
+  kubernetes:
+    name: Deploiement Kubernetes
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Creer un cluster temporaire (kind)
+        run: kind create cluster --name learning --wait 120s
+      - name: Deployer et jouer le scenario (charge, panne, base)
+        run: bash Backend/learning-service/k8s/demo.sh tout
+      - name: Diagnostic si echec
+        if: failure()
+        run: |
+          kubectl -n learning get pods,svc,pvc -o wide
+          kubectl -n learning describe pods
+          kubectl -n learning logs -l app=learning-service --tail=100 --prefix
+
+  monitoring:
+    name: Prometheus et Grafana
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Backend/learning-service/monitoring
+    steps:
+      - uses: actions/checkout@v7
+      - name: Demarrer learning-service, Prometheus et Grafana
+        run: |
+          docker compose up --build -d
+          for url in localhost:8081/actuator/health localhost:9090/-/ready localhost:3000/api/health; do
+            curl -fsS --retry 40 --retry-delay 3 --retry-all-errors -o /dev/null "http://$url"
+          done
+      - name: Generer du trafic
+        run: bash trafic.sh
+      - name: Verifier les valeurs dans Prometheus et le dashboard dans Grafana
+        run: |
+          verifier() { # requete PromQL, valeur attendue
+            for i in $(seq 1 12); do
+              valeur=$(curl -fsS -G localhost:9090/api/v1/query --data-urlencode "query=$1" | jq -r '.data.result[0].value[1]')
+              if [ "$valeur" = "$2" ]; then echo "OK $1 = $2"; return 0; fi
+              sleep 3
+            done
+            echo "ERREUR $1 = $valeur (attendu $2)"; return 1
+          }
+          verifier 'up{job="learning-service"}' 1
+          verifier 'learning_attempts_total{result="passed"}' 7
+          verifier 'learning_attempts_total{result="failed"}' 3
+          verifier 'learning_quizzes_published' 1
+          verifier 'resilience4j_circuitbreaker_state{name="exchange-service",state="open"}' 1
+          curl -fsS -u admin:admin localhost:3000/api/dashboards/uid/skillswap-learning-service | jq -e '.dashboard.panels | length == 10'
+          # Grafana doit pouvoir interroger Prometheus par sa source de donnees
+          curl -fsS -u admin:admin -G localhost:3000/api/datasources/proxy/uid/prometheus/api/v1/query --data-urlencode 'query=up' | jq -e '.data.result[0].value[1] == "1"'
+      - name: Afficher les logs si echec
+        if: failure()
+        run: docker compose logs --tail=80

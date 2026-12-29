@@ -1,0 +1,35 @@
+# Configuration non sensible de credit-service (variables d'environnement)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: credit-service-config
+  namespace: skillswap
+  labels:
+    app: credit-service
+data:
+  SPRING_PROFILES_ACTIVE: "mysql"
+  SPRING_DATASOURCE_URL: "jdbc:mysql://credit-mysql:3306/credit_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+  # Dans Kubernetes, c'est le Service « credit-service » qui répartit la charge entre les pods :
+  # Eureka, RabbitMQ et le Config Server ne sont pas déployés dans ce cluster de démonstration.
+  EUREKA_CLIENT_ENABLED: "false"
+  SPRING_CLOUD_CONFIG_ENABLED: "false"
+  CREDIT_RABBIT_AUTO_STARTUP: "false"
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: "http://localhost:8180/realms/skillswap"
+  # /actuator/info affiche le nom du pod qui répond (démo de la répartition de charge)
+  MANAGEMENT_INFO_ENV_ENABLED: "true"
+  INFO_DEPLOYMENT_TARGET: "kubernetes"
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75.0"
+---
+# Identifiants (encodés par Kubernetes, jamais dans l'image Docker)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: credit-service-secret
+  namespace: skillswap
+  labels:
+    app: credit-service
+type: Opaque
+stringData:
+  SPRING_DATASOURCE_USERNAME: "root"
+  SPRING_DATASOURCE_PASSWORD: "root"
+  MYSQL_ROOT_PASSWORD: "root"

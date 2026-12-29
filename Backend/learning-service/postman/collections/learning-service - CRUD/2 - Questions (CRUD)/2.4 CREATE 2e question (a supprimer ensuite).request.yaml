@@ -1,0 +1,30 @@
+$kind: http-request
+url: "{{baseUrl}}/api/quizzes/{{quizId}}/questions"
+method: POST
+headers:
+  X-User-Id: "{{owner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "content": "Java est un langage compile ?",
+      "points": 1,
+      "options": [
+        {
+          "label": "Oui",
+          "correct": true
+        },
+        {
+          "label": "Non",
+          "correct": false
+        }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 201", function () { pm.response.to.have.status(201); });
+      pm.collectionVariables.set("tempQuestionId", pm.response.json().id);
+    language: text/javascript
+order: 4000

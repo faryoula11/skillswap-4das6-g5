@@ -1,0 +1,12 @@
+$kind: http-request
+name: "7.5b 403 lire le certificat d'un autre"
+url: "{{baseUrl}}/api/certificates/{{certificateId}}"
+method: GET
+headers:
+  X-User-Id: intrus
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 403", function () { pm.response.to.have.status(403); });
+    language: text/javascript
+order: 5600

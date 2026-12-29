@@ -1,0 +1,78 @@
+name: review-service CI
+
+on:
+  push:
+    paths:
+      - "Backend/review-service/**"
+      - ".github/workflows/review-service-ci.yml"
+  pull_request:
+    paths:
+      - "Backend/review-service/**"
+      - ".github/workflows/review-service-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  tests:
+    name: review-service - Tests unitaires
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Backend/review-service
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: Backend/review-service/pom.xml
+
+      # Seuls les tests unitaires : ReviewServiceApplicationTests a besoin d'une base MySQL
+      - name: Executer les tests
+        run: mvn -B -ntp test -Dtest='ReviewServiceTest,ReviewMetricsTest'
+
+  docker:
+    name: review-service - Image Docker
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construire l'image
+        run: docker build -t review-service:${{ github.sha }} Backend/review-service
+
+      - name: Test de fumee (sante, metriques, Swagger, 401)
+        run: |
+          docker network create ci-net
+          docker run -d --name ci-mysql --network ci-net -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=review_db mysql:8.4
+          docker run -d --name ci-rabbit --network ci-net rabbitmq:4-alpine
+          for i in $(seq 1 60); do
+            if docker exec ci-mysql mysqladmin ping -h 127.0.0.1 -uroot -proot --silent; then break; fi
+            sleep 2
+          done
+
+          docker run -d --name ci-review --network ci-net -p 8085:8085 \
+            -e SPRING_DATASOURCE_URL='jdbc:mysql://ci-mysql:3306/review_db?useSSL=false&allowPublicKeyRetrieval=true' \
+            -e SPRING_DATASOURCE_PASSWORD=root \
+            -e SPRING_RABBITMQ_HOST=ci-rabbit \
+            -e EUREKA_CLIENT_ENABLED=false \
+            review-service:${{ github.sha }}
+
+          for i in $(seq 1 60); do
+            if curl -fs http://localhost:8085/actuator/health; then break; fi
+            sleep 3
+          done
+
+          curl -fsS http://localhost:8085/actuator/health | grep '"UP"'
+          curl -fsS http://localhost:8085/actuator/prometheus | grep 'skillswap_reviews_creation_total'
+          curl -fsS http://localhost:8085/v3/api-docs > /dev/null
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8085/api/reviews/1)
+          echo "GET /api/reviews/1 sans JWT -> HTTP $code"
+          test "$code" = 401
+
+      - name: Logs du conteneur en cas d'echec
+        if: failure()
+        run: docker logs ci-review || true

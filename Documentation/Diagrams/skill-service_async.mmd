@@ -1,0 +1,35 @@
+sequenceDiagram
+    autonumber
+    participant SK as skill-service (8082)
+    participant R as RabbitMQ (skillswap.events)
+    participant FO as forum-service
+    participant LS as learning-service
+    participant REC as recommendation-service
+    participant RV as review-service
+    participant DB as MySQL skill_db
+
+    Note over SK,REC: 1. skill-service publie
+    SK->>R: userskill.created / userskill.deleted
+    par
+        R-->>FO: badge Expert (table skill_experts)
+    and
+        R-->>LS: userskill.deleted révoque les certificats de cette compétence
+    and
+        R-->>REC: relation OFFERS ou WANTS dans Neo4j
+    end
+
+    Note over SK,DB: 2. skill-service consomme (file skill.review.queue, clé review.*)
+    RV->>R: review.created / review.deleted (avec skillId et note)
+    R->>SK: livre le message
+    alt skillId manquant, note hors 1 à 5, ou compétence introuvable
+        SK-->>SK: message ignoré (journalisé)
+    else eventId déjà traité (processed_events)
+        SK-->>SK: ignoré — idempotence
+    else review.created
+        SK->>DB: recalcule la note moyenne de la compétence + enregistre l'eventId
+    else review.deleted d'un avis jamais comptabilisé
+        SK-->>SK: ignoré — garde-fou d'ordre
+    else review.deleted
+        SK->>DB: retire la note de la moyenne + enregistre l'eventId
+    end
+    Note over SK,LS: skill-service arrêté : le message attend dans la file durable, aucune perte

@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/api/quizzes"
+method: POST
+headers:
+  X-User-Id: "{{owner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "skillId": 2,
+      "title": "Quiz a supprimer",
+      "passingScore": 70
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 201", function () { pm.response.to.have.status(201); });
+      pm.collectionVariables.set("tempQuizId", pm.response.json().id);
+    language: text/javascript
+order: 1000

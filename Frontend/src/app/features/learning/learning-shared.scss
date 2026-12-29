@@ -1,0 +1,20 @@
+/* Mise en page commune aux écrans learning ; couleurs, cartes et boutons viennent de src/styles.scss. */
+:host { display: block; }
+p { margin: 0; line-height: 1.5; }
+.muted { color: var(--color-muted); font-size: .91rem; }
+.stack { display: grid; gap: var(--space-4); }
+.toolbar, .row, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.toolbar { justify-content: space-between; }
+.row { gap: var(--space-4); }
+.row .text { flex: 1 1 150px; min-width: 0; }
+.row .text p { margin-top: var(--space-1); }
+h3 { margin: 0; font-size: 1.2rem; line-height: 1.25; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.icon { width: 48px; height: 48px; color: var(--color-primary); background: var(--color-lavender); border-radius: var(--radius-button); }
+.form { display: grid; gap: var(--space-4); }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--space-4); }
+.danger { color: var(--color-danger); border-color: var(--color-danger); }
+
+@media (max-width: 640px) {
+  .card { padding: var(--space-4); }
+  .actions .button { flex: 1 1 auto; }
+}

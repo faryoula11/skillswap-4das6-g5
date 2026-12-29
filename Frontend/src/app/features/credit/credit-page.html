@@ -1,0 +1,95 @@
+<header class="intro">
+  <div>
+    <h1 class="page-title">Mon portefeuille</h1>
+    <p>1 heure enseignée = 1 crédit gagné · 1 heure apprise = 1 crédit dépensé.</p>
+  </div>
+  <div class="intro-actions">
+    <a routerLink="/mes-echanges" class="button button-secondary">Mes échanges &rarr;</a>
+    <button class="button button-primary" type="button" (click)="refreshAll()">Actualiser</button>
+  </div>
+</header>
+
+@let currentSummary = summary();
+@if (currentSummary.state === 'ready') {
+  @let s = currentSummary.value;
+  @if (s.status !== 'ACTIVE') {
+    <div class="card alert-banner danger" role="alert">
+      <app-credit-icon name="alert" />
+      <p>
+        <strong>Portefeuille {{ walletStatuses[s.status].label.toLowerCase() }}.</strong>
+        Les dépenses et réservations sont suspendues tant que le compte n'est pas actif.
+      </p>
+    </div>
+  } @else if (s.lowBalance) {
+    <div class="card alert-banner warning" role="status">
+      <app-credit-icon name="alert" />
+      <p>
+        <strong>Solde faible ({{ formatCredits(s.availableBalance) }} cr disponible).</strong>
+        Il te reste moins ou autant que le seuil de {{ formatCredits(s.lowBalanceThreshold) }} crédit(s).
+        Enseigne une compétence pour gagner des crédits.
+      </p>
+      <a routerLink="/mes-competences" class="button button-secondary">Déclarer une compétence</a>
+    </div>
+  }
+}
+
+<section class="statistics" aria-label="Résumé de mon portefeuille" [attr.aria-busy]="currentSummary.state === 'loading'">
+  @for (card of statisticCards(); track card.label) {
+    <div class="card statistic {{ card.tone }}">
+      <div class="stat-head">
+        <app-credit-icon class="icon" [name]="card.icon" />
+        <span>{{ card.label }}</span>
+      </div>
+      <strong [class.unknown]="card.unknown">{{ card.value }}</strong>
+      @if (card.hint) { <small>{{ card.hint }}</small> }
+    </div>
+  }
+</section>
+
+@if (currentSummary.state === 'error') {
+  <app-credit-state class="summary-error" kind="error" heading="Ton portefeuille n'a pas pu être chargé"
+    [message]="currentSummary.message" [inline]="true">
+    <button class="button button-secondary" type="button" (click)="refreshAll()">Réessayer</button>
+  </app-credit-state>
+}
+
+<div class="tabs" role="tablist" aria-label="Sections du portefeuille"
+  (keydown.arrowLeft)="switchTab($event, -1)" (keydown.arrowRight)="switchTab($event, 1)">
+  @for (tab of tabs(); track tab.value) {
+    <button type="button" role="tab" [id]="'credit-tab-' + tab.value" [attr.aria-selected]="view() === tab.value"
+      [attr.aria-controls]="view() === tab.value ? 'credit-panel-' + tab.value : null"
+      [tabindex]="view() === tab.value ? 0 : -1" (click)="showView(tab.value)">
+      {{ tab.label }}
+    </button>
+  }
+</div>
+
+@switch (view()) {
+  @case ('holds') {
+    <div class="columns" id="credit-panel-holds" role="tabpanel" aria-labelledby="credit-tab-holds">
+      <section class="main-col">
+        <app-credit-holds [holds]="holds()" (changed)="refreshAll(true)" />
+      </section>
+
+      <aside class="card simulator" aria-labelledby="sim-title">
+        <h2 id="sim-title"><app-credit-icon name="shield" /> Comment ça marche ?</h2>
+        <p>1 heure enseignée = 1 crédit-temps. Quand un enseignant accepte ta demande, les crédits de l'échange sont bloqués.</p>
+        <p>Ils lui sont versés automatiquement quand l'échange se termine, et te reviennent si l'échange est annulé.</p>
+        <div class="sim-links">
+          <a routerLink="/decouvrir" class="button button-secondary">Explorer les compétences</a>
+          <a routerLink="/mes-echanges" class="button button-secondary">Mes échanges</a>
+        </div>
+      </aside>
+    </div>
+  }
+  @case ('history') {
+    <div id="credit-panel-history" role="tabpanel" aria-labelledby="credit-tab-history">
+      <app-credit-history [version]="historyVersion()" />
+    </div>
+  }
+  @case ('admin') {
+    <div id="credit-panel-admin" role="tabpanel" aria-labelledby="credit-tab-admin">
+      <app-credit-admin (changed)="refreshAll(true)" />
+    </div>
+  }
+}

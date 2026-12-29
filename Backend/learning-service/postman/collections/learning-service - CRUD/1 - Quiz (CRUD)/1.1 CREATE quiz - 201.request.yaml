@@ -1,0 +1,26 @@
+$kind: http-request
+name: 1.1 CREATE quiz -> 201
+description: Cree un quiz en brouillon. Sauvegarde automatiquement quizId.
+url: "{{baseUrl}}/api/quizzes"
+method: POST
+headers:
+  X-User-Id: "{{owner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "skillId": 1,
+      "title": "Java - les bases",
+      "description": "Quiz de test",
+      "passingScore": 70
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 201", function () { pm.response.to.have.status(201); });
+      const q = pm.response.json();
+      pm.collectionVariables.set("quizId", q.id);
+      pm.test("statut DRAFT", function () { pm.expect(q.status).to.eql("DRAFT"); });
+    language: text/javascript
+order: 1000

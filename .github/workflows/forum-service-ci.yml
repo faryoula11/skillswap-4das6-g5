@@ -1,0 +1,98 @@
+# CI de forum-service : tests à chaque modification, puis construction et essai de l'image Docker.
+# Se lance seulement quand le module (ou ce fichier) change, ou à la main (onglet Actions).
+name: forum-service CI
+
+on:
+  push:
+    paths:
+      - "Backend/forum-service/**"
+      - ".github/workflows/forum-service-ci.yml"
+  pull_request:
+    paths:
+      - "Backend/forum-service/**"
+      - ".github/workflows/forum-service-ci.yml"
+  workflow_dispatch:
+
+# Le workflow lit le code, il n'écrit rien dans le dépôt
+permissions:
+  contents: read
+
+# Un nouveau push annule l'exécution précédente de la même branche
+concurrency:
+  group: forum-service-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Compilation et tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Backend/forum-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+          cache-dependency-path: Backend/forum-service/pom.xml
+      - name: Lancer les tests (base H2 en mémoire, sans Eureka ni RabbitMQ)
+        run: mvn -B -ntp verify
+      - name: Garder les rapports de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-tests-forum
+          path: Backend/forum-service/target/surefire-reports/
+          retention-days: 7
+
+  docker:
+    name: Image Docker et métriques
+    needs: tests   # pas d'image si un test échoue
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      # Base MySQL jetable, comme dans docker-compose
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: forum_db
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire l'image
+        run: docker build -t forum-service:${{ github.sha }} Backend/forum-service
+      - name: Démarrer le conteneur et vérifier l'API et les métriques
+        # Le service est seul ici : pas d'Eureka, de Config Server ni de RabbitMQ
+        run: |
+          docker run -d --name forum --network host \
+            -e DB_HOST=127.0.0.1 -e DB_PASSWORD=root \
+            -e EUREKA_CLIENT_ENABLED=false -e SPRING_CLOUD_CONFIG_ENABLED=false \
+            -e SPRING_RABBITMQ_LISTENER_SIMPLE_AUTO_STARTUP=false \
+            forum-service:${{ github.sha }}
+          for i in $(seq 1 40); do
+            if curl -fs http://localhost:8086/actuator/health > /dev/null; then break; fi
+            sleep 3
+          done
+          curl -fsS http://localhost:8086/actuator/health | grep '"UP"'
+          # Chaque réponse est gardée dans une variable : un message clair dit quelle vérification échoue
+          docs=$(curl -fsS http://localhost:8086/v3/api-docs)
+          echo "api-docs : ${docs:0:200}"
+          if [[ "$docs" != *"/api/forum/topics"* ]]; then echo "ECHEC : /api/forum/topics absent de /v3/api-docs"; exit 1; fi
+          metrics=$(curl -fsS http://localhost:8086/actuator/prometheus)
+          echo "$metrics" | grep '^forum_' || true
+          if [[ "$metrics" != *"forum_topics_total"* ]]; then echo "ECHEC : métrique forum_topics_total absente"; exit 1; fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8086/api/forum/topics \
+            -H 'Content-Type: application/json' -d '{"title":"Test CI","content":"Sans jeton","skillId":1}')
+          echo "Publication sans jeton : HTTP $code"
+          test "$code" = 401
+      - name: Afficher les logs si échec
+        if: failure()
+        run: docker logs forum

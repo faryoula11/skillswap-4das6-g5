@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{baseUrl}}/api/quizzes/{{errQuizId}}/questions"
+method: POST
+headers:
+  X-User-Id: "{{owner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "content": "Question invalide",
+      "points": 1,
+      "options": [
+        {
+          "label": "A",
+          "correct": false
+        },
+        {
+          "label": "B",
+          "correct": false
+        }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 400", function () { pm.response.to.have.status(400); });
+    language: text/javascript
+order: 4000

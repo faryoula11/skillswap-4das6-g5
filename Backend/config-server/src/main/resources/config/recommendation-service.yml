@@ -1,0 +1,17 @@
+# Configuration centralisée pour MS7 recommendation-service
+server:
+  port: 8087
+
+spring:
+  neo4j:
+    uri: ${NEO4J_URI:bolt://localhost:7687}
+    authentication:
+      username: ${NEO4J_USERNAME:neo4j}
+      password: ${NEO4J_PASSWORD:skillswap123}
+
+info:
+  app:
+    name: recommendation-service
+    description: SkillSwap MS7 - Recommandations par graphe Neo4j
+    version: 1.0.0
+    coordinator: Amal Jemli (4DAS6 - Groupe 5)

@@ -1,0 +1,42 @@
+:host { display: grid; gap: var(--space-4); }
+
+.admin-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.admin-head h3 { margin: 0; }
+.subtitle { margin: var(--space-1) 0 0; color: var(--color-muted); font-size: .92rem; }
+
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4); }
+.stat { display: grid; gap: var(--space-1); }
+.stat span { font-size: .9rem; font-weight: 650; }
+.stat strong { font-family: var(--font-heading); font-size: 2rem; letter-spacing: -.05em; }
+.stat small { color: var(--color-muted); font-size: .84rem; }
+.peach { background: var(--color-peach); border: 0; }
+
+.create-box h3 { margin: 0 0 var(--space-3); }
+.inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.grow { flex: 1 1 240px; }
+
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); }
+.notice p { flex: 1 1 220px; margin: 0; font-weight: 650; }
+.failure { border-color: var(--color-danger); }
+.failure app-credit-icon { color: var(--color-danger); }
+
+.wallet-row { display: grid; gap: var(--space-3); }
+.row-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.row-user { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.row-user code { font-size: .95rem; font-weight: 700; }
+.row-balance { font-family: var(--font-heading); font-size: 1.45rem; letter-spacing: -.04em; }
+.row-meta { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); color: var(--color-muted); font-size: .88rem; }
+.row-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.danger-btn { color: var(--color-danger); border-color: var(--color-danger); }
+
+.adjust-panel { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3);
+  padding: var(--space-4); background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-button); }
+
+.inspected { display: grid; gap: var(--space-3); }
+.mini-list { display: grid; gap: var(--space-2); }
+.mini-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); }
+.mini-row:last-child { border-bottom: 0; }
+.mini-desc { flex: 1 1 200px; }
+.muted { color: var(--color-muted); margin: 0; }
+
+.pager { display: flex; justify-content: space-between; gap: var(--space-3); }

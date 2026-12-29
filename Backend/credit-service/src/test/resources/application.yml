@@ -1,0 +1,29 @@
+spring:
+  # Pas de Config Server pendant les tests
+  cloud:
+    config:
+      enabled: false
+      import-check:
+        enabled: false
+  datasource:
+    url: jdbc:h2:mem:credit_test_db;MODE=MySQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  rabbitmq:
+    listener:
+      simple:
+        auto-startup: false
+
+eureka:
+  client:
+    enabled: false
+    register-with-eureka: false
+    fetch-registry: false
+
+# Pas de tâche planifiée pendant les tests (l'expiration est testée en appelant le service directement)
+credit:
+  hold-expiry:
+    enabled: false

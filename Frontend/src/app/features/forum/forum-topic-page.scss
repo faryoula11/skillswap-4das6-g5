@@ -1,0 +1,47 @@
+/* Page d'un sujet : réutilise les variables et classes de src/styles.scss. */
+:host { display: grid; gap: var(--space-4); width: min(100%, 860px); margin-inline: auto; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.back { justify-self: start; color: var(--color-primary); font-weight: 700; }
+.back:hover { text-decoration: underline; }
+
+.question { display: grid; gap: var(--space-3); }
+.question h1 { margin: 0; font-size: clamp(1.6rem, 3vw, 2.2rem); letter-spacing: -.05em; line-height: 1.15; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.who { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-2); color: var(--color-muted); font-size: .88rem; }
+.content { margin: 0; line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; }
+.linked { margin: 0; padding: 10px 14px; border-radius: var(--radius-button); background: var(--color-peach); font-size: .88rem; font-weight: 650; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.tools.small .button { min-height: 38px; padding: 8px 14px; font-size: .86rem; }
+.button.danger { color: var(--color-danger); border-color: var(--color-danger); }
+
+.avatar { display: grid; place-items: center; flex: 0 0 auto; width: 32px; height: 32px; border-radius: 50%; font-weight: 800; font-size: .74rem; background: var(--color-lavender); }
+.avatar.lime { background: var(--color-lime); } .avatar.peach { background: var(--color-peach); }
+.avatar.ink { color: white; background: var(--color-ink); }
+
+.notice { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-5); background: var(--color-lime); border: 0; }
+.notice.failure { background: var(--color-peach); }
+.notice p { flex: 1; margin: 0; font-weight: 650; }
+.close { width: 34px; height: 34px; border-radius: 50%; border: 0; background: white; font-size: 1.2rem; cursor: pointer; }
+.report, .reply { display: grid; gap: var(--space-3); }
+
+.answers-title { margin-top: var(--space-3); }
+.answer { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: var(--space-4); }
+.answer.best { background: var(--color-lime); border: 0; }
+.vote { display: grid; justify-items: center; align-content: start; gap: 2px; }
+.vote button { width: 38px; height: 34px; border: 1px solid var(--color-border); border-radius: var(--radius-small); background: white; font-weight: 800; cursor: pointer; }
+.vote button:hover { color: var(--color-primary); border-color: var(--color-primary); }
+.vote button[aria-disabled='true'] { opacity: .45; cursor: not-allowed; }
+.vote b { font-family: var(--font-heading); font-size: 1.4rem; }
+.body { display: grid; gap: var(--space-2); }
+.body .expert { background: white; }
+.best-badge { color: white; background: var(--color-ink); }
+.muted { color: var(--color-muted); font-size: .84rem; }
+.link { border: 0; background: none; padding: 6px 4px; color: var(--color-muted); font-weight: 700; cursor: pointer; }
+.link:hover { color: var(--color-primary); } .link.danger:hover { color: var(--color-danger); }
+
+.state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.state p { flex: 1 1 220px; margin: 0; font-weight: 650; }
+.skeleton { height: 140px; background: var(--color-border); border: 0; animation: pulse 1.4s ease-in-out infinite alternate; }
+.skeleton.big { height: 220px; }
+@keyframes pulse { from { opacity: .7; } to { opacity: .35; } }
+@media (max-width: 560px) { .answer { grid-template-columns: 1fr; } .vote { grid-auto-flow: column; justify-content: start; } }

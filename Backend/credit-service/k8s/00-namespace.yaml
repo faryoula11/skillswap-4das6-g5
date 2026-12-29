@@ -1,0 +1,8 @@
+# Espace de noms commun aux microservices SkillSwap
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: skillswap
+  labels:
+    app.kubernetes.io/part-of: skillswap
+    team: 4das6-g5

@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/api/quizzes"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "skillId": 1,
+      "title": "Sans identite"
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 401", function () { pm.response.to.have.status(401); });
+    language: text/javascript
+order: 6000

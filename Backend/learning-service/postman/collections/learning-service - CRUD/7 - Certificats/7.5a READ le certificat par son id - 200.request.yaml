@@ -1,0 +1,13 @@
+$kind: http-request
+name: "7.5a READ le certificat par son id -> 200"
+url: "{{baseUrl}}/api/certificates/{{certificateId}}"
+method: GET
+headers:
+  X-User-Id: "{{learner}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+      pm.test("meme code", function () { pm.expect(pm.response.json().code).to.eql(pm.collectionVariables.get("certificateCode")); });
+    language: text/javascript
+order: 5500

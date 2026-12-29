@@ -1,0 +1,11 @@
+$kind: http-request
+name: 1.2 READ un quiz (createur) -> 200
+url: "{{baseUrl}}/api/quizzes/{{quizId}}"
+method: GET
+headers:
+  X-User-Id: "{{owner}}"
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+    language: text/javascript
+order: 2000

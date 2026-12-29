@@ -1,0 +1,72 @@
+# Base de learning-service, partagee par toutes ses instances
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: learning-db
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 500Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: learning-db
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # jamais deux PostgreSQL sur le meme volume
+  selector:
+    matchLabels:
+      app: learning-db
+  template:
+    metadata:
+      labels:
+        app: learning-db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: learningdb
+            - name: POSTGRES_USER
+              value: learning
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:   # cree par demo.sh
+                  name: learning-db
+                  key: password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "learning", "-d", "learningdb"]
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: learning-db
+---
+# Nom DNS interne : learning-db:5432 (pas d'acces depuis l'exterieur)
+apiVersion: v1
+kind: Service
+metadata:
+  name: learning-db
+spec:
+  selector:
+    app: learning-db
+  ports:
+    - port: 5432

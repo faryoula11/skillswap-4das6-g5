@@ -1,0 +1,49 @@
+sequenceDiagram
+    autonumber
+    actor M as Membre
+    participant F as Front Angular
+    participant K as Keycloak
+    participant G as API Gateway (8090)
+    participant E as Eureka
+    participant FS as forum-service (8086)
+    participant SK as skill-service
+    participant EX as exchange-service
+    participant DB as MySQL forum_db
+    participant R as RabbitMQ (skillswap.events)
+    participant REC as recommendation-service
+
+    M->>F: Clique « Poser une question »
+    F->>K: Connexion (si besoin)
+    K-->>F: Jeton JWT (rôle USER)
+    M->>F: Titre, contenu, compétence, échange lié (facultatif)
+    F->>G: POST /api/forum/topics + Bearer JWT
+    G->>G: Vérifie le JWT (signature Keycloak)
+    G->>E: Où est FORUM-SERVICE ? (lb://)
+    E-->>G: Adresse d'une instance
+    G->>FS: POST /api/forum/topics
+    FS->>FS: Valide le corps (@Valid) et lit l'utilisateur dans le JWT
+    FS->>SK: OpenFeign GET /api/skills/{skillId} (via Eureka)
+    alt Compétence trouvée
+        SK-->>FS: 200 { id, name }
+    else Compétence inconnue
+        SK-->>FS: 404
+        FS-->>G: 404 Problem Details
+        G-->>F: 404 « Compétence introuvable »
+    else skill-service arrêté
+        SK--xFS: Pas de réponse
+        FS-->>G: 503 Problem Details
+        G-->>F: 503 « Service momentanément indisponible »
+    end
+    opt Question liée à un échange
+        FS->>EX: OpenFeign GET /api/exchanges/{id}
+        EX-->>FS: Participants, compétence, statut
+        FS->>FS: Membre participant ? même compétence ? (sinon 403 / 409)
+    end
+    FS->>DB: INSERT topic (auteur, nom, compétence)
+    DB-->>FS: id du sujet
+    FS--)R: Publie forum.topic.created
+    FS-->>G: 201 Created (TopicResponse)
+    G-->>F: 201 Created
+    F-->>M: Le sujet apparaît en tête du fil
+    R--)REC: forum.topic.created
+    REC->>REC: Ajoute le lien ASKED_ABOUT dans Neo4j (meilleures recommandations)

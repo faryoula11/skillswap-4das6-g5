@@ -1,0 +1,126 @@
+<div class="toolbar">
+  <h2 class="section-title">{{ quiz()?.title ?? (quizId() === null ? 'Nouveau quiz' : 'Quiz') }}</h2>
+  <div class="actions">
+    @if (quiz(); as quiz) { <span class="badge {{ quizStatus[quiz.status].badge }}">{{ quizStatus[quiz.status].label }}</span> }
+    <button class="button button-secondary" type="button" (click)="closed.emit()">← Retour à la gestion</button>
+  </div>
+</div>
+@if (notice(); as message) { <app-learning-notice [notice]="message" (closed)="notice.set(null)" /> }
+
+@if (loadError(); as message) {
+  <app-exchange-state kind="error" heading="Ce quiz n'a pas pu être ouvert" [message]="message">
+    <button class="button button-primary" type="button" (click)="load()">Réessayer</button>
+  </app-exchange-state>
+} @else if (quizId() !== null && !quiz()) {
+  <app-exchange-state kind="loading" heading="Chargement du quiz…" />
+} @else {
+  <form class="card form" [formGroup]="form" (ngSubmit)="save()">
+    <div class="fields">
+      <div class="field">
+        <label class="field-label" for="quiz-title">Titre</label>
+        <input class="input" id="quiz-title" formControlName="title" maxlength="150">
+        @if (form.controls.title.touched && form.controls.title.invalid) { <p class="field-error">3 à 150 caractères.</p> }
+      </div>
+      <div class="field">
+        <label class="field-label" for="quiz-skill">Compétence</label>
+        @if (skills()?.length) {
+          <select class="input" id="quiz-skill" formControlName="skillId">
+            <option [ngValue]="null">Choisir une compétence</option>
+            @for (skill of skills(); track skill.id) { <option [ngValue]="skill.id">{{ skill.name }}</option> }
+          </select>
+        } @else {
+          <input class="input" id="quiz-skill" type="number" min="1" formControlName="skillId" placeholder="Numéro de la compétence">
+        }
+        @if (form.controls.skillId.touched && form.controls.skillId.invalid) { <p class="field-error">La compétence est obligatoire.</p> }
+      </div>
+      <div class="field">
+        <label class="field-label" for="quiz-score">Seuil de réussite (%)</label>
+        <input class="input" id="quiz-score" type="number" min="1" max="100" formControlName="passingScore">
+        @if (form.controls.passingScore.touched && form.controls.passingScore.invalid) { <p class="field-error">Entre 1 et 100.</p> }
+      </div>
+    </div>
+    <div class="field">
+      <label class="field-label" for="quiz-description">Description (facultative)</label>
+      <textarea class="input" id="quiz-description" formControlName="description" maxlength="1000"></textarea>
+    </div>
+    @if (editable()) {
+      <div class="actions">
+        <button class="button button-primary" type="submit" [disabled]="running()">{{ quiz() ? 'Enregistrer' : 'Créer le brouillon' }}</button>
+      </div>
+    } @else { <p class="muted">Un quiz publié ou archivé n'est plus modifiable.</p> }
+  </form>
+
+  @if (quiz(); as quiz) {
+    <div class="toolbar">
+      <h2 class="section-title">{{ countLabel(quiz.questions.length, 'question') }}</h2>
+      @if (editable()) {
+        <div class="actions">
+          <button class="button button-secondary" type="button" (click)="openQuestion(null)">+ Ajouter une question</button>
+          <button class="button button-primary" type="button" [disabled]="running() || !quiz.questions.length" (click)="publish(quiz)">Publier le quiz</button>
+        </div>
+      }
+    </div>
+
+    @for (question of quiz.questions; track question.id; let index = $index) {
+      <article class="card stack">
+        <div class="row">
+          <div class="text">
+            <h3>{{ index + 1 }}. {{ question.content }}</h3>
+            <p class="muted">{{ countLabel(question.points, 'point') }}</p>
+          </div>
+          @if (editable()) {
+            <div class="actions">
+              @if (deletingQuestion() === question.id) {
+                <span role="alert">Supprimer cette question ?</span>
+                <button class="button button-secondary danger" type="button" [disabled]="running()" (click)="deleteQuestion(question.id)">Oui, supprimer</button>
+                <button class="button button-secondary" type="button" (click)="deletingQuestion.set(null)">Non</button>
+              } @else {
+                <button class="button button-secondary" type="button" [attr.aria-label]="'Modifier la question ' + (index + 1)" (click)="openQuestion(question)">Modifier</button>
+                <button class="button button-secondary danger" type="button" [attr.aria-label]="'Supprimer la question ' + (index + 1)" (click)="deletingQuestion.set(question.id)">Supprimer</button>
+              }
+            </div>
+          }
+        </div>
+        <ul>
+          @for (option of question.options; track option.id) {
+            <li [class.correct]="option.correct">{{ option.label }} @if (option.correct) { <span class="badge badge-success">Bonne réponse</span> }</li>
+          }
+        </ul>
+      </article>
+    }
+
+    @if (questionEditing(); as target) {
+      <form class="card form question-form" [formGroup]="questionForm" (ngSubmit)="saveQuestion()">
+        <h3>{{ target === 'new' ? 'Nouvelle question' : 'Modifier la question' }}</h3>
+        <div class="field">
+          <label class="field-label" for="question-content">Énoncé</label>
+          <input #questionContent class="input" id="question-content" formControlName="content" maxlength="500">
+        </div>
+        <div class="field points">
+          <label class="field-label" for="question-points">Points (1 à 10)</label>
+          <input class="input" id="question-points" type="number" min="1" max="10" formControlName="points">
+        </div>
+        <fieldset formArrayName="options">
+          <legend class="field-label">Réponses : coche les bonnes</legend>
+          @for (option of questionForm.controls.options.controls; track option; let index = $index) {
+            <div class="option" [formGroupName]="index">
+              <input type="checkbox" formControlName="correct" [attr.aria-label]="'Réponse ' + (index + 1) + ' correcte'">
+              <input class="input" formControlName="label" maxlength="300" [attr.aria-label]="'Réponse ' + (index + 1)" [placeholder]="'Réponse ' + (index + 1)">
+              <button class="button button-secondary" type="button" [disabled]="questionForm.controls.options.length <= minOptions"
+                [attr.aria-label]="'Retirer la réponse ' + (index + 1)" (click)="removeOption(index)">×</button>
+            </div>
+          }
+        </fieldset>
+        @if (questionForm.touched && questionForm.invalid) {
+          <p class="field-error" role="alert">{{ questionForm.controls.options.hasError('mixedAnswers')
+            ? 'Il faut au moins une bonne et une mauvaise réponse.' : "Remplis l'énoncé, les points et toutes les réponses." }}</p>
+        }
+        <div class="actions">
+          <button class="button button-primary" type="submit" [disabled]="running()">Enregistrer la question</button>
+          <button class="button button-secondary" type="button" [disabled]="questionForm.controls.options.length >= maxOptions" (click)="addOption()">+ Réponse</button>
+          <button class="button button-secondary" type="button" (click)="questionEditing.set(null)">Annuler</button>
+        </div>
+      </form>
+    }
+  }
+}

@@ -1,0 +1,11 @@
+$kind: http-request
+name: "7.11 VERIFY apres revocation -> valid false"
+url: "{{baseUrl}}/api/certificates/verify/{{certificateCode}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+      pm.test("plus valide", function () { pm.expect(pm.response.json().valid).to.eql(false); });
+    language: text/javascript
+order: 11000

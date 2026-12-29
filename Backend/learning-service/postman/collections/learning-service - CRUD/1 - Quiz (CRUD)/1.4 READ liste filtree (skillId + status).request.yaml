@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/api/quizzes?skillId=1&status=DRAFT&page=0&size=10"
+method: GET
+queryParams:
+  skillId: "1"
+  status: DRAFT
+  page: "0"
+  size: "10"
+scripts:
+  - type: afterResponse
+    code: pm.test("Statut 200", function () { pm.response.to.have.status(200); });
+    language: text/javascript
+order: 4000

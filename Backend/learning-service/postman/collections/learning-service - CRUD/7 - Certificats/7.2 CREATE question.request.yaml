@@ -1,0 +1,27 @@
+$kind: http-request
+name: "7.2 CREATE question -> 201"
+url: "{{baseUrl}}/api/quizzes/{{certQuizId}}/questions"
+method: POST
+headers:
+  X-User-Id: "{{owner}}"
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "content": "Quelle annotation demarre une application Spring Boot ?",
+      "points": 1,
+      "options": [
+        { "label": "@SpringBootApplication", "correct": true },
+        { "label": "@EnableEverything", "correct": false }
+      ]
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Statut 201", function () { pm.response.to.have.status(201); });
+      const q = pm.response.json();
+      pm.collectionVariables.set("certQuestionId", q.id);
+      pm.collectionVariables.set("certCorrectOptionId", q.options[0].id);
+    language: text/javascript
+order: 2000
