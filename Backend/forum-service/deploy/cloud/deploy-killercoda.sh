@@ -34,7 +34,7 @@ echo -n "1. Health Actuator : "
 curl -fsS "$BASE/actuator/health" | grep -o '"status":"UP"' | head -n 1
 
 echo -n "2. Lecture publique des sujets (/api/forum/topics) : "
-curl -fsS "$BASE/api/forum/topics" | grep -q '"content"' && echo "OK"
+curl -fsS "$BASE/api/forum/topics" | grep '"content"' > /dev/null && echo "OK"
 
 echo -n "3. Règles lues dans le Config Server (/api/forum/rules) : "
 curl -fsS "$BASE/api/forum/rules"; echo
@@ -46,10 +46,10 @@ echo "$CODE (attendu: 401)"
 test "$CODE" = "401"
 
 echo -n "5. Swagger OpenAPI : "
-curl -fsS "$BASE/v3/api-docs" | grep -q "/api/forum/topics" && echo "OK"
+curl -fsS "$BASE/v3/api-docs" | grep "/api/forum/topics" > /dev/null && echo "OK"
 
 echo "6. Métriques métier Prometheus :"
-curl -fsS "$BASE/actuator/prometheus" | grep -E '^forum_(topics|reports)_' | head -n 4
+curl -fsS "$BASE/actuator/prometheus" | grep -E '^forum_(topics|reports)_'
 
 echo ""
 echo "=========================================================================="

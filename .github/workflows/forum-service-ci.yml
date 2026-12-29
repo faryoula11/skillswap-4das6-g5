@@ -82,8 +82,8 @@ jobs:
             sleep 3
           done
           curl -fsS http://localhost:8086/actuator/health | grep '"UP"'
-          curl -fsS http://localhost:8086/v3/api-docs | grep -q '/api/forum/topics'
-          curl -fsS http://localhost:8086/actuator/prometheus | grep -q 'forum_topics_created_total'
+          curl -fsS http://localhost:8086/v3/api-docs | grep '/api/forum/topics' > /dev/null
+          curl -fsS http://localhost:8086/actuator/prometheus | grep 'forum_topics_created_total' > /dev/null
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8086/api/forum/topics \
             -H 'Content-Type: application/json' -d '{"title":"Test CI","content":"Sans jeton","skillId":1}')
           echo "Publication sans jeton : HTTP $code"
