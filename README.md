@@ -1,12 +1,8 @@
 # SkillSwap — Plateforme d'Échange de Compétences par Crédits-Temps
 
-**MS3 · Exchange** — [Démonstration et tests](Documentation/DossierTechnique/Exchange.md) · [Postman](Documentation/MS3-Exchange.postman_collection.json) · [Séquences](Documentation/Diagrams/Exchange-validation.md) · [Swagger via la Gateway](http://localhost:8090/swagger-ui/index.html)
-
-La pile complète démarre depuis la racine avec `docker compose up -d --build` ou depuis `Backend/` avec Docker Compose 2.20 ou ultérieur. Le fichier dans Backend inclut la définition commune pour conserver les mêmes services, volumes et chemins de construction. Utiliser un seul point d’entrée.
-
 Mini-projet du module **Applications Web Distribuées (MT-41)** · **ESPRIT** · Classe **4DAS6 – Groupe 5** · Année universitaire 2026-2027
 
-> **Branche active : `integration-feriel-molka-amal-emna`**
+> **Version finale (Validation 2) : branche `main`, tag `v2.0`** — intégration réalisée sur la branche `integration-feriel-molka-amal-emna`, puis fusionnée dans `main`.
 > Intégration complète des **7 microservices métier** (`learning-service`, `skill-service`, `exchange-service`, `credit-service`, `review-service`, `forum-service`, `recommendation-service`) et du **Frontend Angular 21** derrière **`ApiGatewayE` (`:8090`)**, **`discovery-service` / Eureka (`:8761`)**, **Keycloak OAuth2/JWT (`:8180`, realm `skillswap`)** et **RabbitMQ (`skillswap.events`)**, avec **Swagger UI centralisé** et **Docker Compose global**.
 
 ---
@@ -61,7 +57,7 @@ Frontend Angular 21 (:4200) / Swagger Unifié (:8090/swagger-ui.html)
 | **`review-service`** | Avis, notes et publication asynchrone `review.created` / `review.deleted` | **`8085`** | **MySQL** `review_db` (`:3306`) | **Malek Massoudi** | ✅ Intégré & testé |
 | **`forum-service`** | Forum Q/R par compétence : sujets, réponses, votes, meilleure réponse, signalements, badge expert | **`8086`** | **MySQL** `forum_db` (`:3306`) | **Wiem Jlassi** | ✅ Intégré & testé |
 | **`recommendation-service`** | Service commun de recommandation (filtrage collaboratif + meilleurs enseignants + stats) | **`8087`** | **Neo4j** (`:7687`) · Python/FastAPI | Toute l'équipe *(coord. Amal)* | ✅ Intégré & testé (8 tests pytest) |
-| **`Frontend`** | Application Angular 21 (9 pages métier + vérification certificat) | **`4200`** | Angular 21 / Nginx | Feryel & Équipe | ✅ Intégré & testé (151 tests Vitest) |
+| **`Frontend`** | Application Angular 21 (9 pages métier + vérification certificat) | **`4200`** | Angular 21 / Nginx | Feryel & Équipe | ✅ Intégré & testé (152 tests Vitest) |
 
 > **Note périmètre :** Conformément au retour de l'enseignante en validation de conception, `user-service` (identité portée directement par Keycloak) et `notification-service` ont été retirés de l'architecture cible.
 
@@ -72,15 +68,15 @@ Frontend Angular 21 (:4200) / Swagger Unifié (:8090/swagger-ui.html)
 | Service cible (Eureka) | Préfixes routés | OpenAPI via Gateway | Sécurité Gateway |
 |---|---|---|---|
 | `SKILL-SERVICE` (`:8082`) | `/api/skills/**`, `/api/categories/**`, `/api/user-skills/**` | `/skill/v3/api-docs` | `GET /api/categories/**`, `/api/skills`, `/api/skills/{id}`, `/api/skills/{id}/path`, `/api/skills/market-radar` publics ; écritures, `/stats`, `/duplicates`, `/stale-offers` (`ADMIN`) et `/api/user-skills/**` protégés JWT |
-| `EXCHANGE-SERVICE` (`:8083`) | `/api/exchanges/**`, `/api/training-sessions/**`, `/api/auth/**` | `/exchange/v3/api-docs` | Protégé JWT Keycloak |
+| `EXCHANGE-SERVICE` (`:8083`) | `/api/exchanges/**`, `/api/training-sessions/**` | `/exchange/v3/api-docs` | Protégé JWT Keycloak |
 | `CREDIT-SERVICE` (`:8084`) | `/api/credits/**` | `/credit/v3/api-docs` | Protégé JWT Keycloak |
 | `REVIEW-SERVICE` (`:8085`) | `/api/reviews/**` | `/review/v3/api-docs` | Protégé JWT Keycloak |
-| `FORUM-SERVICE` (`:8086`) | `/api/forum/**` | `/forum/v3/api-docs` | `GET /api/forum/topics/**` et `/api/forum/stats` publics ; écritures et `/api/forum/admin/**` (`ADMIN`) protégés JWT |
+| `FORUM-SERVICE` (`:8086`) | `/api/forum/**` | `/forum/v3/api-docs` | `GET /api/forum/topics/**`, `/api/forum/stats` et `/api/forum/rules` publics ; écritures et `/api/forum/admin/**` (`ADMIN`) protégés JWT |
 | `LEARNING-SERVICE` (`:8081`) | `/api/quizzes/**`, `/api/questions/**`, `/api/attempts/**`, `/api/progress/**`, `/api/badges/**`, `/api/certificates/**` | `/learning/v3/api-docs` | Protégé JWT Keycloak |
 | `RECOMMENDATION-SERVICE` (`:8087`) | `/api/recommendations/**` | `/recommendation/v3/api-docs` | Protégé JWT Keycloak (`USER`/`ADMIN`, `/stats` réservé `ADMIN`) |
 
 **Portail Swagger UI centralisé :** http://localhost:8090/swagger-ui.html
-*(Sélectionner **`Exchange Service`**, **`Credit Service`** ou **`Skill Service`** dans le menu déroulant en haut à droite, puis cliquer sur **Authorize** avec Keycloak OAuth2 PKCE.)*
+*(Sélectionner le service dans le menu déroulant en haut à droite — `Exchange`, `Credit`, `Skill`, `Learning`, `Recommendation`, `Forum` ou `Review Service` — puis cliquer sur **Authorize** avec Keycloak OAuth2 PKCE.)*
 
 ---
 
@@ -120,6 +116,8 @@ Frontend Angular 21 (:4200) / Swagger Unifié (:8090/swagger-ui.html)
    * **`recommendation-service`** (`Backend/recommendation-service` → FastAPI + Neo4j, port **`8087`**)
 
 ### Lancement complet en une seule commande (Docker Compose global)
+La pile complète démarre depuis la racine avec `docker compose up -d --build` ou depuis `Backend/` avec Docker Compose 2.20 ou ultérieur. Le fichier dans Backend inclut la définition commune pour conserver les mêmes services, volumes et chemins de construction. Utiliser un seul point d’entrée.
+
 Un fichier [`docker-compose.yml`](docker-compose.yml) à la racine du dépôt *(placé à la racine afin de construire conjointement `./Backend/*`, `./Frontend` et monter `./infra/`)* orchestre l'ensemble des **18 conteneurs** (MySQL avec [`infra/mysql/init.sql`](infra/mysql/init.sql), PostgreSQL, RabbitMQ, Neo4j, Keycloak avec [`infra/keycloak/skillswap-realm.json`](infra/keycloak/skillswap-realm.json), Eureka, Config Server avec montage live `file:/config`, API Gateway, les 7 microservices métier, le Frontend Angular servi par Nginx, ainsi que **Prometheus** et **Grafana**) :
 
 ```powershell
@@ -135,12 +133,12 @@ docker compose down
 
 * **Application Angular** : http://localhost:4200 *(comptes prêts : `amal` / `amal123` en `ADMIN`+`USER`, `learner` / `learner123`, `teacher` / `teacher123`, `molka` / `molka123`)*
 * **Swagger unifié Gateway (OAuth2 + Bearer JWT)** : http://localhost:8090/swagger-ui.html
-* **Monitoring Grafana & Prometheus** : http://localhost:3000 (`admin`/`admin`, dashboard `skill-service` pré-chargé) · http://localhost:9090/targets
+* **Monitoring Grafana & Prometheus** : http://localhost:3000 (`admin`/`admin`, un tableau de bord pré-chargé par service : skill, learning, exchange, credit, review, forum) · http://localhost:9090/targets
 * **Eureka** : http://localhost:8761 · **Config Server** : http://localhost:8888 · **Keycloak** : http://localhost:8180 (`admin`/`admin`) · **RabbitMQ** : http://localhost:15672 (`guest`/`guest`) · **Neo4j** : http://localhost:7474 (`neo4j`/`skillswap123`)
 
 ---
 
-## 4bis. Valeur ajoutée DevOps, Monitoring, CI/CD, Kubernetes & Cloud (`skill-service` / `learning-service` / `forum-service` / `credit-service` / `exchange-service`)
+## 4bis. Valeur ajoutée DevOps, Monitoring, CI/CD, Kubernetes & Cloud (`skill-service` / `learning-service` / `forum-service` / `credit-service` / `exchange-service` / `review-service`)
 
 | Axe | Implémentation | Emplacement |
 |---|---|---|
@@ -177,6 +175,15 @@ docker compose down
 | **CI GitHub Actions** | Vérification du Compose, de Prometheus et de Grafana, tests Maven avec PostgreSQL et RabbitMQ temporaires, build de l'image Docker | [`.github/workflows/exchange-service-ci.yml`](.github/workflows/exchange-service-ci.yml) |
 | **Config Server + refresh** | Message lu dans le Config Server (`GET /api/exchanges/welcome`), rechargé sans redémarrage par `POST /api/exchanges/admin/refresh` (ADMIN, via la Gateway) | [`config/exchange-service.yml`](Backend/config-server/src/main/resources/config/exchange-service.yml) |
 
+Documentation complète d'exchange-service : [Démonstration et tests](Documentation/DossierTechnique/Exchange.md) · [Postman](Documentation/MS3-Exchange.postman_collection.json) · [Séquences](Documentation/Diagrams/Exchange-validation.md) · [Swagger via la Gateway](http://localhost:8090/swagger-ui/index.html)
+
+**`review-service` (MS5)** — Malek Massoudi
+
+| Axe | Implémentation | Emplacement |
+|---|---|---|
+| **Monitoring Prometheus + Grafana** | Métriques métier Micrometer : avis créés et supprimés, avis enregistrés, note moyenne (`skillswap.reviews.*`) + tableau Grafana « Review Service » | [`infra/monitoring/grafana/dashboards/review-service-dashboard.json`](infra/monitoring/grafana/dashboards/review-service-dashboard.json) |
+| **CI GitHub Actions** | Tests unitaires de `ReviewService`, puis build de l'image Docker et test de fumée (santé, métriques, Swagger, `401` sans jeton) | [`.github/workflows/review-service-ci.yml`](.github/workflows/review-service-ci.yml) |
+
 ---
 
 ## 5. Vérification & Tests rapides
@@ -184,8 +191,8 @@ docker compose down
 ### URLs principales
 | Vérification | URL | Résultat attendu |
 |---|---|---|
-| **Eureka Dashboard** | http://localhost:8761 | `APIGATEWAYE`, `SKILL-SERVICE`, `EXCHANGE-SERVICE`, `CREDIT-SERVICE` en **`UP`** |
-| **Swagger unifié Gateway** | http://localhost:8090/swagger-ui.html | Menu avec `Exchange Service`, `Credit Service`, `Skill Service` + bouton **Authorize** Keycloak |
+| **Eureka Dashboard** | http://localhost:8761 | `APIGATEWAYE`, `CONFIG-SERVER` et les 7 microservices (`LEARNING`, `SKILL`, `EXCHANGE`, `CREDIT`, `REVIEW`, `FORUM`, `RECOMMENDATION-SERVICE`) en **`UP`** |
+| **Swagger unifié Gateway** | http://localhost:8090/swagger-ui.html | Menu avec les 7 microservices + bouton **Authorize** Keycloak |
 | **Catalogue public via Gateway** | http://localhost:8090/api/skills | `200 OK` (14 compétences initiales) |
 | **Forum public via Gateway** | http://localhost:8090/api/forum/topics | `200 OK` (liste paginée des sujets) |
 | **Catégories via Gateway** | http://localhost:8090/api/categories | `200 OK` (5 catégories initiales) |
@@ -194,7 +201,7 @@ docker compose down
 | **Actuator Health (`skill-service`)** | http://localhost:8082/actuator/health | `UP` (`db: MySQL`, `skillCatalog: READY` : 5 cat. / 14 skills) |
 | **Actuator Info & Metrics** | http://localhost:8082/actuator/info · `/actuator/metrics` | Infos service + métriques HTTP |
 | **Config Server** *(si lancé)* | http://localhost:8888/skill-service/default | JSON de configuration centralisée |
-| **RabbitMQ Web UI** *(si lancé)* | http://localhost:15672 (`guest` / `guest`) | Exchange `skillswap.events` + queue `skillswap.userskill.queue` |
+| **RabbitMQ Web UI** *(si lancé)* | http://localhost:15672 (`guest` / `guest`) | Exchange `skillswap.events` + une file par consommateur (`forum-service.queue`, `skill.review.queue`, `recommendation.*.queue`…) et leurs files mortes (DLQ) |
 
 ### Tests automatisés Maven (`skill-service`)
 ```powershell
@@ -214,7 +221,7 @@ Exécute **20 tests d'intégration** contre MySQL (`skill_db_test`) : catalogue 
 | **Communication inter-MS** | Appels REST isolés par service | **OpenFeign via Eureka (`lb://`)** + résilience (Resilience4j) **ET** bus asynchrone **RabbitMQ** (`skillswap.events`) | Découplage événementiel (`userskill.*`, `exchange.*`, `review.*`, `credit.*`, `forum.*`) + idempotence (`processed_events`). |
 | **Service partagé avancé (MS7)** | Conception théorique | **Python / FastAPI + Neo4j** (`recommendation-service`), enregistré dans Eureka, routé par Gateway et consommé par Angular | Filtrage collaboratif graphe + classement empirique des formateurs, complémentaire aux classements déclaratifs de `skill-service`. |
 | **Configuration centralisée** | Fichiers locaux `application.yml` | **Spring Cloud Config Server (`:8888`)** avec volume live `file:/config`, `@RefreshScope` et `POST /actuator/refresh` | Rechargement dynamique des propriétés sans redémarrage. |
-| **Déploiement & Front-end** | Lancement manuel par service, sans front intégré | **`docker-compose.yml` global (18 conteneurs)** + **Frontend Angular 21** complet (151 tests Vitest) | Lancement en 1 commande et démo métier de bout en bout. |
+| **Déploiement & Front-end** | Lancement manuel par service, sans front intégré | **`docker-compose.yml` global (18 conteneurs)** + **Frontend Angular 21** complet (152 tests Vitest) | Lancement en 1 commande et démo métier de bout en bout. |
 | **Valeur ajoutée DevOps** | Non présente en V1 | **Prometheus + Grafana** (dashboard pré-provisionné), **CI/CD GitHub Actions**, **Kubernetes** (`k8s/`), **Déploiement Cloud** (Codespaces Azure / KillerCoda / AWS) | Observabilité, intégration continue, haute disponibilité et déploiement cloud. |
 
 ### 6.1 Écarts par microservice
@@ -224,10 +231,10 @@ Exécute **20 tests d'intégration** contre MySQL (`skill_db_test`) : catalogue 
 | **MS1** (Emna) | `user-service` : profils des membres (H2) | **`learning-service`** : quiz, tentatives, badges et certificats (H2), certificat délivré seulement si l'échange est terminé (OpenFeign vers exchange + Resilience4j), révocation sur `userskill.deleted` | L'identité et le profil sont portés par Keycloak : un service de profils faisait doublon. |
 | **MS2** (Amal) | Catalogue + compétences déclarées (MySQL) | Même cœur + Cercles 2-way/3-way, Market Radar, endorsements et Top Mentors, annuaire des noms de membres, consommateur idempotent `review.*` | Enrichissement métier, mêmes responsabilités. |
 | **MS3** (Feryel) | Cycle de vie d'un échange, OpenFeign vers **user-service** et skill-service | Identifiants Keycloak (plus de user-service), vérification de l'offre via skill-service, **réservation des crédits à l'acceptation** (OpenFeign credit), séances avec double confirmation, publication fiable `exchange.completed` / `exchange.cancelled` via **outbox transactionnelle** | Suppression de user-service ; garantir qu'aucun événement n'est perdu. |
-| **MS4** (Molka) | Portefeuille, escrow, `POST /holds` appelé par exchange, création du portefeuille à la première connexion (identité Keycloak, pas de user-service) | Réservation sur `POST /api/credits/internal/holds` (eventId idempotent), libération / remboursement par événements avec **DLQ**, actions manuelles réservées à `ADMIN` / `credit_admin` | Pas de débit en double ; un membre ne peut pas se libérer des crédits lui-même. |
+| **MS4** (Molka) | Portefeuille, escrow, `POST /holds` appelé par exchange, création du portefeuille sur l'événement `user.registered` de user-service | Portefeuille créé à la première connexion (identité Keycloak, plus de user-service), réservation sur `POST /api/credits/internal/holds` (eventId idempotent), libération / remboursement par événements avec **DLQ**, actions manuelles réservées à `ADMIN` / `credit_admin` | Pas de débit en double ; un membre ne peut pas se libérer des crédits lui-même. |
 | **MS5** (Malek) | Base **H2**, éligibilité connue en consommant `exchange.completed` | Base **MySQL `review_db`**, éligibilité vérifiée en direct (OpenFeign `GET /api/exchanges/{id}` : échange terminé, vrai participant, bonne personne notée), publication `review.created` / `review.deleted` | Données persistantes en Docker ; contrôle au moment de l'avis. |
 | **MS6** (Wiem) | `notification-service` : notifications in-app et e-mails, 100 % événementiel | **`forum-service`** : questions / réponses par compétence (MySQL `forum_db`), OpenFeign vers skill et exchange, badge Expert alimenté par `userskill.*`, publication `forum.*`, modération ADMIN, métriques Prometheus, refresh de config | Retrait de notification-service après la V1 ; le forum apporte une vraie entraide entre membres et alimente MS7 (`ASKED_ABOUT`). |
-| **MS7** (équipe) | Conception théorique | **FastAPI + Neo4j**, 4 consommateurs (`userskill.*`, `exchange.completed`, `review.*`, `forum.topic.created`), JWT Keycloak, enregistré dans Eureka et routé par la Gateway | Service partagé réalisé et utilisé par le front (« Pour toi »). |
+| **MS7** (équipe) | Conception théorique | **FastAPI + Neo4j**, 5 consommateurs (`userskill.*`, `exchange.completed`, `review.*`, `forum.topic.created`, `credit.transferred` → relation `PAID`), JWT Keycloak, enregistré dans Eureka et routé par la Gateway | Service partagé réalisé et utilisé par le front (« Pour toi »). |
 
 Les diagrammes V2 (architecture globale et séquences par microservice) sont listés dans [`Documentation/Diagrams/README.md`](Documentation/Diagrams/README.md).
 
@@ -237,7 +244,7 @@ Les diagrammes V2 (architecture globale et séquences par microservice) sont lis
 
 ```text
 skillswap-4das6-g5/
-├── .github/workflows/           # Pipelines CI/CD GitHub Actions (skill-service, MS7, learning-service, forum-service, credit-service, exchange-service)
+├── .github/workflows/           # Pipelines CI/CD GitHub Actions (skill-service, MS7, learning-service, forum-service, credit-service, exchange-service, review-service)
 ├── Backend/
 │   ├── ApiGatewayE/             # API Gateway Spring Cloud WebFlux (:8090) + Swagger unifié
 │   ├── discovery-service/       # Serveur Eureka (:8761)
@@ -245,9 +252,9 @@ skillswap-4das6-g5/
 │   ├── config-server/           # Spring Cloud Config Server (:8888) + config/*.yml + Dockerfile
 │   ├── learning-service/        # MS1 · Emna Trabelsi (:8081) + k8s/
 │   ├── skill-service/           # MS2 · Amal Jemli (:8082 · MySQL + RabbitMQ + Keycloak + k8s/ + deploy/cloud/)
-│   ├── exchange-service/        # MS3 · Feryel Bassem (:8083 · PostgreSQL + Keycloak)
-│   ├── credit-service/          # MS4 · Molka Khlaifi (:8084 · MySQL + Keycloak)
-│   ├── review-service/          # MS5 · Malek Massoudi (:8085 · MySQL + Keycloak)
+│   ├── exchange-service/        # MS3 · Feryel Bassem (:8083 · PostgreSQL + RabbitMQ + Keycloak)
+│   ├── credit-service/          # MS4 · Molka Khlaifi (:8084 · MySQL + RabbitMQ + Keycloak + k8s/ + deploy/cloud/)
+│   ├── review-service/          # MS5 · Malek Massoudi (:8085 · MySQL + RabbitMQ + Keycloak)
 │   ├── forum-service/           # MS6 · Wiem Jlassi (:8086 · MySQL + RabbitMQ + OpenFeign + Keycloak + deploy/cloud/)
 │   └── recommendation-service/  # MS7 · Service commun Python/FastAPI + Neo4j (:8087)
 ├── Frontend/                    # Application Angular 21 (:4200 · Nginx)
@@ -258,6 +265,8 @@ skillswap-4das6-g5/
 ├── Documentation/
 │   ├── SkillSwap_V2_Postman_Collection.json  # Collection Postman globale V2 (Gateway + 7 MS)
 │   ├── skillswap-realm.json                  # Export du realm Keycloak
+│   ├── Keycloak-Realm.md                     # Documentation du realm Keycloak
+│   ├── MS3-Exchange.postman_collection.json  # Collection Postman d'exchange-service
 │   ├── DossierTechnique/                     # Dossiers techniques
 │   ├── Presentation/                         # Supports de soutenance
 │   └── Diagrams/                             # Architecture finale V2 + diagrammes de séquence
