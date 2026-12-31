@@ -100,6 +100,12 @@ public class SecurityConfig {
                         )
                         .permitAll()
 
+                        // Verification publique d'un certificat par son code (Learning Service)
+                        .pathMatchers(HttpMethod.GET,
+                                "/api/certificates/verify/{code}"
+                        )
+                        .permitAll()
+
                         // Proteger toutes les API metier par JWT
                         .anyExchange()
                         .authenticated()
